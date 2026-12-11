@@ -596,6 +596,7 @@ fn run(cli: &Cli) -> Result<()> {
             commands::snapshot::create(&sources, command.as_ref(), json)
         }
         Commands::Eta { pkgs } => commands::eta::run(&sources, pkgs, offline, json),
+        Commands::Status { all, short } => commands::status::run(&sources, *all, *short, json),
         Commands::Strays { local, all, path } => commands::strays::run(&commands::strays::Args {
             local: *local,
             generated: *all,

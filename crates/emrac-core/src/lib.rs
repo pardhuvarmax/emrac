@@ -69,6 +69,7 @@ mod snapshot;
 pub mod source_built;
 mod sources;
 pub mod stale_builds;
+pub mod status;
 pub mod strays;
 pub mod style;
 pub mod timeline;

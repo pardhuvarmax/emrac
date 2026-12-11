@@ -2,7 +2,7 @@
 
 One list of everything emrac has, is specified to have, or has been proposed: what is built, what is partly built, what is specified or only an idea, what is research, and what was decided against. It collects the other documents instead of replacing them; each row says where the detail lives.
 
-State of the tree: release `r3` plus the update slices `u1` to `u26` after it (commit `633c951`). Built things are checked against the code and `CHANGELOG.md`; the older status tags inside `ideas.md` and `additions.md` are out of date, so this file follows the code.
+State of the tree: release `r3` plus the update slices `u1` to `u27` after it. Built things are checked against the code and `CHANGELOG.md`; the older status tags inside `ideas.md` and `additions.md` are out of date, so this file follows the code.
 
 ## Status legend
 
@@ -222,7 +222,7 @@ Numbers are the ones in `additions.md`. Part C items are the ones a package mana
 | A17 Remote apply | Idea | Review a plan locally, apply it on another machine over SSH. |  |
 | A18 Container and image export | Idea | A package set as a `pacstrap` list or Containerfile. |  |
 | A19 Post-upgrade "what changed" report | Built | New failures, broken AUR packages, new `.pacnew`, reboot and services; per-package dependency/file/service changes are not yet listed. | r2 u20 |
-| A20 Prompt and status-bar output | Idea | `emrac status --short` for updates and unread news. |  |
+| A20 Prompt and status-bar output | Built | `emrac status --short`: `key:count` words for what needs attention, empty when all is well. | r3 u27 |
 | A21 Notifications | Idea | Desktop notifications or a webhook when a long build or scheduled update ends. |  |
 | A22 Foreign-package inventory | Idea | Flatpaks, pip/cargo/npm globals and AppImages beside system packages. |  |
 | B1 `emrac bisect` | Idea | Find which update broke something using the transaction log and cached packages. |  |
@@ -447,7 +447,7 @@ Collected after the documents above. Everything here is deterministic and local;
 | Git-style `log` / `show` | Idea | Every transaction gets a short ID, a parent and a message; `log --oneline --graph`, filters by package or date; `show <tx>` lists what changed. |  |
 | `diff <tx> <tx>` and `revert <tx>` | Idea | Changes between two points, including tags; `revert` undoes one past transaction by creating a new one, after checking later transactions for conflicts (unlike `rollback`, which resets). |  |
 | Tags | Idea | `emrac tag known-good`; bisect, diff and restore can target it. |  |
-| `emrac status` (a git status for the system) | Idea | Packages behind, held packages, orphans, stray files, unmerged `.pacnew`, drift from a manifest or lockfile. |  |
+| `emrac status` (a git status for the system) | Built | Packages behind (as `pacman -Qu` counts, with the age of the databases), unread and critical news, held packages, source rebuilds waiting, orphans, `.pacnew` files, a reboot, a cut-off transaction; `--all`, `--short`, `--json`. Not yet: stray files (slow, `emrac strays`), drift from a manifest or lockfile (there is none yet). | r3 u27; `docs/plan/r3/u27-status.md` |
 | Ignore file | Idea | A `.gitignore`-style list of paths the stray-file scanner and drift reports skip. |  |
 | Experiment branches | Idea | `branch new` snapshots and tracks changes; `discard` returns to the branch point, `keep` accepts them. |  |
 | Content-addressed plans and manifests | Partial | Plan ids are already SHA-256 digests of what a plan does; manifest ids are not. | r2 u18 |

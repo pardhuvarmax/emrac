@@ -4,7 +4,7 @@ Feature Status
 Every feature emrac has, is specified to have, or has been proposed, in
 three scopes, each row with its status and the document that tracks it.
 Checked against what is actually shipped as of **Slice r3** (release
-``r3``, version 0.3.0) plus the update slices ``u1`` to ``u26`` built after
+``r3``, version 0.3.0) plus the update slices ``u1`` to ``u27`` built after
 it (``r2`` itself included ``u1`` to ``u30`` of the cycle before, since the
 update numbers start again after every release). The same list, one row per
 feature with a short description, is ``docs/feats/feats.md``; this file
@@ -638,9 +638,9 @@ Ideas A1-A22, B1-B9 and the critical features C1-C8.
      - New failures, broken AUR packages, new ``.pacnew``, reboot and services; per-package dependency/file/service changes are not yet listed.
      - ``docs/feats/additions.md``; ``docs/plan/r2/u20-trust.md``
    * - A20 Prompt and status-bar output
-     - Idea
-     - ``emrac status --short`` for updates and unread news.
-     - ``docs/feats/additions.md``
+     - Done
+     - ``emrac status --short`` (u27): one line of ``key:count`` words (``up:12 news:2! held:2``) for a prompt or a bar, empty when all is well; ``!`` marks what is urgent.
+     - ``docs/feats/additions.md``; ``docs/plan/r3/u27-status.md``
    * - A21 Notifications
      - Idea
      - Desktop notifications or a webhook when a long build or scheduled update ends.

@@ -846,6 +846,27 @@ impl AlpmBackend {
             .map(|p| p.version().to_string())
     }
 
+    /// Installed packages a repository has a newer version of, counted as
+    /// `pacman -Qu` counts them: no transaction is prepared, so it is quick, and
+    /// a package a replacement or a conflict would change is not seen.
+    pub fn upgradable_names(&self) -> Vec<String> {
+        let sync = self.handle.syncdbs();
+        self.handle
+            .localdb()
+            .pkgs()
+            .into_iter()
+            .filter(|p| {
+                sync.iter()
+                    .find_map(|db| db.pkg(p.name()).ok())
+                    .is_some_and(|s| {
+                        alpm::vercmp(s.version().as_str(), p.version().as_str())
+                            == std::cmp::Ordering::Greater
+                    })
+            })
+            .map(|p| p.name().to_string())
+            .collect()
+    }
+
     /// The names of the enabled sync repositories, in `pacman.conf` order.
     pub fn sync_repo_names(&self) -> Vec<String> {
         self.handle

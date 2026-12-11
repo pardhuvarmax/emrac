@@ -3956,6 +3956,99 @@ impl Sources {
         }
     }
 
+    /// The facts `emrac status` (u27) shows. Read only, no root, no network: the
+    /// databases as they are, the cached news, emrac's own records.
+    pub fn status_facts(&self) -> crate::status::Facts {
+        let now_secs = now();
+        // counted as `pacman -Qu` does (no transaction is prepared): a prompt must be quick
+        let behind = Some(self.alpm.upgradable_names().len());
+
+        let news = crate::arch_news::load();
+        let last_upgrade = History::all().ok().and_then(|all| {
+            all.iter()
+                .filter(|r| {
+                    r.action == PlanAction::Upgrade
+                        && r.status == crate::history::TxStatus::Committed
+                })
+                .map(|r| r.timestamp)
+                .max()
+        });
+        let seen = crate::arch_news::effective_seen(&news, last_upgrade, now_secs);
+        let unread = crate::arch_news::unread(&news.items, seen);
+
+        let (holds, holds_expired) = match self.pins() {
+            Ok((active, expired)) => (active.len(), expired.len()),
+            Err(_) => (0, 0),
+        };
+        let orphans = self.alpm.orphans();
+
+        // The kernel and the other reasons the report after an upgrade gives,
+        // with nothing changed: only what the system is like now.
+        let reboot = {
+            let running_kernel = read_trimmed("/proc/sys/kernel/osrelease").unwrap_or_default();
+            let kernel_dirs: Vec<(String, String)> = std::fs::read_dir("/usr/lib/modules")
+                .map(|rd| {
+                    rd.flatten()
+                        .filter_map(|e| {
+                            let base = std::fs::read_to_string(e.path().join("pkgbase")).ok()?;
+                            Some((
+                                e.file_name().to_string_lossy().into_owned(),
+                                base.trim().to_string(),
+                            ))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            let facts = crate::upgrade_report::Facts {
+                changes: Vec::new(),
+                since: now_secs,
+                running_kernel,
+                kernel_dirs,
+                services: Vec::new(),
+                failed_now: Vec::new(),
+                failed_before: None,
+                stale_broken: Vec::new(),
+                pacnew_new: 0,
+            };
+            crate::upgrade_report::assess(&facts, &|a, b| version_is_newer(a, b)).reboot
+        };
+
+        let interrupted = match crate::journal::state() {
+            Ok(crate::journal::State::Interrupted(found)) => Some(match &found.entry {
+                Some(e) => format!(
+                    "{} of {} packages, started {} UTC",
+                    action_word(e.action),
+                    e.packages.len(),
+                    crate::history::format_utc(e.started)
+                ),
+                None => "its journal is incomplete".to_string(),
+            }),
+            _ => None,
+        };
+
+        crate::status::Facts {
+            now: now_secs,
+            behind,
+            db_age_days: self.sync_db_age_days(),
+            news_unread: unread.len(),
+            news_critical: unread
+                .iter()
+                .filter(|i| crate::arch_news::is_critical(i))
+                .count(),
+            news_cache_days: (news.fetched_at > 0)
+                .then(|| now_secs.saturating_sub(news.fetched_at) / 86_400),
+            holds,
+            holds_expired,
+            rebuilds: self.source_policy_waiting(),
+            orphans: orphans.len(),
+            orphan_bytes: orphans.iter().map(|o| o.installed_size).sum(),
+            pacnew: find_pacnew(Path::new("/etc")).len(),
+            reboot,
+            interrupted,
+            last_upgrade,
+        }
+    }
+
     /// The units failing now (system manager), for comparing before and after.
     pub fn failed_units_now(&self) -> Vec<String> {
         failed_units(&[])

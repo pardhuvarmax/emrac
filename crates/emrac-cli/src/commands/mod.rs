@@ -44,6 +44,7 @@ pub mod self_cmd;
 pub mod snapshot;
 pub mod source_install;
 pub mod stats;
+pub mod status;
 pub mod strays;
 pub mod timeline;
 pub mod ui;

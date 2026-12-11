@@ -758,6 +758,19 @@ pub enum Commands {
         pkgs: Vec<String>,
     },
 
+    /// What needs your attention, in a few lines: packages behind, unread news,
+    /// held packages, source rebuilds waiting, orphans, .pacnew files, a reboot.
+    /// Reads only what is already on this machine (no network, no root)
+    Status {
+        /// Show every line, the ones that are fine too
+        #[arg(long)]
+        all: bool,
+
+        /// One line for a prompt or a status bar; nothing at all when all is well
+        #[arg(long, conflicts_with = "all")]
+        short: bool,
+    },
+
     /// Files under /usr and /opt that no package owns (left by `make install`,
     /// `pip` as root, a script that copied something in), grouped by what they
     /// look like they came from. Read only: nothing is changed or removed

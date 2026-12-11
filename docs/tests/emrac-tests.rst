@@ -22,7 +22,7 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 766
+     - 778
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 62
@@ -31,9 +31,9 @@ Totals
      - 32
    * - **Automated total**
      -
-     - **860**
+     - **872**
 
-emrac-core library (766)
+emrac-core library (778)
 ------------------------
 
 ``advisor::tests`` (9)
@@ -1028,6 +1028,22 @@ emrac-core library (766)
 * ``the_elf_reader_agrees_with_readelf_on_a_real_binary_and_a_library``
 * ``transaction_starts_are_found_in_the_log``
 
+``status::tests`` (12)
+~~~~~~~~~~~~~~~~~~~~~~
+
+* ``a_quiet_system_needs_no_attention_and_has_an_empty_short_line``
+* ``a_reboot_gives_its_reason_and_a_cut_off_transaction_is_urgent``
+* ``ages_are_worded``
+* ``an_old_or_missing_news_cache_is_said``
+* ``critical_news_is_urgent_and_marked_in_the_short_line``
+* ``databases_that_cannot_be_read_are_said_not_counted_as_none``
+* ``holds_say_how_many_have_run_out``
+* ``old_databases_make_the_count_a_count_from_the_past``
+* ``orphans_and_pacnew_files_are_counted``
+* ``packages_behind_are_counted_with_the_age_of_the_databases``
+* ``rebuilds_are_named_and_an_unreadable_record_is_urgent``
+* ``the_short_line_keeps_a_fixed_order``
+
 ``strays::tests`` (3)
 ~~~~~~~~~~~~~~~~~~~~~
 
@@ -1707,6 +1723,32 @@ Estimates from seeded build times and transactions, shown under a plan and by em
 * ETA nothing to do takes no time
 
 (11 checks.)
+
+End-to-end: what needs attention (dev/e2e/status.sh)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``emrac status`` from a fixture package behind, an orphan, a hold, a .pacnew file, seeded news and a rebuild waiting:
+``dev/e2e/run.sh status``. Last full run: after u27, 17 of 17 passed.
+
+* STATUS runs as an ordinary user, offline, and exits 0
+* STATUS says the orphan
+* STATUS leaves out what is fine
+* STATUS counts a package behind, with the age of the databases
+* STATUS --short is one line of key:count words
+* STATUS counts unread news and the critical ones apart
+* STATUS says held packages
+* STATUS says .pacnew files in /etc
+* STATUS --short marks critical news with a !
+* STATUS --all adds the lines that are fine, and the last upgrade
+* STATUS names a rebuild that waits
+* STATUS --short says an unreadable policy record, urgently
+* STATUS --json is data: a list of rows with key, text, attention
+* STATUS changes nothing: the package is still behind, the pin and the pacnew file are still there
+* STATUS on a quiet system says so
+* STATUS --short on a quiet system prints nothing, exit 0
+* STATUS is quick (under 3 seconds)
+
+(17 checks.)
 
 End-to-end: an AUR build shown by emrac (dev/e2e/buildui.sh)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
