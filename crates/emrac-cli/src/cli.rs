@@ -89,16 +89,182 @@ fn styled_credit(st: &emrac_core::style::Style) -> String {
     )
 }
 
+/// The sections of `emrac --help`, in the order shown. clap can give all the
+/// subcommands one heading but not one each, so the list is drawn here from the
+/// real subcommands; a command that is in no section is shown under "Other"
+/// (and a test fails until it is placed).
+pub const GROUPS: &[(&str, &[&str])] = &[
+    (
+        "Everyday",
+        &[
+            "status",
+            "search",
+            "info",
+            "install",
+            "remove",
+            "purge",
+            "upgrade",
+            "reinstall",
+            "downgrade",
+            "build",
+        ],
+    ),
+    (
+        "Dependencies",
+        &[
+            "deps", "rdeps", "why", "orphans", "tree", "graph", "impact", "cycles",
+        ],
+    ),
+    (
+        "Source and policy",
+        &[
+            "recommend",
+            "explain",
+            "score",
+            "eta",
+            "from-source",
+            "rebuild",
+            "pin",
+            "unpin",
+            "override",
+            "divert",
+            "policy",
+            "stats",
+            "benchmark",
+        ],
+    ),
+    (
+        "Safety and recovery",
+        &[
+            "audit", "news", "vulns", "verify", "history", "rollback", "undo", "redo", "snapshot",
+            "restore", "bisect", "ledger", "report", "pacnew",
+        ],
+    ),
+    (
+        "Diagnostics",
+        &["doctor", "strays", "linkcheck", "timeline", "bug-report"],
+    ),
+    (
+        "Setup and data",
+        &[
+            "config",
+            "cache",
+            "cc",
+            "cs",
+            "mirrors",
+            "bundle",
+            "export",
+            "import",
+            "self",
+            "completion",
+            "ui",
+        ],
+    ),
+    (
+        "About",
+        &["man", "docs", "license", "credits", "support", "feedback"],
+    ),
+];
+
+/// A command's one-line description for the list: cut at a word, so a narrow
+/// terminal does not wrap it (the whole text is in `emrac <command> --help`).
+fn one_line(about: &str, max: usize) -> String {
+    // a description written over several lines reads as one
+    let one = about.split_whitespace().collect::<Vec<_>>().join(" ");
+    let first = one.as_str();
+    if first.chars().count() <= max {
+        return first.to_string();
+    }
+    let mut cut: String = first.chars().take(max).collect();
+    if let Some(i) = cut.rfind(' ') {
+        cut.truncate(i);
+    }
+    let cut = cut.trim_end_matches([',', ';', ':', '.', ' ', '(']);
+    format!("{cut}\u{2026}")
+}
+
+/// The subcommands in their sections: `(heading, [(name, description)])`, the
+/// ones in no section last under "Other", `help` left out.
+pub fn grouped(cmd: &clap::Command) -> Vec<(String, Vec<(String, String)>)> {
+    let all: Vec<(String, String)> = cmd
+        .get_subcommands()
+        .filter(|c| c.get_name() != "help" && !c.is_hide_set())
+        .map(|c| {
+            (
+                c.get_name().to_string(),
+                c.get_about().map(|a| a.to_string()).unwrap_or_default(),
+            )
+        })
+        .collect();
+    let mut out = Vec::new();
+    for (heading, names) in GROUPS {
+        let rows: Vec<(String, String)> = names
+            .iter()
+            .filter_map(|n| all.iter().find(|(name, _)| name == n).cloned())
+            .collect();
+        if !rows.is_empty() {
+            out.push((heading.to_string(), rows));
+        }
+    }
+    let placed: Vec<&str> = GROUPS.iter().flat_map(|(_, n)| n.iter().copied()).collect();
+    let rest: Vec<(String, String)> = all
+        .iter()
+        .filter(|(n, _)| !placed.contains(&n.as_str()))
+        .cloned()
+        .collect();
+    if !rest.is_empty() {
+        out.push(("Other".to_string(), rest));
+    }
+    out
+}
+
+/// The sections drawn for the help page, in colour when the stream has it.
+fn grouped_text(cmd: &clap::Command, st: &emrac_core::style::Style) -> String {
+    use emrac_core::style::Role;
+    let sections = grouped(cmd);
+    let width = sections
+        .iter()
+        .flat_map(|(_, rows)| rows.iter().map(|(n, _)| n.chars().count()))
+        .max()
+        .unwrap_or(0);
+    let mut text = String::new();
+    for (heading, rows) in &sections {
+        text.push_str(&st.paint(Role::Brand, &format!("{heading}:")));
+        text.push('\n');
+        for (name, about) in rows {
+            let pad = " ".repeat(width - name.chars().count());
+            text.push_str(&format!(
+                "  {}{pad}  {}\n",
+                st.paint(Role::Command, name),
+                one_line(about, 66)
+            ));
+        }
+        text.push('\n');
+    }
+    text.push_str(&format!(
+        "{}\n",
+        st.paint(Role::Dim, "`emrac <command> --help` says all of one.")
+    ));
+    text
+}
+
 /// The command tree for parsing: every help page, with `emrac` and
-/// `emrac --help`, in colour when the stream has it.
+/// `emrac --help`, in colour when the stream has it. The top page lists the
+/// commands in sections.
 pub fn command_styled(st: &emrac_core::style::Style) -> clap::Command {
-    command_with(&styled_credit(st))
+    let cmd = command_with(&styled_credit(st))
         .color(if st.color {
             clap::ColorChoice::Always
         } else {
             clap::ColorChoice::Never
         })
-        .styles(help_styles(st))
+        .styles(help_styles(st));
+    // `{` and `}` would be read as a place to fill in
+    let sections = grouped_text(&cmd, st).replace('{', "{{").replace('}', "}}");
+    let options = st.paint(emrac_core::style::Role::Brand, "Options:");
+    cmd.help_template(format!(
+        "{{about-with-newline}}\n{{usage-heading}} {{usage}}\n\n{sections}\n{options}\n{{options}}\n\n{{after-help}}"
+    ))
 }
 
 #[derive(Parser)]
@@ -1593,4 +1759,88 @@ pub enum FromSourceCommand {
         #[arg(long)]
         accept_risks: bool,
     },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    fn visible() -> Vec<String> {
+        Cli::command()
+            .get_subcommands()
+            .filter(|c| c.get_name() != "help" && !c.is_hide_set())
+            .map(|c| c.get_name().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn every_command_is_in_one_section_of_the_help_page() {
+        let placed: Vec<&str> = GROUPS.iter().flat_map(|(_, n)| n.iter().copied()).collect();
+        let mut seen = std::collections::HashSet::new();
+        for name in &placed {
+            assert!(seen.insert(*name), "{name} is in two sections");
+        }
+        for name in visible() {
+            assert!(
+                placed.contains(&name.as_str()),
+                "`{name}` is in no section of `emrac --help`: put it in GROUPS in cli.rs"
+            );
+        }
+    }
+
+    #[test]
+    fn no_section_names_a_command_that_is_gone() {
+        let all = visible();
+        for (heading, names) in GROUPS {
+            for name in *names {
+                assert!(
+                    all.iter().any(|a| a == name),
+                    "{heading} lists `{name}`, which is not a command"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_help_page_lists_sections_not_one_long_list() {
+        let cmd = Cli::command();
+        let sections = grouped(&cmd);
+        assert!(sections.len() >= 5);
+        assert!(sections.iter().all(|(_, rows)| !rows.is_empty()));
+        // nothing is left under "Other", and the internal commands are not listed
+        assert!(sections.iter().all(|(h, _)| h != "Other"));
+        let names: Vec<&str> = sections
+            .iter()
+            .flat_map(|(_, r)| r.iter().map(|(n, _)| n.as_str()))
+            .collect();
+        assert!(!names.contains(&"policy-helper") && !names.contains(&"ledger-append"));
+    }
+
+    #[test]
+    fn a_description_is_one_line_cut_at_a_word() {
+        assert_eq!(one_line("Short one", 66), "Short one");
+        assert_eq!(one_line("two\n  lines  here", 66), "two lines here");
+        let cut = one_line(&"word ".repeat(30), 20);
+        assert!(
+            cut.ends_with('\u{2026}') && cut.chars().count() <= 21,
+            "{cut}"
+        );
+        assert!(!cut.contains("wor\u{2026}"));
+    }
+
+    #[test]
+    fn the_rendered_page_fits_a_narrow_terminal_and_keeps_options() {
+        let st = emrac_core::style::Style::stdout();
+        let text = grouped_text(&Cli::command(), &st);
+        for line in text.lines() {
+            assert!(line.chars().count() <= 90, "too wide: {line}");
+        }
+        let help = command_styled(&st).render_help().to_string();
+        assert!(help.contains("Everyday:") && help.contains("Safety and recovery:"));
+        assert!(
+            help.contains("Options:") && help.contains("--dry-run"),
+            "{help}"
+        );
+    }
 }

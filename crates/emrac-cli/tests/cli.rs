@@ -137,18 +137,31 @@ fn the_timing_line_is_for_a_terminal_unless_asked_for() {
         "standard output stays clean"
     );
 
-    // not with --json or --quiet, nor for a prompt's `status --short` or a completion script
-    for args in [
-        &["--json", "history"][..],
-        &["--quiet", "history"][..],
-        &["status", "--short"][..],
-        &["completion", "bash"][..],
-    ] {
+    // not with --json or --quiet
+    for args in [&["--json", "history"][..], &["--quiet", "history"][..]] {
         let out = home.run(args);
         assert!(
             !stderr(&out).contains(" cpu "),
             "{args:?}: {}",
             stderr(&out)
+        );
+    }
+
+    // every other run has it, including the ones clap ends itself and the ones
+    // whose output another program reads (`always` means always)
+    for (args, word) in [
+        (&["--help"][..], "help in "),
+        (&["history", "--help"][..], "help in "),
+        (&["--version"][..], "version in "),
+        (&["completion", "bash"][..], "completion in "),
+        (&["status", "--short"][..], "status in "),
+        (&["nosuchcommand"][..], "nosuchcommand failed in "),
+    ] {
+        let out = home.run(args);
+        let err = stderr(&out);
+        assert!(
+            err.lines().last().unwrap_or_default().contains(word),
+            "{args:?}: {err}"
         );
     }
 

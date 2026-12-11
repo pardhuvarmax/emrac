@@ -36,7 +36,7 @@ build, a question), so it is not done.
 
 `clui.timing` (`[clui]`): `auto` (the default) on a terminal; `always` (also piped, but never with `--json` or
 `--quiet`); `never`. Piped and in scripts `auto` prints nothing, so nothing that reads emrac's output sees a new line.
-Not shown for `status --short` (a prompt runs it often) and `completion` (a script reads it).
+It is on every run, including `--help`, `--version` and a usage error (the ones clap ends itself). The one exception on `auto`: a command whose output another program reads (`completion`, `status --short`) has it only when its output goes to the terminal too, so `source <(emrac completion zsh)` and `$(emrac status --short)` in a prompt stay quiet; `always` has it for those as well.
 
 ## How "its own time" is read
 

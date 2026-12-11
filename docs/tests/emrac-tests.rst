@@ -25,13 +25,13 @@ Totals
      - 785
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
-     - 62
+     - 67
    * - emrac command line, integration tests
      - ``crates/emrac-cli/tests``
      - 33
    * - **Automated total**
      -
-     - **880**
+     - **885**
 
 emrac-core library (785)
 ------------------------
@@ -1153,8 +1153,17 @@ emrac-core library (785)
 * ``only_the_verb_is_coloured_and_only_when_asked``
 * ``problems_and_doubts_go_to_stderr_and_results_to_stdout``
 
-emrac command line, unit tests (62)
+emrac command line, unit tests (67)
 -----------------------------------
+
+``cli::tests`` (5)
+~~~~~~~~~~~~~~~~~~
+
+* ``a_description_is_one_line_cut_at_a_word``
+* ``every_command_is_in_one_section_of_the_help_page``
+* ``no_section_names_a_command_that_is_gone``
+* ``the_help_page_lists_sections_not_one_long_list``
+* ``the_rendered_page_fits_a_narrow_terminal_and_keeps_options``
 
 ``commands::completion::tests`` (1)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1778,13 +1787,14 @@ The last line of a command (time, CPU, memory) against an install script that sl
 * TIMING a failure says 'failed in'
 * TIMING nothing with --json
 * TIMING nothing with --quiet
-* TIMING nothing for status --short, which a prompt reads
-* TIMING nothing for a completion script
+* TIMING --help, --version and a usage error have the line too
+* TIMING status --short and a completion script have it under 'always'
 * TIMING with 'auto' and no terminal there is no line
 * TIMING with 'never' there is no line, even on a terminal
+* TIMING on a terminal ('auto') status --short has it, and inside a prompt's \$(...) it has not
 * TIMING on a terminal ('auto') there is a line
 
-(15 checks.)
+(16 checks.)
 
 End-to-end: an AUR build shown by emrac (dev/e2e/buildui.sh)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

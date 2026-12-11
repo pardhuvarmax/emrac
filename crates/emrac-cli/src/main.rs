@@ -40,13 +40,24 @@ fn main() {
                     env!("CARGO_PKG_HOMEPAGE"),
                 )
             );
+            early_timing(true);
             return;
         }
     }
 
     let (cli, name) = {
         use clap::FromArgMatches;
-        let matches = cli::command_styled(&early_style()).get_matches();
+        // clap ends the run itself for `--help`, `--version` and a usage error; the
+        // timing line is still said for those
+        let matches = match cli::command_styled(&early_style()).try_get_matches() {
+            Ok(matches) => matches,
+            Err(e) => {
+                let code = e.exit_code();
+                let _ = e.print();
+                early_timing(code == 0);
+                std::process::exit(code);
+            }
+        };
         let name = matches.subcommand_name().unwrap_or("emrac").to_string();
         (
             Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.exit()),
@@ -148,21 +159,52 @@ fn early_style() -> emrac_core::style::Style {
 }
 
 /// Whether the last line (emrac's own time, CPU and memory) is wanted: `clui.timing`
-/// is `auto` on a terminal, `always` unless `--json` or `--quiet`, or `never`. A
-/// command whose output is read by a prompt or a completion script has none.
-fn timing_wanted(cli: &Cli) -> bool {
+/// is `auto` on a terminal, `always` unless `--json` or `--quiet`, or `never`.
+/// `feeds_others` is a command whose output another program reads (a completion
+/// script, a prompt's `status --short`): on `auto` it has the line only when its
+/// output goes to the terminal too, so `source <(emrac completion zsh)` and
+/// `$(emrac status --short)` in a prompt stay quiet.
+fn timing_decision(json_or_quiet: bool, feeds_others: bool) -> bool {
     use emrac_core::style::{Mode, Style};
-    if matches!(
-        &cli.command,
-        Commands::Completion { .. } | Commands::Status { short: true, .. }
-    ) {
-        return false;
-    }
+    use std::io::IsTerminal;
     let config = Config::load().unwrap_or_default();
+    let quiet = json_or_quiet || config.flags.json || config.flags.quiet;
     match Mode::parse(&config.clui.timing).unwrap_or_default() {
         Mode::Never => false,
-        Mode::Always => !(cli.json || cli.quiet || config.flags.json || config.flags.quiet),
-        Mode::Auto => Style::stderr().fancy,
+        Mode::Always => !quiet,
+        Mode::Auto => {
+            Style::stderr().fancy && !quiet && !(feeds_others && !std::io::stdout().is_terminal())
+        }
+    }
+}
+
+fn timing_wanted(cli: &Cli) -> bool {
+    let feeds_others = matches!(
+        &cli.command,
+        Commands::Completion { .. } | Commands::Status { short: true, .. }
+    );
+    timing_decision(cli.json || cli.quiet, feeds_others)
+}
+
+/// The line for a run clap ended itself (`--help`, `--version`, a usage error):
+/// the sampler was never started, so it is the CPU time.
+fn early_timing(ok: bool) {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let flag = |long: &str, short: &str| args.iter().any(|a| a == long || a == short);
+    let quiet = args
+        .iter()
+        .any(|a| a == "--json" || a == "--quiet" || a == "-q");
+    let name = if flag("--help", "-h") {
+        "help"
+    } else if flag("--version", "-V") {
+        "version"
+    } else {
+        args.iter()
+            .find(|a| !a.starts_with('-'))
+            .map_or("emrac", String::as_str)
+    };
+    if timing_decision(quiet, false) {
+        print_timing(name, ok);
     }
 }
 

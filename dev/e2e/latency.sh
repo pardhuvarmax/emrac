@@ -58,13 +58,14 @@ ck "TIMING a failure says 'failed in'" "tail -1 /tmp/l3.out | grep -q 'info fail
 # where it must not appear
 ck "TIMING nothing with --json" "! as_tester $e status --json 2>&1 >/dev/null | grep -q ' cpu '"
 ck "TIMING nothing with --quiet" "! as_tester $e status --quiet 2>&1 | grep -q ' cpu '"
-ck "TIMING nothing for status --short, which a prompt reads" "! as_tester $e status --short 2>&1 | grep -q ' cpu '"
-ck "TIMING nothing for a completion script" "! as_tester $e completion bash 2>&1 | grep -q ' cpu '"
+ck "TIMING --help, --version and a usage error have the line too" "as_tester $e --help 2>&1 | tail -1 | grep -q 'help in ' && as_tester $e --version 2>&1 | tail -1 | grep -q 'version in ' && as_tester $e nosuchcommand 2>&1 | tail -1 | grep -q 'nosuchcommand failed in '"
+ck "TIMING status --short and a completion script have it under 'always'" "as_tester $e status --short 2>&1 | tail -1 | grep -q 'status in ' && as_tester $e completion bash 2>&1 | tail -1 | grep -q 'completion in '"
 as_tester $e config set clui.timing auto >/dev/null 2>&1
 ck "TIMING with 'auto' and no terminal there is no line" "! as_tester $e status 2>&1 | grep -q ' cpu '"
 as_tester $e config set clui.timing never >/dev/null 2>&1
 ck "TIMING with 'never' there is no line, even on a terminal" "! script -qfc 'runuser -u tester -- env HOME=/home/tester $e status' /dev/null | grep -q ' cpu '"
 as_tester $e config unset clui.timing >/dev/null 2>&1
+ck "TIMING on a terminal ('auto') status --short has it, and inside a prompt's \$(...) it has not" "script -qfc 'runuser -u tester -- env HOME=/home/tester $e status --short' /dev/null | grep -q ' cpu ' && ! script -qfc \"runuser -u tester -- env HOME=/home/tester bash -c 'x=\\\$($e status --short); echo got:\\\$x'\" /dev/null | grep -q ' cpu '"
 ck "TIMING on a terminal ('auto') there is a line" "script -qfc 'runuser -u tester -- env HOME=/home/tester $e status' /dev/null | grep -q ' cpu '"
 
 echo; echo "$((n-bad)) of $n passed"
