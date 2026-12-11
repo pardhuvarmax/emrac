@@ -234,6 +234,7 @@ fn the_timing_line_is_for_a_terminal_unless_asked_for() {
     // every other run has it, including the ones clap ends itself and the ones
     // whose output another program reads (`always` means always)
     for (args, word) in [
+        (&[][..], "help in "),
         (&["--help"][..], "help in "),
         (&["history", "--help"][..], "help in "),
         (&["--version"][..], "version in "),

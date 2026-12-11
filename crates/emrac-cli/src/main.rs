@@ -40,7 +40,7 @@ fn main() {
                     env!("CARGO_PKG_HOMEPAGE"),
                 )
             );
-            early_timing(true);
+            early_timing(true, false);
             return;
         }
     }
@@ -52,9 +52,17 @@ fn main() {
         let matches = match cli::command_styled(&early_style()).try_get_matches() {
             Ok(matches) => matches,
             Err(e) => {
+                use clap::error::ErrorKind;
                 let code = e.exit_code();
                 let _ = e.print();
-                early_timing(code == 0);
+                // a help page shown, even for a bare `emrac` (exit status 2), is not a failure
+                let helped = matches!(
+                    e.kind(),
+                    ErrorKind::DisplayHelp
+                        | ErrorKind::DisplayVersion
+                        | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
+                );
+                early_timing(code == 0 || helped, helped);
                 std::process::exit(code);
             }
         };
@@ -190,13 +198,14 @@ fn timing_wanted(cli: &Cli) -> bool {
 
 /// The line for a run clap ended itself (`--help`, `--version`, a usage error):
 /// the sampler was never started, so it is the CPU time.
-fn early_timing(ok: bool) {
+fn early_timing(ok: bool, helped: bool) {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let flag = |long: &str, short: &str| args.iter().any(|a| a == long || a == short);
     let quiet = args
         .iter()
         .any(|a| a == "--json" || a == "--quiet" || a == "-q");
-    let name = if flag("--help", "-h") {
+    let bare = helped && args.iter().all(|a| a.starts_with('-')) && !flag("--version", "-V");
+    let name = if flag("--help", "-h") || bare {
         "help"
     } else if flag("--version", "-V") {
         "version"
