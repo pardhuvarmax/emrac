@@ -315,6 +315,28 @@ fn run(cli: &Cli) -> Result<()> {
         }
         Commands::Support { open } => return commands::helppages::support(*open),
         Commands::Feedback { open } => return commands::helppages::feedback(*open),
+        // neither of these needs libalpm: they read files and run emrac itself
+        Commands::Emracfetch => return commands::emracfetch::run(cli.json),
+        Commands::Perfmark {
+            runs,
+            warmup,
+            full,
+            save,
+            against,
+            list,
+            cmd,
+        } => {
+            return commands::perfmark::run(&commands::perfmark::Args {
+                list: *list,
+                runs: *runs,
+                warmup: *warmup,
+                full: *full,
+                save: save.as_deref(),
+                against: against.as_deref(),
+                cmd,
+                json: cli.json,
+            })
+        }
         _ => {}
     }
 
@@ -724,24 +746,6 @@ fn run(cli: &Cli) -> Result<()> {
             commands::snapshot::create(&sources, command.as_ref(), json)
         }
         Commands::Eta { pkgs } => commands::eta::run(&sources, pkgs, offline, json),
-        Commands::Perfmark {
-            runs,
-            warmup,
-            full,
-            save,
-            against,
-            list,
-            cmd,
-        } => commands::perfmark::run(&commands::perfmark::Args {
-            list: *list,
-            runs: *runs,
-            warmup: *warmup,
-            full: *full,
-            save: save.as_deref(),
-            against: against.as_deref(),
-            cmd,
-            json,
-        }),
         Commands::Status { all, short } => commands::status::run(&sources, *all, *short, json),
         Commands::Strays { local, all, path } => commands::strays::run(&commands::strays::Args {
             local: *local,
@@ -896,6 +900,8 @@ fn run(cli: &Cli) -> Result<()> {
         | Commands::Credits
         | Commands::Support { .. }
         | Commands::Feedback { .. }
+        | Commands::Emracfetch
+        | Commands::Perfmark { .. }
         | Commands::LedgerAppend => {
             unreachable!("handled above")
         }

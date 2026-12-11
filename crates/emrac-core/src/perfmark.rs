@@ -129,6 +129,7 @@ pub struct Report {
 /// `from-source`, `cache`, `snapshot`) are left out whole.
 pub const READ_ONLY: &[&str] = &[
     "status",
+    "emracfetch",
     "deps",
     "rdeps",
     "why",

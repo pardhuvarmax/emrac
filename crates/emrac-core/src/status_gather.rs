@@ -187,6 +187,39 @@ pub fn facts(part: AlpmPart, db: &Path) -> Facts {
     }
 }
 
+/// What `emrac emracfetch` shows besides what `facts` already reads: from files
+/// only, each `None` when it cannot be read.
+pub struct Extras {
+    pub now: u64,
+    pub transactions: Option<usize>,
+    pub last_upgrade: Option<u64>,
+    pub news_unread: Option<usize>,
+    pub holds: Option<usize>,
+}
+
+pub fn extras() -> Extras {
+    let now_secs = now();
+    let history = History::all().ok();
+    let last_upgrade = history.as_ref().and_then(|all| {
+        all.iter()
+            .filter(|r| r.action == PlanAction::Upgrade && r.status == TxStatus::Committed)
+            .map(|r| r.timestamp)
+            .max()
+    });
+    let news = crate::arch_news::load();
+    let seen = crate::arch_news::effective_seen(&news, last_upgrade, now_secs);
+    Extras {
+        now: now_secs,
+        transactions: history.as_ref().map(Vec::len),
+        last_upgrade,
+        news_unread: (news.fetched_at > 0)
+            .then(|| crate::arch_news::unread(&news.items, seen).len()),
+        holds: crate::pins::PinStore::list()
+            .ok()
+            .map(|all| crate::pins::partition(all, now_secs).0.len()),
+    }
+}
+
 /// The facts when nothing needs libalpm: `None` unless the kept answers are good.
 pub fn quick() -> Option<Facts> {
     let db = default_db_path();

@@ -42,6 +42,11 @@ pub fn begin() {
     let _ = BEGAN.set(Instant::now());
 }
 
+/// How long since the command began.
+pub fn so_far() -> Duration {
+    BEGAN.get().map_or(Duration::ZERO, Instant::elapsed)
+}
+
 /// Starts looking at what emrac is doing. Not started, nothing is sampled and the
 /// sample then holds the CPU time as the own time.
 pub fn start_sampler() {

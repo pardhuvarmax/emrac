@@ -22,18 +22,18 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 805
+     - 817
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
-     - 67
+     - 68
    * - emrac command line, integration tests
      - ``crates/emrac-cli/tests``
-     - 34
+     - 35
    * - **Automated total**
      -
-     - **906**
+     - **920**
 
-emrac-core library (805)
+emrac-core library (817)
 ------------------------
 
 ``advisor::tests`` (9)
@@ -364,6 +364,22 @@ emrac-core library (805)
 * ``nothing_older_is_an_error``
 * ``vercmp_matches_the_pacman_truth_table``
 * ``without_a_version_it_is_the_newest_older_one``
+
+``emracf::tests`` (12)
+~~~~~~~~~~~~~~~~~~~~~~
+
+* ``a_fact_that_is_not_known_leaves_its_line_out``
+* ``a_logo_that_does_not_fit_gives_way_to_a_smaller_one``
+* ``a_narrow_window_gets_the_rows_without_the_logo``
+* ``each_module_makes_its_row_from_the_facts``
+* ``keys_line_up_and_the_rule_is_as_long_as_the_title``
+* ``the_colours_are_two_rows_of_blocks``
+* ``the_logo_colour_is_a_gradient_or_a_role``
+* ``the_logo_sits_left_of_the_rows_from_the_top``
+* ``the_logos_are_ascii_and_every_row_is_as_wide_as_the_others``
+* ``the_modules_are_checked_and_the_default_is_all_of_them_in_order``
+* ``the_title_can_be_set_and_the_order_is_the_orders``
+* ``uptime_is_in_words``
 
 ``error::network_hint_tests`` (1)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1181,7 +1197,7 @@ emrac-core library (805)
 * ``only_the_verb_is_coloured_and_only_when_asked``
 * ``problems_and_doubts_go_to_stderr_and_results_to_stdout``
 
-emrac command line, unit tests (67)
+emrac command line, unit tests (68)
 -----------------------------------
 
 ``cli::tests`` (5)
@@ -1197,6 +1213,11 @@ emrac command line, unit tests (67)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 * ``every_shell_script_mentions_every_subcommand``
+
+``commands::emracfetch::tests`` (1)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* ``a_cpu_name_loses_its_marks_and_its_clock``
 
 ``commands::explain::tests`` (4)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1303,10 +1324,10 @@ emrac command line, unit tests (67)
 * ``vulns_view_fixable_keeps_only_entries_with_a_fix_in_the_repositories``
 * ``vulns_view_hides_stale_entries_unless_asked``
 
-emrac command line, integration tests (34)
+emrac command line, integration tests (35)
 ------------------------------------------
 
-``(top level)`` (34)
+``(top level)`` (35)
 ~~~~~~~~~~~~~~~~~~~~
 
 * ``a_runaway_build_is_stopped_by_its_limits_and_the_reason_is_named``
@@ -1322,6 +1343,7 @@ emrac command line, integration tests (34)
 * ``config_round_trip_and_errors``
 * ``doctor_report_is_markdown_without_the_users_identity``
 * ``doctor_reports_checks_as_json_and_exits_with_the_problem_count``
+* ``emracfetch_is_an_easter_egg_that_is_set_up_in_the_config``
 * ``every_help_screen_carries_the_credit``
 * ``explain_needs_a_package_and_is_in_the_help``
 * ``history_archive_verify_and_ack``

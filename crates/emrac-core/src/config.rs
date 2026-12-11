@@ -40,6 +40,51 @@ pub struct Config {
     pub bisect: BisectConfig,
     #[serde(default)]
     pub perf: PerfConfig,
+    #[serde(default)]
+    pub emracf: EmracfConfig,
+}
+
+/// `emrac emracfetch` (u32): what it shows and how it looks.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EmracfConfig {
+    /// `full`, `small` or `none`.
+    #[serde(default = "default_ff_logo")]
+    pub logo: String,
+    /// Modules, separated by commas, in the order shown; empty: all of them.
+    #[serde(default)]
+    pub modules: String,
+    /// Columns between the logo and the information, 1 to 8.
+    #[serde(default = "default_ff_gap")]
+    pub gap: usize,
+    /// The title line; empty: `user@host`.
+    #[serde(default)]
+    pub title: String,
+    /// `gradient`, or a colour of the theme: brand, accent, ok, warn, problem, note,
+    /// package, version, command, path, heading.
+    #[serde(default = "default_ff_color")]
+    pub logo_color: String,
+}
+
+fn default_ff_logo() -> String {
+    "full".to_string()
+}
+fn default_ff_gap() -> usize {
+    3
+}
+fn default_ff_color() -> String {
+    "gradient".to_string()
+}
+
+impl Default for EmracfConfig {
+    fn default() -> Self {
+        Self {
+            logo: default_ff_logo(),
+            modules: String::new(),
+            gap: default_ff_gap(),
+            title: String::new(),
+            logo_color: default_ff_color(),
+        }
+    }
 }
 
 /// Where `emrac perfmark --save` keeps what it measured (u30).
@@ -632,6 +677,11 @@ impl Config {
             "bisect.mode" => self.bisect.mode.clone(),
             "bisect.protected_extra" => self.bisect.protected_extra.clone(),
             "perf.dir" => self.perf.dir.clone(),
+            "emracf.logo" => self.emracf.logo.clone(),
+            "emracf.modules" => self.emracf.modules.clone(),
+            "emracf.gap" => self.emracf.gap.to_string(),
+            "emracf.title" => self.emracf.title.clone(),
+            "emracf.logo_color" => self.emracf.logo_color.clone(),
             "score.performance" => self.score.performance.to_string(),
             "score.build_time" => self.score.build_time.to_string(),
             "score.maintenance" => self.score.maintenance.to_string(),
@@ -816,6 +866,30 @@ impl Config {
                 }
                 self.perf.dir = value.to_string();
             }
+            "emracf.logo" => {
+                crate::emracf::Logo::parse(value).ok_or_else(invalid)?;
+                self.emracf.logo = value.to_string();
+            }
+            "emracf.modules" => {
+                crate::emracf::parse_modules(value).map_err(|_| invalid())?;
+                self.emracf.modules = value.to_string();
+            }
+            "emracf.gap" => {
+                self.emracf.gap = value
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|n| (1..=8).contains(n))
+                    .ok_or_else(invalid)?;
+            }
+            "emracf.title" => {
+                self.emracf.title = value.to_string();
+            }
+            "emracf.logo_color" => {
+                if !crate::emracf::check_logo_color(value) {
+                    return Err(invalid());
+                }
+                self.emracf.logo_color = value.to_string();
+            }
             "install.prefer" => {
                 if crate::install_mode::Prefer::parse(value).is_none() {
                     return Err(invalid());
@@ -923,6 +997,11 @@ impl Config {
             "bisect.mode" => self.bisect.mode = default_bisect_mode(),
             "bisect.protected_extra" => self.bisect.protected_extra = String::new(),
             "perf.dir" => self.perf.dir = String::new(),
+            "emracf.logo" => self.emracf.logo = default_ff_logo(),
+            "emracf.modules" => self.emracf.modules = String::new(),
+            "emracf.gap" => self.emracf.gap = default_ff_gap(),
+            "emracf.title" => self.emracf.title = String::new(),
+            "emracf.logo_color" => self.emracf.logo_color = default_ff_color(),
             "self.source" => self.self_service.source = default_self_source(),
             "self.channel" => self.self_service.channel = default_self_channel(),
             "self.require_signature" => self.self_service.require_signature = false,

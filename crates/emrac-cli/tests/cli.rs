@@ -116,6 +116,74 @@ fn completion_prints_a_script_for_each_shell() {
 }
 
 #[test]
+fn emracfetch_is_an_easter_egg_that_is_set_up_in_the_config() {
+    let home = Home::new("emracfetch");
+
+    // not in the list of commands, but it is there
+    let help = stdout(&home.run(&["--help"]));
+    assert!(!help.contains("emracfetch"), "{help}");
+    let out = home.run(&["emracfetch"]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let text = stdout(&out);
+    assert!(text.contains("emrac "), "{text}");
+    assert!(text.contains("libalpm") && text.contains("speed"), "{text}");
+    // 80 columns when piped: the small logo, in plain ASCII
+    assert!(text.contains("| __|  \\/  | _ \\"), "{text}");
+    assert_eq!(
+        home.run(&["emracf"]).status.code(),
+        Some(0),
+        "the short name"
+    );
+
+    // set up in [emracf]
+    home.run(&["config", "set", "emracf.logo", "none"]);
+    home.run(&[
+        "config",
+        "set",
+        "emracf.modules",
+        "title,separator,emrac,speed",
+    ]);
+    home.run(&["config", "set", "emracf.title", "emrac, built fast"]);
+    let text = stdout(&home.run(&["emracfetch"]));
+    assert!(text.contains("emrac, built fast"), "{text}");
+    assert!(!text.contains("__"), "no logo: {text}");
+    assert!(
+        !text.contains("libalpm") && !text.contains("kernel"),
+        "{text}"
+    );
+    assert!(text.contains("speed"), "{text}");
+
+    // the same as data
+    let out = home.run(&["--json", "emracfetch"]);
+    let rows: serde_json::Value = serde_json::from_str(&stdout(&out)).expect("json");
+    assert_eq!(rows[0]["key"], "title");
+    assert!(rows.as_array().unwrap().iter().any(|r| r["key"] == "emrac"));
+
+    // the settings are checked
+    for (key, bad) in [
+        ("emracf.logo", "huge"),
+        ("emracf.modules", "title,nosuch"),
+        ("emracf.gap", "0"),
+        ("emracf.gap", "9"),
+        ("emracf.logo_color", "purple"),
+    ] {
+        let out = home.run(&["config", "set", key, bad]);
+        assert_eq!(out.status.code(), Some(1), "{key} = {bad}");
+    }
+    assert_eq!(
+        home.run(&["config", "set", "emracf.logo_color", "warn"])
+            .status
+            .code(),
+        Some(0)
+    );
+    home.run(&["config", "unset", "emracf.logo"]);
+    assert_eq!(
+        stdout(&home.run(&["config", "get", "emracf.logo"])).trim(),
+        "full"
+    );
+}
+
+#[test]
 fn perfmark_measures_commands_that_read_and_refuses_the_rest() {
     let home = Home::new("perfmark");
 

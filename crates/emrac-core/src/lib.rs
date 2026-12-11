@@ -17,6 +17,7 @@ mod config_style;
 mod deps;
 mod doctor;
 mod downgrade;
+pub mod emracf;
 mod error;
 pub mod eta;
 pub mod exchange;

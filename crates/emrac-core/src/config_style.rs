@@ -200,6 +200,18 @@ const SECTIONS: &[Section] = &[
         )],
     },
     Section {
+        name: "emracf",
+        icon: "\u{2728}",
+        blurb: "what `emrac emracfetch` shows, and how",
+        keys: &[
+            key("logo", Kind::Text, "full: the five-row logo; small: four rows; none: only the information", "\"full\" | \"small\" | \"none\""),
+            key("modules", Kind::Text, "what is shown and in what order, separated by commas; empty: all of them. title, separator, emrac, packages, repos, libalpm, history, upgrade, news, holds, sandbox, os, kernel, uptime, shell, terminal, cpu, memory, theme, speed, blank, colors", "e.g. \"title,separator,emrac,packages,speed,colors\""),
+            key("gap", Kind::Number, "columns between the logo and the information, 1 to 8", "1 to 8"),
+            key("title", Kind::Text, "the title line; empty: user@host", "e.g. \"emrac\""),
+            key("logo_color", Kind::Text, "gradient: from the theme's brand colour to its accent down the logo; or one colour of the theme for all of it: brand, accent, ok, warn, problem, note, package, version, command, path, heading", "\"gradient\" | \"brand\" | ..."),
+        ],
+    },
+    Section {
         name: "safety",
         icon: "⛨",
         blurb: "the checks made before a transaction changes anything",
@@ -473,6 +485,11 @@ mod tests {
             ("bisect.mode", "analysis"),
             ("bisect.protected_extra", "a,b"),
             ("perf.dir", "~/perf runs/\"x\""),
+            ("emracf.logo", "small"),
+            ("emracf.modules", "title,emrac,colors"),
+            ("emracf.gap", "5"),
+            ("emracf.title", "my \"emrac\""),
+            ("emracf.logo_color", "warn"),
             ("advisor.enabled", "false"),
             ("advisor.large_download_mib", "5"),
             ("advisor.large_growth_mib", "6"),
@@ -492,7 +509,7 @@ mod tests {
         }
         assert_eq!(reparsed(&c), plain(&c));
         let text = render(&c);
-        assert_eq!(text.matches("◂ changed").count(), 55, "{text}");
+        assert_eq!(text.matches("◂ changed").count(), 60, "{text}");
     }
 
     #[test]

@@ -981,6 +981,11 @@ pub enum Commands {
         cmd: Vec<String>,
     },
 
+    /// emrac's logo beside what it knows about itself and this machine, in the
+    /// colours of the theme (set up in `[emracf]` of config.toml)
+    #[command(hide = true, alias = "emracf")]
+    Emracfetch,
+
     /// Files under /usr and /opt that no package owns (left by `make install`,
     /// `pip` as root, a script that copied something in), grouped by what they
     /// look like they came from. Read only: nothing is changed or removed
