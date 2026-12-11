@@ -8,7 +8,7 @@
 //! they make from the facts, the logos and how a logo and the rows sit side by
 //! side. `commands/emracfetch.rs` reads the facts.
 
-use crate::style::{line_width, Line, Role, Seg};
+use crate::style::{display_width, line_width, Line, Role, Seg};
 
 /// Every module: its name in `emracf.modules` and what it shows.
 pub const MODULES: &[(&str, &str)] = &[
@@ -456,11 +456,41 @@ pub fn row_lines(rows: &[Row], rule: &str, block: &str) -> Vec<Line> {
     out
 }
 
-/// Whether the logo and the rows fit side by side in `width`.
+/// The information is clipped to the room the logo leaves (a long CPU name does not
+/// cost the logo), but not below this many columns: under it the logo is left out.
+pub const MIN_INFO: usize = 40;
+
+/// A line cut to `max` columns, with an ellipsis where it was cut.
+pub fn clip(line: &Line, max: usize) -> Line {
+    if line_width(line) <= max {
+        return line.clone();
+    }
+    let mut out: Line = Vec::new();
+    let mut used = 0;
+    for seg in line {
+        let room = max.saturating_sub(1).saturating_sub(used);
+        let w = display_width(&seg.text);
+        if w <= room {
+            used += w;
+            out.push(seg.clone());
+        } else {
+            let cut: String = seg.text.chars().take(room).collect();
+            if !cut.is_empty() {
+                out.push(Seg::new(cut, seg.role));
+            }
+            break;
+        }
+    }
+    out.push(Seg::new("\u{2026}".to_string(), Role::Dim));
+    out
+}
+
+/// Whether the logo and the rows fit side by side in `width`, the rows clipped if
+/// they have to be (to no fewer than `MIN_INFO` columns).
 pub fn fits(logo: &[Line], info: &[Line], gap: usize, width: usize) -> bool {
     let logo_width = logo.iter().map(line_width).max().unwrap_or(0);
     let info_width = info.iter().map(line_width).max().unwrap_or(0);
-    !logo.is_empty() && logo_width + gap + info_width <= width
+    !logo.is_empty() && logo_width + gap + info_width.min(MIN_INFO) <= width
 }
 
 /// The logo to draw: the one asked for, or a smaller one when that does not fit
@@ -479,14 +509,17 @@ pub fn choose_logo(asked: Logo, color: &str, info: &[Line], gap: usize, width: u
 }
 
 /// The logo and the rows side by side: the logo on the left, `gap` columns
-/// between, both from the top. When they do not fit in `width` the logo is left
-/// out and the rows are alone, so a narrow window is never wrapped.
+/// between, both from the top. Rows too long for the room are clipped; when even
+/// that leaves them too little the logo is left out and the rows are alone, so a
+/// narrow window is never wrapped.
 pub fn compose(logo: &[Line], info: &[Line], gap: usize, width: usize) -> Vec<Line> {
     let logo_width = logo.iter().map(line_width).max().unwrap_or(0);
-    let info_width = info.iter().map(line_width).max().unwrap_or(0);
-    if logo.is_empty() || logo_width + gap + info_width > width {
-        return info.to_vec();
+    if !fits(logo, info, gap, width) {
+        return info.iter().map(|l| clip(l, width)).collect();
     }
+    let room = width - logo_width - gap;
+    let info: Vec<Line> = info.iter().map(|l| clip(l, room)).collect();
+    let info = &info[..];
     let rows = logo.len().max(info.len());
     (0..rows)
         .map(|i| {
@@ -646,6 +679,42 @@ mod tests {
         assert_eq!(compose(&logo, &info_lines, 3, 60), info_lines);
         assert_eq!(compose(&[], &info_lines, 3, 200), info_lines);
         assert_eq!(compose(&logo, &info_lines, 3, 200).len(), logo.len());
+    }
+
+    #[test]
+    fn a_long_value_is_clipped_and_does_not_cost_the_logo() {
+        // what a CI machine's CPU name did: 51 columns beside a 28-column logo in 80
+        let logo = logo_lines(Logo::Small, "gradient");
+        let long = vec![
+            Seg::plain("cpu       "),
+            Seg::plain("AMD EPYC 9V45 96-Core Processor (4 cores)"),
+        ];
+        assert_eq!(line_width(&long), 51);
+        let out = compose(&logo, std::slice::from_ref(&long), 3, 80);
+        let first = line_text(&out[0]);
+        assert!(
+            first.starts_with(LOGO_SMALL[0]),
+            "the logo stays: {first:?}"
+        );
+        assert!(
+            first.ends_with('\u{2026}'),
+            "the value is clipped: {first:?}"
+        );
+        assert!(line_width(&out[0]) <= 80, "{}", line_width(&out[0]));
+        // with no logo the rows are clipped to the window as well
+        let alone = compose(&[], &[long], 3, 30);
+        assert!(line_width(&alone[0]) <= 30 && line_text(&alone[0]).ends_with('\u{2026}'));
+    }
+
+    #[test]
+    fn clipping_keeps_short_lines_and_marks_the_cut() {
+        let short = vec![Seg::plain("abc")];
+        assert_eq!(clip(&short, 10), short);
+        let cut = clip(&vec![Seg::plain("abcdefghij")], 6);
+        assert_eq!(line_text(&cut), "abcde\u{2026}");
+        // the cut can fall in a later segment
+        let two = vec![Seg::plain("key  "), Seg::plain("value-is-long")];
+        assert_eq!(line_text(&clip(&two, 9)), "key  val\u{2026}");
     }
 
     #[test]

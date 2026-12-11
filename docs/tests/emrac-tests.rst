@@ -22,7 +22,7 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 817
+     - 819
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 68
@@ -31,9 +31,9 @@ Totals
      - 35
    * - **Automated total**
      -
-     - **920**
+     - **922**
 
-emrac-core library (817)
+emrac-core library (819)
 ------------------------
 
 ``advisor::tests`` (9)
@@ -365,12 +365,14 @@ emrac-core library (817)
 * ``vercmp_matches_the_pacman_truth_table``
 * ``without_a_version_it_is_the_newest_older_one``
 
-``emracf::tests`` (12)
+``emracf::tests`` (14)
 ~~~~~~~~~~~~~~~~~~~~~~
 
 * ``a_fact_that_is_not_known_leaves_its_line_out``
 * ``a_logo_that_does_not_fit_gives_way_to_a_smaller_one``
+* ``a_long_value_is_clipped_and_does_not_cost_the_logo``
 * ``a_narrow_window_gets_the_rows_without_the_logo``
+* ``clipping_keeps_short_lines_and_marks_the_cut``
 * ``each_module_makes_its_row_from_the_facts``
 * ``keys_line_up_and_the_rule_is_as_long_as_the_title``
 * ``the_colours_are_two_rows_of_blocks``

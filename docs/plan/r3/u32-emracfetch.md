@@ -30,7 +30,7 @@ $ emrac emracfetch
 
 | Key | Is |
 |---|---|
-| `logo` | `full` (five rows), `small` (four) or `none`. A logo that does not fit the window gives way to a smaller one (full, small, none), so 80 columns still has one |
+| `logo` | `full` (five rows), `small` (four) or `none`. A logo that does not fit the window gives way to a smaller one (full, small, none), so 80 columns still has one; a value too long for the room beside the logo is clipped with `…` (a long CPU name does not cost the logo), and the logo is left out only when the information would have fewer than 40 columns |
 | `modules` | what is shown and in what order, separated by commas; empty: all of them. `title, separator, emrac, packages, repos, libalpm, history, upgrade, news, holds, sandbox, os, kernel, uptime, shell, terminal, cpu, memory, theme, speed, blank, colors` |
 | `gap` | columns between the logo and the information, 1 to 8 (default 3) |
 | `title` | the title line; empty: `user@host` |
@@ -62,8 +62,8 @@ scripting: the modules are the list above), and fetching anything over the netwo
 
 ## Verification
 
-Twelve unit tests of the core (each module from the facts, a fact that is unknown leaving its line out, the title and
+Fourteen unit tests of the core (each module from the facts, a fact that is unknown leaving its line out, the title and
 the order, aligned keys and the rule, the colour blocks, the logo to the left from the top, a narrow window, the logo
-that gives way to a smaller one, gradient and colours, the logos being plain ASCII of equal rows, uptime in words);
+that gives way to a smaller one, a long value clipped and keeping the logo, gradient and colours, the logos being plain ASCII of equal rows, uptime in words);
 one for the CPU name; a CLI test against the real binary (hidden from `--help`, the logo and the info, `emracf`, set
 up by `[emracf]`, `--json`, every setting refused when it is wrong).
