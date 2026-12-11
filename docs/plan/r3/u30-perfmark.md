@@ -59,6 +59,7 @@ checked before anything is measured. The directory is created when the first run
   `deps pacman`, `rdeps pacman`, `tree pacman`, `cycles`; `--full` adds `doctor`, `timeline`, `strays`, `linkcheck`,
   `verify pacman`.
 - A command that fails stops its row and is said, and the exit status is 1.
+- **A benchmark does not disturb what it measures.** No spinner thread runs while it measures (the progress line is redrawn between runs, from the one thread), and the warm-up lasts at least 150 ms, so the processor is out of its low clock before the first counted run. With the animated spinner on, runs of 5 ms were scattered up to 9.6 ms.
 
 ## Not here
 

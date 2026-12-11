@@ -3,19 +3,61 @@
 //! (u28) to a file, so what is measured is emrac's own time and not what it
 //! waited for. Only commands that read are run, offline.
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Instant;
 
 use emrac_core::latency::memory;
 use emrac_core::perfmark::{self, Change, ChildTiming, Measured, Report, Run};
-use emrac_core::style::{Activity, Column, Role, Seg, Style, Table};
+use emrac_core::style::{Column, Role, Seg, Style, Table};
 use emrac_core::{say, Error, Result, Voice};
 
 /// The warm-up lasts at least this long, however few runs were asked for.
 const WARM_FOR: std::time::Duration = std::time::Duration::from_millis(150);
 /// And never more than this many runs.
 const MAX_WARMUP: usize = 60;
+
+/// A progress line that is only redrawn between runs, from this thread. The
+/// animated spinner of the other commands wakes a thread every few milliseconds, and
+/// a benchmark must not disturb what it measures: the figures got scattered slow
+/// runs while it turned.
+struct Progress {
+    on: bool,
+    began: Instant,
+}
+
+impl Progress {
+    fn new() -> Self {
+        use std::io::IsTerminal;
+        Progress {
+            on: std::io::stderr().is_terminal(),
+            began: Instant::now(),
+        }
+    }
+
+    fn label(&self, text: &str) {
+        if self.on {
+            let _ = write!(std::io::stderr(), "\r\x1b[2K{text}");
+            let _ = std::io::stderr().flush();
+        }
+    }
+
+    fn finish(self, text: &str) {
+        if self.on {
+            let st = Style::stderr();
+            let _ = write!(std::io::stderr(), "\r\x1b[2K");
+            eprintln!(
+                "{} {text} {}",
+                st.paint(Role::Ok, st.glyphs().ok),
+                st.paint(
+                    Role::Dim,
+                    &format!("in {:.1} s", self.began.elapsed().as_secs_f64())
+                )
+            );
+        }
+    }
+}
 
 pub struct Args<'a> {
     pub list: bool,
@@ -78,7 +120,7 @@ fn measure(
     args: &[String],
     runs: usize,
     warmup: usize,
-    activity: &Activity,
+    progress: &Progress,
     position: &str,
 ) -> Measured {
     let label = args.join(" ");
@@ -93,7 +135,7 @@ fn measure(
     let began = Instant::now();
     let mut warmed = 0usize;
     while warmed < warmup || (began.elapsed() < WARM_FOR && warmed < MAX_WARMUP) {
-        activity.label(&format!("{position}  {label}  warm-up {}", warmed + 1));
+        progress.label(&format!("{position}  {label}  warm-up {}", warmed + 1));
         if let Err(why) = once(exe, args, warmed) {
             m.failure = Some(why);
             return m;
@@ -101,7 +143,7 @@ fn measure(
         warmed += 1;
     }
     for i in 0..runs {
-        activity.label(&format!("{position}  {label}  run {}/{runs}", i + 1));
+        progress.label(&format!("{position}  {label}  run {}/{runs}", i + 1));
         match once(exe, args, warmed + i) {
             Ok(run) => m.runs.push(run),
             Err(why) => {
@@ -358,7 +400,7 @@ pub fn run(a: &Args) -> Result<()> {
     let exe =
         std::env::current_exe().map_err(|e| fail(format!("couldn't find emrac itself: {e}")))?;
 
-    let activity = Activity::spinner("starting");
+    let progress = Progress::new();
     let total = suite.len();
     let measured: Vec<Measured> = suite
         .iter()
@@ -369,12 +411,12 @@ pub fn run(a: &Args) -> Result<()> {
                 cmd,
                 a.runs,
                 a.warmup,
-                &activity,
+                &progress,
                 &format!("{}/{total}", i + 1),
             )
         })
         .collect();
-    activity.finish(&format!(
+    progress.finish(&format!(
         "measured {} command{}",
         total,
         if total == 1 { "" } else { "s" }
