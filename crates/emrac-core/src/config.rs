@@ -38,6 +38,17 @@ pub struct Config {
     pub install: InstallConfig,
     #[serde(default)]
     pub bisect: BisectConfig,
+    #[serde(default)]
+    pub perf: PerfConfig,
+}
+
+/// Where `emrac perfmark --save` keeps what it measured (u30).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct PerfConfig {
+    /// A directory. Empty (the default): `emrac-perf/` in emrac's own directory on
+    /// this machine, `~/.local/share/emrac/emrac-perf/`.
+    #[serde(default)]
+    pub dir: String,
 }
 
 /// `emrac bisect` (u24). There is no setting that lets it change a protected
@@ -620,6 +631,7 @@ impl Config {
             "install.prefer" => self.install.prefer.clone(),
             "bisect.mode" => self.bisect.mode.clone(),
             "bisect.protected_extra" => self.bisect.protected_extra.clone(),
+            "perf.dir" => self.perf.dir.clone(),
             "score.performance" => self.score.performance.to_string(),
             "score.build_time" => self.score.build_time.to_string(),
             "score.maintenance" => self.score.maintenance.to_string(),
@@ -797,6 +809,13 @@ impl Config {
             "bisect.protected_extra" => {
                 self.bisect.protected_extra = value.to_string();
             }
+            "perf.dir" => {
+                // `~/` is the home directory; anything else must be a whole path
+                if !value.is_empty() && !value.starts_with('/') && !value.starts_with("~/") {
+                    return Err(invalid());
+                }
+                self.perf.dir = value.to_string();
+            }
             "install.prefer" => {
                 if crate::install_mode::Prefer::parse(value).is_none() {
                     return Err(invalid());
@@ -903,6 +922,7 @@ impl Config {
             "install.prefer" => self.install.prefer = default_prefer(),
             "bisect.mode" => self.bisect.mode = default_bisect_mode(),
             "bisect.protected_extra" => self.bisect.protected_extra = String::new(),
+            "perf.dir" => self.perf.dir = String::new(),
             "self.source" => self.self_service.source = default_self_source(),
             "self.channel" => self.self_service.channel = default_self_channel(),
             "self.require_signature" => self.self_service.require_signature = false,

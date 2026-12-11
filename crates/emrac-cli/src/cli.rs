@@ -947,8 +947,8 @@ pub enum Commands {
     /// Measure emrac itself: run commands that only read several times, offline,
     /// and report emrac's own time (not what it waits for), CPU and memory:
     /// median, fastest, slowest-but-one, and how steady the runs were. With no
-    /// command, a standard set; `--save` keeps the result and `--against`
-    /// compares a later one with it
+    /// command, a standard set; `--save NAME` keeps the result in emrac-perf/ and
+    /// `--against NAME` compares a later one with it
     Perfmark {
         /// How many times each command is run and counted
         #[arg(long, default_value_t = 7, value_name = "N")]
@@ -962,13 +962,18 @@ pub enum Commands {
         #[arg(long)]
         full: bool,
 
-        /// Keep the result in this file
-        #[arg(long, value_name = "FILE")]
+        /// Keep the result under this name, in emrac's emrac-perf/ directory
+        /// (`perf.dir`; a name with a / in it is a path and is used as it is)
+        #[arg(long, value_name = "NAME")]
         save: Option<String>,
 
-        /// Compare with a result kept earlier with --save
-        #[arg(long, value_name = "FILE")]
+        /// Compare with a result kept earlier with --save (a name, or a path)
+        #[arg(long, value_name = "NAME")]
         against: Option<String>,
+
+        /// List what has been saved, and measure nothing
+        #[arg(long, conflicts_with_all = ["save", "against", "full"])]
+        list: bool,
 
         /// The emrac command to measure, as you would type it after `emrac`
         /// (for example `deps pacman`); omitted: a standard set

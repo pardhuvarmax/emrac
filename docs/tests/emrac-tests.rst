@@ -22,7 +22,7 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 795
+     - 804
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 67
@@ -31,9 +31,9 @@ Totals
      - 34
    * - **Automated total**
      -
-     - **896**
+     - **905**
 
-emrac-core library (795)
+emrac-core library (804)
 ------------------------
 
 ``advisor::tests`` (9)
@@ -634,15 +634,18 @@ emrac-core library (795)
 * ``sha256_matches_the_known_digest``
 * ``the_latest_line_of_an_id_wins_and_ids_count_up``
 
-``perfmark::tests`` (10)
+``perfmark::tests`` (13)
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
 * ``a_change_is_a_change_only_beyond_the_noise``
+* ``a_name_for_a_saved_run_must_be_a_name``
 * ``a_report_survives_being_saved_and_read``
+* ``a_saved_run_is_found_in_the_directory_by_its_name``
 * ``every_command_in_the_default_suite_may_be_measured``
 * ``one_slow_run_does_not_move_the_median``
 * ``only_commands_that_read_are_measured``
 * ``steadiness_is_said_in_words``
+* ``the_directory_is_emracs_own_unless_configured``
 * ``the_runs_are_drawn_from_fastest_to_slowest``
 * ``the_statistics_of_a_few_runs``
 * ``times_are_worded_for_a_glance``
@@ -1068,6 +1071,16 @@ emrac-core library (795)
 * ``packages_behind_are_counted_with_the_age_of_the_databases``
 * ``rebuilds_are_named_and_an_unreadable_record_is_urgent``
 * ``the_short_line_keeps_a_fixed_order``
+
+``status_gather::tests`` (6)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* ``a_cache_from_another_database_path_or_a_broken_file_is_not_used``
+* ``a_new_sync_database_a_package_or_a_changed_reason_makes_them_stale``
+* ``a_trailing_slash_on_the_database_path_is_the_same_place``
+* ``databases_that_cannot_be_read_have_no_fingerprint``
+* ``the_age_of_the_newest_sync_database_is_read``
+* ``the_kept_answers_are_good_while_the_databases_are_as_they_were``
 
 ``strays::tests`` (3)
 ~~~~~~~~~~~~~~~~~~~~~
@@ -1764,7 +1777,7 @@ End-to-end: what needs attention (dev/e2e/status.sh)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 ``emrac status`` from a fixture package behind, an orphan, a hold, a .pacnew file, seeded news and a rebuild waiting:
-``dev/e2e/run.sh status``. Last full run: after u27, 17 of 17 passed.
+``dev/e2e/run.sh status``. Last full run: after u31, 20 of 20 passed.
 
 * STATUS runs as an ordinary user, offline, and exits 0
 * STATUS says the orphan
@@ -1780,11 +1793,14 @@ End-to-end: what needs attention (dev/e2e/status.sh)
 * STATUS --short says an unreadable policy record, urgently
 * STATUS --json is data: a list of rows with key, text, attention
 * STATUS changes nothing: the package is still behind, the pin and the pacnew file are still there
+* STATUS keeps its libalpm answers in a cache file
+* STATUS --short is quick while pacman has not changed anything (perfmark: median under 150 ms)
+* STATUS sees what pacman changed at once: the orphan that was removed is gone from the very next run
 * STATUS on a quiet system says so
 * STATUS --short on a quiet system prints nothing, exit 0
 * STATUS is quick (under 3 seconds)
 
-(17 checks.)
+(20 checks.)
 
 End-to-end: the time emrac itself takes (dev/e2e/latency.sh)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

@@ -1,21 +1,26 @@
 //! `emrac status` (u27): what needs your attention, from what is already on
 //! this machine. Read only; no network and no root.
 
-use emrac_core::status::{self, Row};
+use emrac_core::status::{self, Facts, Row};
 use emrac_core::{format_utc_date, say, Result, Sources, Voice};
 
 use crate::output::human_size;
 
 pub fn run(sources: &Sources, all: bool, short: bool, json: bool) -> Result<()> {
-    let facts = sources.status_facts();
+    show(&sources.status_facts(), all, short, json)
+}
+
+/// What is shown once the facts are known (u31: they come without a libalpm
+/// handle when pacman has not changed its databases since they were last read).
+pub fn show(facts: &Facts, all: bool, short: bool, json: bool) -> Result<()> {
     if short {
-        let line = status::short(&facts);
+        let line = status::short(facts);
         if !line.is_empty() {
             println!("{line}");
         }
         return Ok(());
     }
-    let rows = status::rows(&facts, &human_size, &format_utc_date);
+    let rows = status::rows(facts, &human_size, &format_utc_date);
     if json {
         let shown: Vec<&Row> = rows.iter().filter(|r| all || r.attention).collect();
         println!(

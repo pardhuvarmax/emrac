@@ -331,6 +331,15 @@ fn run(cli: &Cli) -> Result<()> {
         return commands::ledger::append_from_stdin();
     }
 
+    // `emrac status` asks libalpm only when pacman has changed its databases since
+    // the answer was last kept; otherwise there is no handle to open at all, which is
+    // what lets a prompt call `status --short` on every line.
+    if let Commands::Status { all, short } = &cli.command {
+        if let Some(facts) = emrac_core::status_gather::quick() {
+            return commands::status::show(&facts, *all, *short, cli.json);
+        }
+    }
+
     // The local file policy needs no libalpm handle of its own (the helper
     // opens what it needs), so it is dispatched before the sources are built.
     match &cli.command {
@@ -721,8 +730,10 @@ fn run(cli: &Cli) -> Result<()> {
             full,
             save,
             against,
+            list,
             cmd,
         } => commands::perfmark::run(&commands::perfmark::Args {
+            list: *list,
             runs: *runs,
             warmup: *warmup,
             full: *full,

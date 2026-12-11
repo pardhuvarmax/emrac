@@ -1323,17 +1323,54 @@ impl AlpmBackend {
 
     /// Dependencies that nothing requires or optionally depends on.
     pub fn orphans(&self) -> Vec<Orphan> {
-        let mut found: Vec<Orphan> = self
-            .handle
-            .localdb()
-            .pkgs()
-            .into_iter()
-            .filter(|p| {
-                p.reason() == alpm::PackageReason::Depend
-                    && p.required_by().is_empty()
-                    && p.optional_for().is_empty()
-            })
-            .map(|p| Orphan {
+        // libalpm's `required_by()` looks through every installed package for each
+        // one it is asked about (a quarter of a second on a thousand packages). The
+        // same answer from one pass: what each package provides, then who needs it.
+        let pkgs: Vec<_> = self.handle.localdb().pkgs().into_iter().collect();
+        let name_of = |dep: &str| -> String {
+            let end = dep.find(['<', '>', '=']).unwrap_or(dep.len());
+            dep[..end].trim().to_string()
+        };
+        let mut providers: std::collections::HashMap<String, Vec<usize>> =
+            std::collections::HashMap::new();
+        for (i, p) in pkgs.iter().enumerate() {
+            providers.entry(p.name().to_string()).or_default().push(i);
+            for prov in p.provides() {
+                providers
+                    .entry(name_of(&prov.to_string()))
+                    .or_default()
+                    .push(i);
+            }
+        }
+        let mut needed = vec![false; pkgs.len()];
+        for (i, p) in pkgs.iter().enumerate() {
+            for dep in p.depends() {
+                for &j in providers
+                    .get(&name_of(&dep.to_string()))
+                    .into_iter()
+                    .flatten()
+                {
+                    if j != i {
+                        needed[j] = true;
+                    }
+                }
+            }
+            for dep in p.optdepends() {
+                // `name: what it is for`, `name>=1.0: ...`
+                let text = dep.to_string();
+                let wanted = name_of(text.split(':').next().unwrap_or(&text));
+                for &j in providers.get(&wanted).into_iter().flatten() {
+                    if j != i {
+                        needed[j] = true;
+                    }
+                }
+            }
+        }
+        let mut found: Vec<Orphan> = pkgs
+            .iter()
+            .enumerate()
+            .filter(|(i, p)| p.reason() == alpm::PackageReason::Depend && !needed[*i])
+            .map(|(_, p)| Orphan {
                 name: p.name().to_string(),
                 version: p.version().to_string(),
                 installed_size: p.isize().max(0) as u64,

@@ -5,7 +5,7 @@
 # critical), a source-build rebuild waiting; `--short` is one line and empty when all is
 # well; `--json` is data; nothing needs the network or root.
 #
-# last full run: after u27, 17 of 17 passed
+# last full run: after u31, 20 of 20 passed
 set -u
 n=0; bad=0
 ck() { n=$((n+1)); if eval "$2" >/tmp/ck.out 2>&1; then echo "PASS  $1"; else bad=$((bad+1)); echo "FAIL  $1"; tail -8 /tmp/ck.out | sed 's/^/        /'; fi; }
@@ -83,6 +83,10 @@ as_tester $e status --json >/tmp/s4.out 2>/dev/null
 ck "STATUS --json is data: a list of rows with key, text, attention" "python3 -c 'import json; r=json.load(open(\"/tmp/s4.out\")); assert r and all({\"key\",\"text\",\"attention\"} <= set(x) for x in r)'"
 ck "STATUS changes nothing: the package is still behind, the pin and the pacnew file are still there" "pacman -Q fixapp | grep -q ' 1-1' && [ -e /etc/fixstatus.conf.pacnew ] && as_tester $e pin 2>&1 | grep -q fixhelper"
 
+# what libalpm answers (packages behind, orphans) is kept; it must be quick and never stale
+ck "STATUS keeps its libalpm answers in a cache file" "[ -s /home/tester/.cache/emrac/status.json ]"
+ck "STATUS --short is quick while pacman has not changed anything (perfmark: median under 150 ms)" "as_tester $e perfmark --json --runs 5 --warmup 1 -- status --short | python3 -c 'import json,sys; r=json.load(sys.stdin)[\"commands\"][0][\"runs\"]; m=sorted(x[\"own_ms\"] for x in r)[len(r)//2]; print(m); sys.exit(0 if m<150 else 1)'"
+
 # a quiet system says so, and --short prints nothing
 as_tester $e unpin fixhelper >/dev/null 2>&1
 pacman -Rns --noconfirm fixhelper >/dev/null 2>&1
@@ -91,6 +95,7 @@ as_tester $e from-source drop fixapp >/dev/null 2>&1
 pacman -Syu --noconfirm >/dev/null 2>&1
 printf '{"seen_until": %s, "fetched_at": %s, "items": []}' "$now" "$now" > /home/tester/.local/share/emrac/news.json
 chown tester /home/tester/.local/share/emrac/news.json
+ck "STATUS sees what pacman changed at once: the orphan that was removed is gone from the very next run" "! as_tester $e status --short | grep -q orphans"
 as_tester $e status >/tmp/s5.out 2>&1
 ck "STATUS on a quiet system says so" "grep -q 'nothing needs your attention' /tmp/s5.out"
 ck "STATUS --short on a quiet system prints nothing, exit 0" "[ -z \"\$(as_tester $e status --short)\" ] && as_tester $e status --short"

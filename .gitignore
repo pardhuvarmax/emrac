@@ -3,3 +3,6 @@ emrac.md
 
 # Rust build artifacts
 /target
+
+# Saved `emrac perfmark` runs (emrac keeps them in an emrac-perf/ folder; a checkout that is run from can have one)
+emrac-perf/

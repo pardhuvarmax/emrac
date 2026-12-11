@@ -10,7 +10,7 @@ Status: **Slice r3** (version 0.3.0, released 2026-10-15; the release notes are 
 
 | Area | Commands |
 |---|---|
-| Find & inspect | `status` (what needs attention; `--short` for a prompt), `perfmark` (how fast emrac itself is), `search`, `info` (with trust signals for AUR packages), `deps`, `rdeps`, `why`, `orphans`, `tree`, `graph`, `impact`, `cycles`, `news` (Arch news), `recommend` (source or binary, with reasons) |
+| Find & inspect | `status` (what needs attention; `--short` for a prompt), `perfmark` (how fast emrac itself is; `--save NAME` keeps a run in `emrac-perf/`), `search`, `info` (with trust signals for AUR packages), `deps`, `rdeps`, `why`, `orphans`, `tree`, `graph`, `impact`, `cycles`, `news` (Arch news), `recommend` (source or binary, with reasons) |
 | Change | `install`, `remove`, `purge`, `upgrade`, `reinstall`, `rebuild` (AUR packages again from source; `--check`, `--stale`), `downgrade`, `build` (AUR/PKGBUILD dir in the sandbox, no install) |
 | Undo | `history` (`archive`, `verify`, `ack`, `sync`, `anchor`, `recover`), `report` (what the last upgrade left to do), `ledger` (`events`, `watch install`), `rollback [tx]` / `undo`, `redo`, `snapshot`, `restore <name>` |
 | Protect | `doctor` (read-only system health checks), `audit` (read a PKGBUILD or inspect a built package for risky code; runs automatically before AUR builds and again on the built package before it is installed), `pin` / `unpin` (holds with a reason and expiry), `verify` (files vs. pacman's record), `cache` (sizes of the source, build, binary and pacman caches; `clean`, `trim`, `purge` keep what `undo` needs), `pacnew` (tells your edits from upstream's in `.pacnew` files, then keeps, takes, merges or edits each after checking it; every change is recorded and revertible) |
@@ -90,7 +90,7 @@ Errors go to stderr as `emrac found: …` (something you can fix) or `emrac says
 - **Caches you can trim safely.** `emrac cache` shows the source, build, binary and pacman caches; `clean` keeps what `undo` needs, and `--lean` keeps one rollback set instead of every file pacman downloaded.
 - **Health checks with a fix for each finding.** `emrac doctor` checks dependencies, databases, pending upgrades against fresh repositories, the running kernel, disk, caches, orphans, `.pacnew` files, failed units, pins and the sandbox, and can write a sanitized bug report.
 - **Holds that remember why.** `pin` holds a package back from `upgrade` with a reason and an expiry date.
-- **Tested against a real pacman.** 896 automated tests run on every change, and each command that changes the system was also run against a real pacman in a container; the changelog says what was seen for each slice.
+- **Tested against a real pacman.** 905 automated tests run on every change, and each command that changes the system was also run against a real pacman in a container; the changelog says what was seen for each slice.
 - **No telemetry.** emrac talks only to your mirrors, the AUR and the Arch Linux Archive, and only when a command needs them.
 - **Source Suitability Score & ETA engine** — `recommend`, `explain`, `score` and `eta` estimate build time, download size and performance gain per package before you commit, refined by local build history. Still planned: per-phase estimates for builds with no history.
 - **One interface, every source** — official repos and the AUR are searched, inspected, and installed the same way today; local/custom repos and locally built packages *(planned)*.

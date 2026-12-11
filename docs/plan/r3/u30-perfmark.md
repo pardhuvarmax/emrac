@@ -7,8 +7,9 @@ and memory that costs. `emrac benchmark` measures what an installed *package* co
 emrac perfmark                      # a standard set of commands that read
 emrac perfmark deps pacman          # one command, as you would type it after `emrac`
 emrac perfmark --runs 15 status
-emrac perfmark --save before.json   # keep this run
-emrac perfmark --against before.json  # a later run, compared with it
+emrac perfmark --save before        # keep this run, in emrac-perf/ (nothing to path)
+emrac perfmark --against before     # a later run, compared with it
+emrac perfmark --list               # what is kept
 emrac perfmark --json               # the data
 ```
 
@@ -32,6 +33,16 @@ deps pacman      22 ms   34 ms    21 ms   22 ms   22 ms  25 MiB  ▄▄█▂▅
 | `against saved` | with `--against`: `same`, or `N % faster` / `N % slower`. A difference under 5 %, under a millisecond or inside the spread of the runs is `same`: noise is not a change |
 
 A command whose runs are noisy (the spread is more than 15 % of the median) says so under its row, with the range.
+
+## Where runs are kept
+
+`--save NAME` keeps the run **by itself** in an `emrac-perf/` directory in emrac's own directory on the machine,
+`~/.local/share/emrac/emrac-perf/NAME.json`, so there is no path to remember and the runs are all in one place.
+`--against NAME` and `--list` look there. `perf.dir` (`emrac config set perf.dir ~/bench`) moves the directory (an
+absolute path, or one starting with `~/`); a name with a `/` in it is a path and is used as it is, so a file kept
+somewhere else can still be compared with. A name must be a plain name (not empty, not starting with a dot) and is
+checked before anything is measured. The directory is created when the first run is saved. In a source checkout,
+`emrac-perf/` is in `.gitignore`.
 
 ## What is run, and what is not
 
@@ -66,4 +77,4 @@ processes and draws the table. `main.rs` writes the figures to `EMRAC_TIMING_FIL
 Ten unit tests (the statistics, the median against a slow run, what may be measured and what may not, what is run
 offline, every command of the standard set allowed, the comparison and its noise floor, the wording, the glyphs, the
 steadiness, a saved report read back); a CLI test against the real binary (an install refused and nothing run, `--runs 0`,
-`--json` with three runs of `--version`, `--save` then `--against`, a file that is not a benchmark).
+`--json` with three runs of `--version`, `--save NAME` into emrac's directory, `--list`, `--against NAME`, `perf.dir`, a path as a name, a bad name, an unknown name, a file that is not a benchmark).

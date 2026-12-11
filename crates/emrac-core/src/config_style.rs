@@ -189,6 +189,17 @@ const SECTIONS: &[Section] = &[
         ],
     },
     Section {
+        name: "perf",
+        icon: "\u{23f1}",
+        blurb: "where `emrac perfmark --save` keeps what it measured",
+        keys: &[key(
+            "dir",
+            Kind::Text,
+            "the directory for saved benchmarks; empty: emrac-perf/ in emrac's own directory, ~/.local/share/emrac/emrac-perf/. `~/` stands for your home directory",
+            "\"/path\" | \"~/path\" | \"\"",
+        )],
+    },
+    Section {
         name: "safety",
         icon: "⛨",
         blurb: "the checks made before a transaction changes anything",
@@ -461,6 +472,7 @@ mod tests {
             ("install.prefer", "recommend"),
             ("bisect.mode", "analysis"),
             ("bisect.protected_extra", "a,b"),
+            ("perf.dir", "~/perf runs/\"x\""),
             ("advisor.enabled", "false"),
             ("advisor.large_download_mib", "5"),
             ("advisor.large_growth_mib", "6"),
@@ -480,7 +492,7 @@ mod tests {
         }
         assert_eq!(reparsed(&c), plain(&c));
         let text = render(&c);
-        assert_eq!(text.matches("◂ changed").count(), 54, "{text}");
+        assert_eq!(text.matches("◂ changed").count(), 55, "{text}");
     }
 
     #[test]

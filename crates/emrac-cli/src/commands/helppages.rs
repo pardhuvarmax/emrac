@@ -436,7 +436,7 @@ pub fn credits() {
     );
     println!(
         "{} {}  {}",
-        st.paint(Dim, "Made by"),
+        st.paint(Dim, "Built by"),
         st.paint(Package, "pardhuvarmax"),
         st.paint(Path, REPO)
     );

@@ -250,6 +250,46 @@ pub fn default_suite(full: bool) -> Vec<Vec<String>> {
     suite
 }
 
+// ------------------------------------------------------ where runs are kept
+
+/// The directory saved runs go to: `perf.dir` (`~/` is the home directory), or
+/// `emrac-perf/` in emrac's own directory on this machine.
+pub fn perf_dir(configured: &str, home: &str) -> std::path::PathBuf {
+    let dir = configured.trim();
+    if let Some(rest) = dir.strip_prefix("~/") {
+        std::path::Path::new(home).join(rest)
+    } else if dir.starts_with('/') {
+        std::path::PathBuf::from(dir)
+    } else {
+        std::path::Path::new(home).join(".local/share/emrac/emrac-perf")
+    }
+}
+
+/// The file a name stands for. A bare name (`before`, `v0.3.1`) is in the
+/// directory, with `.json` added; a name with a `/` in it is a path and is used
+/// as it is, so a file kept somewhere else can still be compared with.
+pub fn saved_path(name: &str, dir: &std::path::Path) -> std::path::PathBuf {
+    if name.contains('/') {
+        return std::path::PathBuf::from(name);
+    }
+    if name.ends_with(".json") {
+        dir.join(name)
+    } else {
+        dir.join(format!("{name}.json"))
+    }
+}
+
+/// A name that can be a file's name: not empty, no `/`, not a dot name.
+pub fn valid_name(name: &str) -> Result<(), String> {
+    if name.is_empty() || name == "." || name == ".." || name.starts_with('.') {
+        return Err("a name for the saved run is needed (for example `--save before`)".into());
+    }
+    if name.contains('\0') {
+        return Err("a name cannot contain a NUL".into());
+    }
+    Ok(())
+}
+
 // ------------------------------------------------------------ the comparison
 
 /// How a median compares with the earlier one.
@@ -442,6 +482,51 @@ mod tests {
         assert_eq!(steadiness(&steady), "steady");
         let noisy = stats(&[10.0, 100.0, 20.0, 200.0]).unwrap();
         assert_eq!(steadiness(&noisy), "noisy");
+    }
+
+    #[test]
+    fn a_saved_run_is_found_in_the_directory_by_its_name() {
+        let dir = std::path::Path::new("/h/.local/share/emrac/emrac-perf");
+        assert_eq!(saved_path("before", dir), dir.join("before.json"));
+        assert_eq!(saved_path("before.json", dir), dir.join("before.json"));
+        assert_eq!(saved_path("v0.3.1", dir), dir.join("v0.3.1.json"));
+        // a path is a path
+        assert_eq!(
+            saved_path("/tmp/x/before.json", dir),
+            std::path::PathBuf::from("/tmp/x/before.json")
+        );
+        assert_eq!(saved_path("./b", dir), std::path::PathBuf::from("./b"));
+    }
+
+    #[test]
+    fn the_directory_is_emracs_own_unless_configured() {
+        use std::path::PathBuf;
+        assert_eq!(
+            perf_dir("", "/home/a"),
+            PathBuf::from("/home/a/.local/share/emrac/emrac-perf")
+        );
+        assert_eq!(
+            perf_dir("/data/perf", "/home/a"),
+            PathBuf::from("/data/perf")
+        );
+        assert_eq!(
+            perf_dir("~/bench", "/home/a"),
+            PathBuf::from("/home/a/bench")
+        );
+        // a relative path is not taken to mean anywhere in particular
+        assert_eq!(
+            perf_dir("rel/dir", "/home/a"),
+            PathBuf::from("/home/a/.local/share/emrac/emrac-perf")
+        );
+    }
+
+    #[test]
+    fn a_name_for_a_saved_run_must_be_a_name() {
+        assert!(valid_name("before").is_ok());
+        assert!(valid_name("v0.3.1-nightly").is_ok());
+        for bad in ["", ".", "..", ".hidden"] {
+            assert!(valid_name(bad).is_err(), "{bad:?}");
+        }
     }
 
     #[test]

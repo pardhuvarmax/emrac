@@ -159,14 +159,35 @@ fn perfmark_measures_commands_that_read_and_refuses_the_rest() {
         assert!(r["peak_kib"].as_u64().unwrap() > 0);
     }
 
-    // saved, then compared: a column against the saved run appears
-    let saved = home.0.join("saved.json");
-    let saved_arg = saved.to_str().unwrap();
+    // nothing saved yet
+    let out = home.run(&["perfmark", "--list"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(
+        stdout(&out).contains("nothing is saved yet"),
+        "{}",
+        stdout(&out)
+    );
+
+    // `--save NAME` keeps the run in emrac's emrac-perf/ directory on its own
+    let kept = home.0.join(".local/share/emrac/emrac-perf/before.json");
     let out = home.run(&[
-        "perfmark", "--runs", "2", "--warmup", "0", "--save", saved_arg, "--", "--help",
+        "perfmark", "--runs", "2", "--warmup", "0", "--save", "before", "--", "--help",
     ]);
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
-    assert!(saved.exists());
+    assert!(kept.exists(), "{kept:?}");
+    assert!(
+        stdout(&out).contains("emrac-perf/before.json"),
+        "{}",
+        stdout(&out)
+    );
+
+    // `--list` says what is kept, and `--against NAME` finds it there
+    let out = home.run(&["perfmark", "--list"]);
+    assert!(stdout(&out).contains("before"), "{}", stdout(&out));
+    let out = home.run(&["perfmark", "--list", "--json"]);
+    let rows: serde_json::Value = serde_json::from_str(&stdout(&out)).expect("json");
+    assert_eq!(rows[0]["name"], "before");
+    assert_eq!(rows[0]["commands"], 1);
     let out = home.run(&[
         "perfmark",
         "--runs",
@@ -174,13 +195,55 @@ fn perfmark_measures_commands_that_read_and_refuses_the_rest() {
         "--warmup",
         "0",
         "--against",
-        saved_arg,
+        "before",
         "--",
         "--help",
     ]);
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
     assert!(stdout(&out).contains("against saved"), "{}", stdout(&out));
     assert!(stdout(&out).contains("--help"), "{}", stdout(&out));
+
+    // `perf.dir` moves it, and a name with a / is a path
+    let elsewhere = home.0.join("elsewhere");
+    home.run(&["config", "set", "perf.dir", elsewhere.to_str().unwrap()]);
+    let out = home.run(&[
+        "perfmark", "--runs", "1", "--warmup", "0", "--save", "after", "--", "--help",
+    ]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert!(elsewhere.join("after.json").exists());
+    let path_name = home.0.join("by-path.json");
+    let out = home.run(&[
+        "perfmark",
+        "--runs",
+        "1",
+        "--warmup",
+        "0",
+        "--save",
+        path_name.to_str().unwrap(),
+        "--",
+        "--help",
+    ]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert!(path_name.exists());
+    home.run(&["config", "unset", "perf.dir"]);
+    let out = home.run(&["config", "set", "perf.dir", "relative/dir"]);
+    assert_eq!(
+        out.status.code(),
+        Some(1),
+        "a relative directory is refused"
+    );
+
+    // a bad name is refused before anything is measured, and an unknown one is said
+    let out = home.run(&["perfmark", "--save", ".hidden", "--", "--help"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        stderr(&out).contains("a name for the saved run"),
+        "{}",
+        stderr(&out)
+    );
+    let out = home.run(&["perfmark", "--against", "nosuchrun", "--", "--help"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(stderr(&out).contains("--list"), "{}", stderr(&out));
 
     // a file that is not a saved benchmark is said, not trusted
     write(&home.0.join("junk.json"), "{}");
