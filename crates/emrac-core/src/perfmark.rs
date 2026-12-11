@@ -342,7 +342,13 @@ pub fn spark(values: &[f64], glyphs: &[&str]) -> String {
         return String::new();
     }
     let lo = values.iter().cloned().fold(f64::INFINITY, f64::min);
-    let hi = values.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+    // the scale is at least 30 % of the fastest run: a few percent of difference stays
+    // near the bottom, a flat line and not a staircase; a run that is really slower is a full bar
+    let hi = values
+        .iter()
+        .cloned()
+        .fold(f64::NEG_INFINITY, f64::max)
+        .max(lo * 1.30);
     values
         .iter()
         .map(|v| {
@@ -356,13 +362,24 @@ pub fn spark(values: &[f64], glyphs: &[&str]) -> String {
         .collect()
 }
 
-/// `steady` when the runs agree to within 5 %, `some spread` to 15 %, else `noisy`.
-pub fn steadiness(s: &Stats) -> &'static str {
-    let spread = if s.median > 0.0 {
-        s.stddev / s.median
-    } else {
-        0.0
+/// The spread of the runs that one odd run cannot move: the median absolute
+/// deviation (scaled to read like a standard deviation) over the median, so six
+/// runs at 5.1 ms and one at 9.6 ms are steady, with an outlier, not noisy.
+pub fn robust_spread(values: &[f64]) -> f64 {
+    let Some(s) = stats(values) else {
+        return 0.0;
     };
+    if s.median <= 0.0 {
+        return 0.0;
+    }
+    let deviations: Vec<f64> = values.iter().map(|v| (v - s.median).abs()).collect();
+    let mad = stats(&deviations).map_or(0.0, |d| d.median);
+    mad * 1.4826 / s.median
+}
+
+/// `steady` when the runs agree to within 5 %, `some spread` to 15 %, else `noisy`.
+pub fn steadiness(values: &[f64]) -> &'static str {
+    let spread = robust_spread(values);
     if spread < 0.05 {
         "steady"
     } else if spread < 0.15 {
@@ -370,6 +387,19 @@ pub fn steadiness(s: &Stats) -> &'static str {
     } else {
         "noisy"
     }
+}
+
+/// The runs that were far slower than the rest (over one and a half times the
+/// median): said as outliers, since the median is not moved by them.
+pub fn slow_runs(values: &[f64]) -> Vec<f64> {
+    let Some(s) = stats(values) else {
+        return Vec::new();
+    };
+    values
+        .iter()
+        .copied()
+        .filter(|v| s.median > 0.0 && *v > s.median * 1.5 && *v - s.median >= 1.0)
+        .collect()
 }
 
 #[cfg(test)]
@@ -473,15 +503,35 @@ mod tests {
         let g = ["a", "b", "c", "d"];
         assert_eq!(spark(&[1.0, 2.0, 3.0, 4.0], &g), "abcd");
         assert_eq!(spark(&[5.0, 5.0, 5.0], &g), "aaa");
+        // a few percent of difference stays at the bottom; a run that is really slower is the top
+        assert!(spark(&[5.0, 5.2, 5.1, 5.3], &g)
+            .chars()
+            .all(|c| c == 'a' || c == 'b'));
+        assert_eq!(spark(&[5.0, 5.0, 9.4, 5.1], &g), "aada");
         assert_eq!(spark(&[], &g), "");
     }
 
     #[test]
     fn steadiness_is_said_in_words() {
-        let steady = stats(&[100.0, 101.0, 99.0, 100.0]).unwrap();
-        assert_eq!(steadiness(&steady), "steady");
-        let noisy = stats(&[10.0, 100.0, 20.0, 200.0]).unwrap();
-        assert_eq!(steadiness(&noisy), "noisy");
+        assert_eq!(steadiness(&[100.0, 101.0, 99.0, 100.0]), "steady");
+        assert_eq!(steadiness(&[10.0, 100.0, 20.0, 200.0]), "noisy");
+        assert_eq!(
+            steadiness(&[100.0, 108.0, 92.0, 104.0, 97.0]),
+            "some spread"
+        );
+    }
+
+    #[test]
+    fn one_odd_run_is_an_outlier_not_noise() {
+        // six at 5.1 ms and one at 9.6 ms: what a benchmark on a real machine looks like
+        let runs = [5.1, 9.6, 5.1, 5.1, 5.1, 5.1, 5.1];
+        assert_eq!(steadiness(&runs), "steady");
+        assert_eq!(slow_runs(&runs), vec![9.6]);
+        // a slower run that is within the usual spread, or only microseconds slower, is not called out
+        assert!(slow_runs(&[5.0, 5.2, 5.1, 5.3]).is_empty());
+        assert!(slow_runs(&[0.7, 1.1, 0.7, 0.7]).is_empty());
+        assert!(slow_runs(&[]).is_empty());
+        assert_eq!(robust_spread(&[]), 0.0);
     }
 
     #[test]

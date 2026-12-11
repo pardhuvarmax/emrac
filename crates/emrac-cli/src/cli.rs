@@ -955,7 +955,7 @@ pub enum Commands {
         runs: usize,
 
         /// Runs first that are not counted (the files are cold the first time)
-        #[arg(long, default_value_t = 1, value_name = "N")]
+        #[arg(long, default_value_t = 2, value_name = "N")]
         warmup: usize,
 
         /// Also measure the slower commands (doctor, timeline, strays, linkcheck, verify)

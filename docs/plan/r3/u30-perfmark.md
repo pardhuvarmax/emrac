@@ -28,11 +28,11 @@ deps pacman      22 ms   34 ms    21 ms   22 ms   22 ms  25 MiB  ▄▄█▂▅
 | `median` | emrac's own time over the runs: the figure to compare. The median, not the mean: one slow run (a cold cache, another program) says nothing about emrac. Taken from the start of `main`, without what emrac waited for (the timing line of u28) |
 | `total` | seen from outside, from starting the process to its end: the start-up of the program is in it |
 | `fastest`, `p95` | the best run, and the one near the worst (with few runs, the slowest) |
-| `cpu`, `memory` | emrac's own CPU time (median) and peak memory (largest) |
+| `cpu`, `memory` | emrac's own CPU time (median; it includes the start-up, which `median` does not) and peak memory (largest) |
 | `runs` | each run as a glyph, fastest to slowest of them: a steady command is a flat line |
 | `against saved` | with `--against`: `same`, or `N % faster` / `N % slower`. A difference under 5 %, under a millisecond or inside the spread of the runs is `same`: noise is not a change |
 
-A command whose runs are noisy (the spread is more than 15 % of the median) says so under its row, with the range.
+A command whose runs are noisy (the spread, as the median absolute deviation, is more than 15 % of the median) says so under its row, with the range. One or two runs far slower than the rest are not noise: they are said as slower runs, and the median is not moved by them.
 
 ## Where runs are kept
 
@@ -47,7 +47,7 @@ checked before anything is measured. The directory is created when the first run
 ## What is run, and what is not
 
 - Each run is **a separate process**, not a call inside this one, so the start-up is measured and one run cannot warm
-  the next one's memory. `--warmup` runs (default 1) are made first and not counted (the files are cold the first time);
+  the next one's memory. `--warmup` runs (default 2), which last at least 150 ms however few runs that is (the first counted runs were slower than the rest, a processor that has not left its low clock after a few runs of a command that takes a millisecond; up to 60 runs) are made first and not counted (the files are cold the first time);
   `--runs` (default 7, 1 to 200) are counted.
 - Each child reports its own figures to a file named in `EMRAC_TIMING_FILE` (the numbers of the timing line, u28); the
   line is then not printed. Anyone can use it: `EMRAC_TIMING_FILE=/tmp/t.json emrac status`.

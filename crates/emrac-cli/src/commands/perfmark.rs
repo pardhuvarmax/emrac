@@ -12,6 +12,11 @@ use emrac_core::perfmark::{self, Change, ChildTiming, Measured, Report, Run};
 use emrac_core::style::{Activity, Column, Role, Seg, Style, Table};
 use emrac_core::{say, Error, Result, Voice};
 
+/// The warm-up lasts at least this long, however few runs were asked for.
+const WARM_FOR: std::time::Duration = std::time::Duration::from_millis(150);
+/// And never more than this many runs.
+const MAX_WARMUP: usize = 60;
+
 pub struct Args<'a> {
     pub list: bool,
     pub runs: usize,
@@ -82,16 +87,23 @@ fn measure(
         runs: Vec::new(),
         failure: None,
     };
-    for i in 0..warmup + runs {
-        let phase = if i < warmup {
-            format!("warm-up {}/{warmup}", i + 1)
-        } else {
-            format!("run {}/{runs}", i - warmup + 1)
-        };
-        activity.label(&format!("{position}  {label}  {phase}"));
-        match once(exe, args, i) {
-            Ok(run) if i >= warmup => m.runs.push(run),
-            Ok(_) => {}
+    // The warm-up is at least `warmup` runs and at least WARM_FOR long: a command that
+    // takes a millisecond does not get the processor out of its low clock in two runs,
+    // and the first counted runs would be slower than the rest.
+    let began = Instant::now();
+    let mut warmed = 0usize;
+    while warmed < warmup || (began.elapsed() < WARM_FOR && warmed < MAX_WARMUP) {
+        activity.label(&format!("{position}  {label}  warm-up {}", warmed + 1));
+        if let Err(why) = once(exe, args, warmed) {
+            m.failure = Some(why);
+            return m;
+        }
+        warmed += 1;
+    }
+    for i in 0..runs {
+        activity.label(&format!("{position}  {label}  run {}/{runs}", i + 1));
+        match once(exe, args, warmed + i) {
+            Ok(run) => m.runs.push(run),
             Err(why) => {
                 m.failure = Some(why);
                 break;
@@ -176,17 +188,31 @@ fn table(st: &Style, report: &Report, base: Option<&Report>) -> String {
             );
         }
         let mut notes = Vec::new();
-        if perfmark::steadiness(&own) == "noisy" {
+        if perfmark::steadiness(&owns) == "noisy" {
             notes.push(vec![Seg::new(
                 format!(
-                    "{} {}: the runs went from {} to {}; run it again, or with more --runs",
+                    "{} noisy: the runs went from {} to {}; run it again, or with more --runs",
                     st.glyphs().warn,
-                    "noisy",
                     perfmark::ms_text(own.min),
                     perfmark::ms_text(own.max)
                 ),
                 Role::Warn,
             )]);
+        } else {
+            let slow = perfmark::slow_runs(&owns);
+            if !slow.is_empty() {
+                let worst = slow.iter().cloned().fold(0.0, f64::max);
+                notes.push(vec![Seg::new(
+                    format!(
+                        "{} slower run{} ({}): the median is not moved by {}",
+                        st.glyphs().note,
+                        if slow.len() == 1 { "" } else { "s" },
+                        perfmark::ms_text(worst),
+                        if slow.len() == 1 { "it" } else { "them" }
+                    ),
+                    Role::Dim,
+                )]);
+            }
         }
         if let Some(why) = &m.failure {
             notes.push(vec![Seg::new(
@@ -385,7 +411,9 @@ pub fn run(a: &Args) -> Result<()> {
         print!("{}", table(&st, &report, base.as_ref()));
         println!();
         let dim = |t: &str| println!("{}", st.paint(Role::Dim, t));
-        dim("median is emrac's own time (waiting is left out); total adds the start-up.");
+        dim(
+            "median is emrac's own time (waiting is left out); total and cpu include the start-up.",
+        );
         dim("runs: each run, fastest to slowest.");
         if base.is_none() {
             dim("`--save NAME` keeps this run; `--against NAME` compares a later one with it.");

@@ -22,7 +22,7 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 804
+     - 805
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 67
@@ -31,9 +31,9 @@ Totals
      - 34
    * - **Automated total**
      -
-     - **905**
+     - **906**
 
-emrac-core library (804)
+emrac-core library (805)
 ------------------------
 
 ``advisor::tests`` (9)
@@ -634,7 +634,7 @@ emrac-core library (804)
 * ``sha256_matches_the_known_digest``
 * ``the_latest_line_of_an_id_wins_and_ids_count_up``
 
-``perfmark::tests`` (13)
+``perfmark::tests`` (14)
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
 * ``a_change_is_a_change_only_beyond_the_noise``
@@ -642,6 +642,7 @@ emrac-core library (804)
 * ``a_report_survives_being_saved_and_read``
 * ``a_saved_run_is_found_in_the_directory_by_its_name``
 * ``every_command_in_the_default_suite_may_be_measured``
+* ``one_odd_run_is_an_outlier_not_noise``
 * ``one_slow_run_does_not_move_the_median``
 * ``only_commands_that_read_are_measured``
 * ``steadiness_is_said_in_words``
