@@ -142,7 +142,14 @@ pub const GROUPS: &[(&str, &[&str])] = &[
     ),
     (
         "Diagnostics",
-        &["doctor", "strays", "linkcheck", "timeline", "bug-report"],
+        &[
+            "doctor",
+            "strays",
+            "linkcheck",
+            "timeline",
+            "perfmark",
+            "bug-report",
+        ],
     ),
     (
         "Setup and data",
@@ -935,6 +942,38 @@ pub enum Commands {
         /// One line for a prompt or a status bar; nothing at all when all is well
         #[arg(long, conflicts_with = "all")]
         short: bool,
+    },
+
+    /// Measure emrac itself: run commands that only read several times, offline,
+    /// and report emrac's own time (not what it waits for), CPU and memory:
+    /// median, fastest, slowest-but-one, and how steady the runs were. With no
+    /// command, a standard set; `--save` keeps the result and `--against`
+    /// compares a later one with it
+    Perfmark {
+        /// How many times each command is run and counted
+        #[arg(long, default_value_t = 7, value_name = "N")]
+        runs: usize,
+
+        /// Runs first that are not counted (the files are cold the first time)
+        #[arg(long, default_value_t = 1, value_name = "N")]
+        warmup: usize,
+
+        /// Also measure the slower commands (doctor, timeline, strays, linkcheck, verify)
+        #[arg(long)]
+        full: bool,
+
+        /// Keep the result in this file
+        #[arg(long, value_name = "FILE")]
+        save: Option<String>,
+
+        /// Compare with a result kept earlier with --save
+        #[arg(long, value_name = "FILE")]
+        against: Option<String>,
+
+        /// The emrac command to measure, as you would type it after `emrac`
+        /// (for example `deps pacman`); omitted: a standard set
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        cmd: Vec<String>,
     },
 
     /// Files under /usr and /opt that no package owns (left by `make install`,

@@ -26,6 +26,7 @@ pub mod mirrors;
 pub mod news;
 pub mod official_inspect;
 pub mod pacnew;
+pub mod perfmark;
 pub mod pin;
 pub mod plan_check;
 pub mod policy;

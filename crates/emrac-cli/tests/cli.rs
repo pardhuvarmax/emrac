@@ -116,6 +116,90 @@ fn completion_prints_a_script_for_each_shell() {
 }
 
 #[test]
+fn perfmark_measures_commands_that_read_and_refuses_the_rest() {
+    let home = Home::new("perfmark");
+
+    // a command that changes the system is not measured, and nothing is run
+    let out = home.run(&["perfmark", "install", "foo"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        stderr(&out).contains("`install` is not measured"),
+        "{}",
+        stderr(&out)
+    );
+    let out = home.run(&["perfmark", "--runs", "0", "--", "--version"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        stderr(&out).contains("--runs is from 1 to 200"),
+        "{}",
+        stderr(&out)
+    );
+
+    // the start-up is measured: each run is a process that reports its own figures
+    let out = home.run(&[
+        "perfmark",
+        "--json",
+        "--runs",
+        "3",
+        "--warmup",
+        "0",
+        "--",
+        "--version",
+    ]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let report: serde_json::Value = serde_json::from_str(&stdout(&out)).expect("json");
+    assert_eq!(report["runs"], 3);
+    let cmd = &report["commands"][0];
+    assert_eq!(cmd["label"], "--version");
+    let runs = cmd["runs"].as_array().expect("runs");
+    assert_eq!(runs.len(), 3);
+    for r in runs {
+        assert!(r["own_ms"].as_f64().unwrap() >= 0.0);
+        assert!(r["wall_ms"].as_f64().unwrap() >= r["own_ms"].as_f64().unwrap());
+        assert!(r["peak_kib"].as_u64().unwrap() > 0);
+    }
+
+    // saved, then compared: a column against the saved run appears
+    let saved = home.0.join("saved.json");
+    let saved_arg = saved.to_str().unwrap();
+    let out = home.run(&[
+        "perfmark", "--runs", "2", "--warmup", "0", "--save", saved_arg, "--", "--help",
+    ]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert!(saved.exists());
+    let out = home.run(&[
+        "perfmark",
+        "--runs",
+        "2",
+        "--warmup",
+        "0",
+        "--against",
+        saved_arg,
+        "--",
+        "--help",
+    ]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert!(stdout(&out).contains("against saved"), "{}", stdout(&out));
+    assert!(stdout(&out).contains("--help"), "{}", stdout(&out));
+
+    // a file that is not a saved benchmark is said, not trusted
+    write(&home.0.join("junk.json"), "{}");
+    let out = home.run(&[
+        "perfmark",
+        "--against",
+        home.0.join("junk.json").to_str().unwrap(),
+        "--",
+        "--help",
+    ]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        stderr(&out).contains("not a benchmark saved by"),
+        "{}",
+        stderr(&out)
+    );
+}
+
+#[test]
 fn the_timing_line_is_for_a_terminal_unless_asked_for() {
     let home = Home::new("timing");
     // piped, `auto` says nothing: scripts see no extra line

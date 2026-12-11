@@ -41,6 +41,7 @@ pub mod pacman_ui;
 mod pacnew;
 mod pacnew_log;
 mod pacnew_ops;
+pub mod perfmark;
 mod pins;
 mod plan;
 pub mod plan_preview;

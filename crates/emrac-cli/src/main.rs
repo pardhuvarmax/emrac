@@ -66,7 +66,9 @@ fn main() {
     };
 
     init_style(&cli);
-    let timing = timing_wanted(&cli);
+    // `emrac perfmark` runs emrac with `EMRAC_TIMING_FILE`: the figures go to the
+    // file, not to the terminal
+    let timing = timing_file().is_some() || timing_wanted(&cli);
     if timing {
         emrac_core::latency::start_sampler();
     }
@@ -203,15 +205,25 @@ fn early_timing(ok: bool) {
             .find(|a| !a.starts_with('-'))
             .map_or("emrac", String::as_str)
     };
-    if timing_decision(quiet, false) {
+    if timing_file().is_some() || timing_decision(quiet, false) {
         print_timing(name, ok);
     }
+}
+
+/// Where `emrac perfmark` wants this run's figures.
+fn timing_file() -> Option<std::path::PathBuf> {
+    std::env::var_os("EMRAC_TIMING_FILE").map(std::path::PathBuf::from)
 }
 
 /// `✔ status in 0.31 s · cpu 0.24 s · 14 MiB`, on standard error, at the end.
 fn print_timing(name: &str, ok: bool) {
     use emrac_core::style::{Role, Style};
     let sample = emrac_core::latency::finish();
+    if let Some(file) = timing_file() {
+        let timing = emrac_core::perfmark::ChildTiming::from_sample(&sample);
+        let _ = std::fs::write(file, serde_json::to_string(&timing).unwrap_or_default());
+        return;
+    }
     let st = Style::stderr();
     let g = st.glyphs();
     let (role, mark) = if ok {
@@ -694,6 +706,22 @@ fn run(cli: &Cli) -> Result<()> {
             commands::snapshot::create(&sources, command.as_ref(), json)
         }
         Commands::Eta { pkgs } => commands::eta::run(&sources, pkgs, offline, json),
+        Commands::Perfmark {
+            runs,
+            warmup,
+            full,
+            save,
+            against,
+            cmd,
+        } => commands::perfmark::run(&commands::perfmark::Args {
+            runs: *runs,
+            warmup: *warmup,
+            full: *full,
+            save: save.as_deref(),
+            against: against.as_deref(),
+            cmd,
+            json,
+        }),
         Commands::Status { all, short } => commands::status::run(&sources, *all, *short, json),
         Commands::Strays { local, all, path } => commands::strays::run(&commands::strays::Args {
             local: *local,

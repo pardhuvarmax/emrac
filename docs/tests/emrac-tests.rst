@@ -22,18 +22,18 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 785
+     - 795
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 67
    * - emrac command line, integration tests
      - ``crates/emrac-cli/tests``
-     - 33
+     - 34
    * - **Automated total**
      -
-     - **885**
+     - **896**
 
-emrac-core library (785)
+emrac-core library (795)
 ------------------------
 
 ``advisor::tests`` (9)
@@ -633,6 +633,20 @@ emrac-core library (785)
 * ``a_change_is_applied_reverted_changed_since_or_interrupted``
 * ``sha256_matches_the_known_digest``
 * ``the_latest_line_of_an_id_wins_and_ids_count_up``
+
+``perfmark::tests`` (10)
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+* ``a_change_is_a_change_only_beyond_the_noise``
+* ``a_report_survives_being_saved_and_read``
+* ``every_command_in_the_default_suite_may_be_measured``
+* ``one_slow_run_does_not_move_the_median``
+* ``only_commands_that_read_are_measured``
+* ``steadiness_is_said_in_words``
+* ``the_runs_are_drawn_from_fastest_to_slowest``
+* ``the_statistics_of_a_few_runs``
+* ``times_are_worded_for_a_glance``
+* ``what_would_use_the_network_is_run_offline``
 
 ``pins::tests`` (6)
 ~~~~~~~~~~~~~~~~~~~
@@ -1275,10 +1289,10 @@ emrac command line, unit tests (67)
 * ``vulns_view_fixable_keeps_only_entries_with_a_fix_in_the_repositories``
 * ``vulns_view_hides_stale_entries_unless_asked``
 
-emrac command line, integration tests (33)
+emrac command line, integration tests (34)
 ------------------------------------------
 
-``(top level)`` (33)
+``(top level)`` (34)
 ~~~~~~~~~~~~~~~~~~~~
 
 * ``a_runaway_build_is_stopped_by_its_limits_and_the_reason_is_named``
@@ -1298,6 +1312,7 @@ emrac command line, integration tests (33)
 * ``explain_needs_a_package_and_is_in_the_help``
 * ``history_archive_verify_and_ack``
 * ``history_is_empty_without_a_log_and_reads_one``
+* ``perfmark_measures_commands_that_read_and_refuses_the_rest``
 * ``pins_list_and_unpin``
 * ``recommend_needs_a_package_and_only_source_or_binary_may_precede_it``
 * ``self_check_works_without_pacman_and_fails_on_a_broken_config``
