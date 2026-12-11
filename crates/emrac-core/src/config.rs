@@ -716,6 +716,21 @@ impl Config {
         let invalid = || Error::InvalidConfigValue {
             key: key.to_string(),
             value: value.to_string(),
+            accepts: if key == "emracf.logo_color" {
+                // the colours are the code's own list, not a line of the config file
+                format!(
+                    " (it takes: \"gradient\" (or \"default\") | {})",
+                    crate::emracf::LOGO_COLORS
+                        .iter()
+                        .map(|(n, _)| format!("\"{n}\""))
+                        .collect::<Vec<_>>()
+                        .join(" | ")
+                )
+            } else {
+                crate::config_style::accepts_of(key)
+                    .map(|a| format!(" (it takes: {a})"))
+                    .unwrap_or_default()
+            },
         };
         match key {
             "flags.offline" => self.flags.offline = parse_bool(value).ok_or_else(invalid)?,
@@ -867,6 +882,8 @@ impl Config {
                 self.perf.dir = value.to_string();
             }
             "emracf.logo" => {
+                // `default` is the way back to the usual look
+                let value = if value == "default" { "full" } else { value };
                 crate::emracf::Logo::parse(value).ok_or_else(invalid)?;
                 self.emracf.logo = value.to_string();
             }
@@ -885,6 +902,11 @@ impl Config {
                 self.emracf.title = value.to_string();
             }
             "emracf.logo_color" => {
+                let value = if value == "default" {
+                    "gradient"
+                } else {
+                    value
+                };
                 if !crate::emracf::check_logo_color(value) {
                     return Err(invalid());
                 }

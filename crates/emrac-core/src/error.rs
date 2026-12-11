@@ -378,8 +378,13 @@ pub enum Error {
     )]
     UnknownConfigKey(String),
 
-    #[error("'{value}' isn't a valid value for '{key}'")]
-    InvalidConfigValue { key: String, value: String },
+    #[error("'{value}' isn't a valid value for '{key}'{accepts}")]
+    InvalidConfigValue {
+        key: String,
+        value: String,
+        /// What the key takes, as ` (it takes: ...)`, or empty when that is not known.
+        accepts: String,
+    },
 }
 
 /// Marks a sandboxed build failure that may only be the missing network.

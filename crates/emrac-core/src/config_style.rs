@@ -44,6 +44,19 @@ struct Section {
     keys: &'static [Key],
 }
 
+/// What a key takes, in the words the config file uses (`"full" | "small" | "none"`),
+/// for the error that says a value is not one of them.
+pub fn accepts_of(key: &str) -> Option<&'static str> {
+    let (section, name) = key.split_once('.')?;
+    SECTIONS
+        .iter()
+        .find(|s| s.name == section)?
+        .keys
+        .iter()
+        .find(|k| k.name == name)
+        .map(|k| k.accepts)
+}
+
 const fn key(name: &'static str, kind: Kind, does: &'static str, accepts: &'static str) -> Key {
     Key {
         name,
@@ -204,11 +217,11 @@ const SECTIONS: &[Section] = &[
         icon: "\u{2728}",
         blurb: "what `emrac emracfetch` shows, and how",
         keys: &[
-            key("logo", Kind::Text, "full: the five-row logo; small: four rows; none: only the information", "\"full\" | \"small\" | \"none\""),
+            key("logo", Kind::Text, "full: the five-row logo; small: four rows; none: only the information", "\"full\" (or \"default\") | \"small\" | \"none\""),
             key("modules", Kind::Text, "what is shown and in what order, separated by commas; empty: all of them. title, separator, emrac, packages, repos, libalpm, history, upgrade, news, holds, sandbox, os, kernel, uptime, shell, terminal, cpu, memory, theme, speed, blank, colors", "e.g. \"title,separator,emrac,packages,speed,colors\""),
             key("gap", Kind::Number, "columns between the logo and the information, 1 to 8", "1 to 8"),
             key("title", Kind::Text, "the title line; empty: user@host", "e.g. \"emrac\""),
-            key("logo_color", Kind::Text, "gradient: from the theme's brand colour to its accent down the logo; or one colour of the theme for all of it: brand, accent, ok, warn, problem, note, package, version, command, path, heading", "\"gradient\" | \"brand\" | ..."),
+            key("logo_color", Kind::Text, "gradient: from the theme's brand colour to its accent down the logo; or one colour of the theme for all of it: brand, accent, ok, warn, problem, note, package, version, command, path, heading", "\"gradient\" (or \"default\") | a colour of the theme"),
         ],
     },
     Section {

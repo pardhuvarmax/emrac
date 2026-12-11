@@ -170,11 +170,42 @@ fn emracfetch_is_an_easter_egg_that_is_set_up_in_the_config() {
         let out = home.run(&["config", "set", key, bad]);
         assert_eq!(out.status.code(), Some(1), "{key} = {bad}");
     }
+    // a refusal says what the key takes
+    let out = home.run(&["config", "set", "emracf.logo", "huge"]);
+    assert!(
+        stderr(&out).contains("(it takes: \"full\" (or \"default\") | \"small\" | \"none\")"),
+        "{}",
+        stderr(&out)
+    );
+    let out = home.run(&["config", "set", "emracf.logo_color", "purple"]);
+    assert!(
+        stderr(&out).contains("| \"brand\" | \"accent\" |")
+            && stderr(&out).contains("\"heading\")"),
+        "{}",
+        stderr(&out)
+    );
+    let out = home.run(&["config", "set", "safety.preflight", "maybe"]);
+    assert!(
+        stderr(&out).contains("(it takes: \"block\""),
+        "{}",
+        stderr(&out)
+    );
     assert_eq!(
         home.run(&["config", "set", "emracf.logo_color", "warn"])
             .status
             .code(),
         Some(0)
+    );
+    // `default` is the way back to the usual look
+    assert_eq!(
+        home.run(&["config", "set", "emracf.logo_color", "default"])
+            .status
+            .code(),
+        Some(0)
+    );
+    assert_eq!(
+        stdout(&home.run(&["config", "get", "emracf.logo_color"])).trim(),
+        "gradient"
     );
     home.run(&["config", "unset", "emracf.logo"]);
     assert_eq!(
