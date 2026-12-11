@@ -28,6 +28,7 @@ pub mod hook_watch;
 pub mod hooks;
 pub mod install_mode;
 pub mod journal;
+pub mod latency;
 pub mod ledger;
 pub mod ledger_watch;
 pub mod linkcheck;

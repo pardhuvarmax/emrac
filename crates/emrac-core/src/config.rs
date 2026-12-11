@@ -213,6 +213,11 @@ pub struct ClUiConfig {
     /// `native`: makepkg's own output.
     #[serde(default = "default_pacman")]
     pub builds: String,
+    /// `auto`: at the end of a command on a terminal, a line with emrac's own
+    /// time, CPU and peak memory (not the programs it waited for); `always`
+    /// (unless `--json` or `--quiet`); `never`.
+    #[serde(default = "default_auto")]
+    pub timing: String,
 }
 
 fn default_animations() -> String {
@@ -237,6 +242,7 @@ impl Default for ClUiConfig {
             theme: default_theme(),
             pacman: default_pacman(),
             builds: default_pacman(),
+            timing: default_auto(),
         }
     }
 }
@@ -631,6 +637,7 @@ impl Config {
             "clui.theme" => self.clui.theme.clone(),
             "clui.pacman" => self.clui.pacman.clone(),
             "clui.builds" => self.clui.builds.clone(),
+            "clui.timing" => self.clui.timing.clone(),
             "advisor.enabled" => self.advisor.enabled.to_string(),
             "advisor.large_download_mib" => self.advisor.large_download_mib.to_string(),
             "advisor.large_growth_mib" => self.advisor.large_growth_mib.to_string(),
@@ -740,6 +747,10 @@ impl Config {
                     return Err(invalid());
                 }
                 self.clui.builds = value.to_string();
+            }
+            "clui.timing" => {
+                crate::style::Mode::parse(value).ok_or_else(invalid)?;
+                self.clui.timing = value.to_string();
             }
             "advisor.enabled" => {
                 self.advisor.enabled = parse_bool(value).ok_or_else(invalid)?;
@@ -872,6 +883,7 @@ impl Config {
             "clui.theme" => self.clui.theme = default_theme(),
             "clui.pacman" => self.clui.pacman = default_pacman(),
             "clui.builds" => self.clui.builds = default_pacman(),
+            "clui.timing" => self.clui.timing = default_auto(),
             "advisor.enabled" => self.advisor.enabled = true,
             "advisor.large_download_mib" => {
                 self.advisor.large_download_mib = default_large_download_mib()

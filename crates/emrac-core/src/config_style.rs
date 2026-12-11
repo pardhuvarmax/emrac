@@ -156,6 +156,7 @@ const SECTIONS: &[Section] = &[
             key("unicode", Kind::Text, "auto: Unicode marks, lines and bars when the locale is UTF-8, ASCII otherwise; always; never", "\"auto\" | \"always\" | \"never\""),
             key("theme", Kind::Text, "the colours: default, light (for a light background), mono (bold and dim only) or high-contrast", "\"default\" | \"light\" | \"mono\" | \"high-contrast\""),
             key("pacman", Kind::Text, "emrac: on a terminal, pacman's transaction (downloads, checks, installs, hooks) is shown in emrac's style while pacman does the work; its questions, warnings and errors are untouched. native: pacman's own output", "\"emrac\" | \"native\""),
+            key("timing", Kind::Text, "auto: on a terminal, a last line says how long emrac itself took, the CPU it used and its peak memory (the time pacman, builds, downloads and your answers took is left out and said as \"waited\"); always (unless --json or --quiet); never", "\"auto\" | \"always\" | \"never\""),
             key("builds", Kind::Text, "emrac: on a terminal, an AUR build is shown in emrac's style: the phases of makepkg with a clock, the compiler's lines folded into one live line (a bar when the build says how far it is, what it is compiling), warnings counted, errors shown at once, the whole output kept in a log. native: makepkg's own output", "\"emrac\" | \"native\""),
         ],
     },
@@ -456,6 +457,7 @@ mod tests {
             ("clui.theme", "mono"),
             ("clui.pacman", "native"),
             ("clui.builds", "native"),
+            ("clui.timing", "never"),
             ("install.prefer", "recommend"),
             ("bisect.mode", "analysis"),
             ("bisect.protected_extra", "a,b"),
@@ -478,7 +480,7 @@ mod tests {
         }
         assert_eq!(reparsed(&c), plain(&c));
         let text = render(&c);
-        assert_eq!(text.matches("◂ changed").count(), 53, "{text}");
+        assert_eq!(text.matches("◂ changed").count(), 54, "{text}");
     }
 
     #[test]

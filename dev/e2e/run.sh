@@ -21,6 +21,7 @@ podman build -t emrac-test -f dev/container/Containerfile dev/container
 # dev/e2e/run.sh eta     time estimates under a plan and by emrac eta: seeded history, hardware scaling, unknown first builds
 # dev/e2e/run.sh strays  emrac strays and emrac linkcheck: files no package owns, programs that would lose a library
 # dev/e2e/run.sh status  emrac status and --short: a package behind, an orphan, a hold, a .pacnew, unread news, a rebuild waiting
+# dev/e2e/run.sh latency  the last line (emrac's own time, CPU, memory): what a program or a question took is left out
 # dev/e2e/run.sh crash   install and upgrade cut off at each boundary; a power cut in pacman -U; pacman between plan and commit
 # dev/e2e/run.sh bisect  emrac bisect over real transactions: the culprit found, the system put back
 # dev/e2e/run.sh buildtools an AUR build with a build-only dependency: what emrac offers to remove
@@ -94,6 +95,13 @@ eta)
     podman run --rm --user root --security-opt 'unmask=/proc/*' \
         -v "$repo_root/target/release/emrac:/usr/local/bin/emrac:ro" \
         -v "$repo_root/dev/e2e/eta.sh:/t.sh:ro" \
+        emrac-test bash /t.sh
+    ;;
+latency)
+    echo "==> Running the timing-line checks (an install script that sleeps, a question nobody answers)"
+    podman run --rm --user root --security-opt 'unmask=/proc/*' \
+        -v "$repo_root/target/release/emrac:/usr/local/bin/emrac:ro" \
+        -v "$repo_root/dev/e2e/latency.sh:/t.sh:ro" \
         emrac-test bash /t.sh
     ;;
 status)

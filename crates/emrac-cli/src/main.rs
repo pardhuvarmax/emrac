@@ -15,6 +15,7 @@ use commands::aur_install::BuildChoice;
 use commands::rollback::Which;
 
 fn main() {
+    emrac_core::latency::begin();
     // Rust ignores SIGPIPE by default, which turns `emrac … | head` into a
     // panic inside `println!`. Restore the default so the process just ends,
     // like any other Unix tool.
@@ -43,14 +44,23 @@ fn main() {
         }
     }
 
-    let cli = {
+    let (cli, name) = {
         use clap::FromArgMatches;
-        Cli::from_arg_matches(&cli::command_styled(&early_style()).get_matches())
-            .unwrap_or_else(|e| e.exit())
+        let matches = cli::command_styled(&early_style()).get_matches();
+        let name = matches.subcommand_name().unwrap_or("emrac").to_string();
+        (
+            Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.exit()),
+            name,
+        )
     };
 
     init_style(&cli);
+    let timing = timing_wanted(&cli);
+    if timing {
+        emrac_core::latency::start_sampler();
+    }
 
+    let mut failed = false;
     match run(&cli) {
         Ok(()) => {
             // The transaction was committed (and recorded as such), but a hook that
@@ -63,7 +73,7 @@ fn main() {
                     if hooks.len() == 1 { "a post-transaction hook" } else { "post-transaction hooks" },
                     hooks.join(", ")
                 );
-                std::process::exit(1);
+                failed = true;
             }
         }
         // the person said no at pacman's own question: a choice, not a failure
@@ -75,8 +85,14 @@ fn main() {
         }
         Err(err) => {
             emrac_core::say_err!(err.voice(), "{err}");
-            std::process::exit(1);
+            failed = true;
         }
+    }
+    if timing {
+        print_timing(&name, !failed);
+    }
+    if failed {
+        std::process::exit(1);
     }
     // Build tools the run's AUR builds left behind: offered once everything the
     // run changed is finished and journaled.
@@ -129,6 +145,46 @@ fn early_style() -> emrac_core::style::Style {
         || config.flags.json
         || config.flags.quiet;
     Style::resolve(&settings, &Env::current(false))
+}
+
+/// Whether the last line (emrac's own time, CPU and memory) is wanted: `clui.timing`
+/// is `auto` on a terminal, `always` unless `--json` or `--quiet`, or `never`. A
+/// command whose output is read by a prompt or a completion script has none.
+fn timing_wanted(cli: &Cli) -> bool {
+    use emrac_core::style::{Mode, Style};
+    if matches!(
+        &cli.command,
+        Commands::Completion { .. } | Commands::Status { short: true, .. }
+    ) {
+        return false;
+    }
+    let config = Config::load().unwrap_or_default();
+    match Mode::parse(&config.clui.timing).unwrap_or_default() {
+        Mode::Never => false,
+        Mode::Always => !(cli.json || cli.quiet || config.flags.json || config.flags.quiet),
+        Mode::Auto => Style::stderr().fancy,
+    }
+}
+
+/// `✔ status in 0.31 s · cpu 0.24 s · 14 MiB`, on standard error, at the end.
+fn print_timing(name: &str, ok: bool) {
+    use emrac_core::style::{Role, Style};
+    let sample = emrac_core::latency::finish();
+    let st = Style::stderr();
+    let g = st.glyphs();
+    let (role, mark) = if ok {
+        (Role::Ok, g.ok)
+    } else {
+        (Role::Problem, g.problem)
+    };
+    eprintln!(
+        "{} {}",
+        st.paint(role, mark),
+        st.paint(
+            Role::Dim,
+            &emrac_core::latency::summary(name, ok, &sample, g.bullet)
+        )
+    );
 }
 
 fn init_style(cli: &Cli) {

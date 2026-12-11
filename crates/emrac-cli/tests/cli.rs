@@ -116,6 +116,61 @@ fn completion_prints_a_script_for_each_shell() {
 }
 
 #[test]
+fn the_timing_line_is_for_a_terminal_unless_asked_for() {
+    let home = Home::new("timing");
+    // piped, `auto` says nothing: scripts see no extra line
+    let out = home.run(&["history"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(!stderr(&out).contains(" cpu "), "{}", stderr(&out));
+
+    // `always`: the last line of standard error is emrac's own time, CPU and memory
+    home.run(&["config", "set", "clui.timing", "always"]);
+    let out = home.run(&["history"]);
+    let err = stderr(&out);
+    let last = err.lines().last().unwrap_or_default();
+    assert!(
+        last.contains("history in ") && last.contains(" cpu ") && last.contains("iB"),
+        "{err}"
+    );
+    assert!(
+        stdout(&out).find(" cpu ").is_none(),
+        "standard output stays clean"
+    );
+
+    // not with --json or --quiet, nor for a prompt's `status --short` or a completion script
+    for args in [
+        &["--json", "history"][..],
+        &["--quiet", "history"][..],
+        &["status", "--short"][..],
+        &["completion", "bash"][..],
+    ] {
+        let out = home.run(args);
+        assert!(
+            !stderr(&out).contains(" cpu "),
+            "{args:?}: {}",
+            stderr(&out)
+        );
+    }
+
+    // a failure still says how long it took, with a failure mark in words
+    let out = home.run(&["config", "get", "no.such.key"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        stderr(&out)
+            .lines()
+            .last()
+            .unwrap_or_default()
+            .contains("config failed in "),
+        "{}",
+        stderr(&out)
+    );
+
+    // the setting is checked
+    let out = home.run(&["config", "set", "clui.timing", "sometimes"]);
+    assert_eq!(out.status.code(), Some(1));
+}
+
+#[test]
 fn config_round_trip_and_errors() {
     let home = Home::new("config");
     let out = home.run(&["config", "get", "flags.yes"]);

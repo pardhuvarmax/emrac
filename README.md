@@ -32,7 +32,7 @@ emrac report                    # what the last upgrade left to do (reboot, rest
 emrac verify ripgrep            # are its files still intact?
 ```
 
-Every mutating command supports `--dry-run`, and the first thing it does is show you the plan.
+Every mutating command supports `--dry-run`, and the first thing it does is show you the plan. On a terminal every command ends with one line, `✔ status in 0.26 s · cpu 0.21 s · 14 MiB`: how long emrac itself took, its CPU and its peak memory, without the time it waited for pacman, a build, the network or you (`clui.timing never` turns it off).
 
 ### Exit codes
 
@@ -90,7 +90,7 @@ Errors go to stderr as `emrac found: …` (something you can fix) or `emrac says
 - **Caches you can trim safely.** `emrac cache` shows the source, build, binary and pacman caches; `clean` keeps what `undo` needs, and `--lean` keeps one rollback set instead of every file pacman downloaded.
 - **Health checks with a fix for each finding.** `emrac doctor` checks dependencies, databases, pending upgrades against fresh repositories, the running kernel, disk, caches, orphans, `.pacnew` files, failed units, pins and the sandbox, and can write a sanitized bug report.
 - **Holds that remember why.** `pin` holds a package back from `upgrade` with a reason and an expiry date.
-- **Tested against a real pacman.** 872 automated tests run on every change, and each command that changes the system was also run against a real pacman in a container; the changelog says what was seen for each slice.
+- **Tested against a real pacman.** 880 automated tests run on every change, and each command that changes the system was also run against a real pacman in a container; the changelog says what was seen for each slice.
 - **No telemetry.** emrac talks only to your mirrors, the AUR and the Arch Linux Archive, and only when a command needs them.
 - **Source Suitability Score & ETA engine** — `recommend`, `explain`, `score` and `eta` estimate build time, download size and performance gain per package before you commit, refined by local build history. Still planned: per-phase estimates for builds with no history.
 - **One interface, every source** — official repos and the AUR are searched, inspected, and installed the same way today; local/custom repos and locally built packages *(planned)*.

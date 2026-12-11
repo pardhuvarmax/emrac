@@ -22,18 +22,18 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 778
+     - 785
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 62
    * - emrac command line, integration tests
      - ``crates/emrac-cli/tests``
-     - 32
+     - 33
    * - **Automated total**
      -
-     - **872**
+     - **880**
 
-emrac-core library (778)
+emrac-core library (785)
 ------------------------
 
 ``advisor::tests`` (9)
@@ -483,6 +483,17 @@ emrac-core library (778)
 * ``removals_and_installs_and_reinstalls_are_told_by_what_is_installed_or_logged``
 * ``the_journal_is_private``
 * ``the_pacman_log_is_read_for_actions_and_an_unfinished_transaction``
+
+``latency::tests`` (7)
+~~~~~~~~~~~~~~~~~~~~~~
+
+* ``durations_are_worded_for_a_glance``
+* ``memory_is_worded_in_binary_units``
+* ``the_line_names_the_command_the_time_the_cpu_and_the_memory``
+* ``the_own_time_is_between_the_cpu_time_and_the_wall_time``
+* ``the_sampler_counts_work_and_leaves_out_sleeping``
+* ``the_state_is_read_after_the_last_parenthesis``
+* ``what_emrac_waited_for_is_named_when_it_is_a_second_or_more``
 
 ``ledger::tests`` (10)
 ~~~~~~~~~~~~~~~~~~~~~~
@@ -1255,10 +1266,10 @@ emrac command line, unit tests (62)
 * ``vulns_view_fixable_keeps_only_entries_with_a_fix_in_the_repositories``
 * ``vulns_view_hides_stale_entries_unless_asked``
 
-emrac command line, integration tests (32)
+emrac command line, integration tests (33)
 ------------------------------------------
 
-``(top level)`` (32)
+``(top level)`` (33)
 ~~~~~~~~~~~~~~~~~~~~
 
 * ``a_runaway_build_is_stopped_by_its_limits_and_the_reason_is_named``
@@ -1289,6 +1300,7 @@ emrac command line, integration tests (32)
 * ``the_ledger_holds_a_second_copy_and_repairs_the_history``
 * ``the_sandbox_hides_the_network_secrets_and_home_from_a_build``
 * ``the_test_helper_does_not_pass_makepkgs_folders_on_to_emrac``
+* ``the_timing_line_is_for_a_terminal_unless_asked_for``
 * ``the_watch_install_asks_for_root_and_the_helper_stays_hidden``
 * ``usage_errors_exit_2``
 * ``version_and_help_succeed``
@@ -1749,6 +1761,30 @@ End-to-end: what needs attention (dev/e2e/status.sh)
 * STATUS is quick (under 3 seconds)
 
 (17 checks.)
+
+End-to-end: the time emrac itself takes (dev/e2e/latency.sh)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The last line of a command (time, CPU, memory) against an install script that sleeps and a question left unanswered:
+``dev/e2e/run.sh latency``. Last full run: after u28, 15 of 15 passed.
+
+* TIMING the last line names the command, emrac's own time, its CPU and its memory
+* TIMING a command that waited for nothing does not say it waited
+* TIMING the output above the line is untouched
+* TIMING the install ran
+* TIMING the install script's four seconds are called waiting
+* TIMING and emrac's own time stays small beside it
+* TIMING three seconds at a question are waited, not emrac's
+* TIMING a failure says 'failed in'
+* TIMING nothing with --json
+* TIMING nothing with --quiet
+* TIMING nothing for status --short, which a prompt reads
+* TIMING nothing for a completion script
+* TIMING with 'auto' and no terminal there is no line
+* TIMING with 'never' there is no line, even on a terminal
+* TIMING on a terminal ('auto') there is a line
+
+(15 checks.)
 
 End-to-end: an AUR build shown by emrac (dev/e2e/buildui.sh)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

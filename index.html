@@ -341,7 +341,7 @@ table.box tr:has(.k-r) td:first-child,.cycles tr:has(.k-r) td:first-child{box-sh
     <li><b>Plan first.</b> Every change is previewed with sizes, time estimates, conflicts, and the reasons behind each decision.</li>
     <li><b>Reversible.</b> Builds run in a sandbox, transactions are logged, and rollback is built in.</li>
   </ul>
-  <p><b>Where it stands.</b> The core commands and everything under <a href="#built">Available now</a> work today, including the updates that make up release r3 and the twenty-seven that came after it (recommendation and explanation of source or binary, time estimates, building official packages from Arch&rsquo;s packaging source, a source-build policy that upgrades honour, security data, the package score, mirror ranking, previews of hooks and config files, pacman&rsquo;s transaction in emrac&rsquo;s own style). Build profiles, the build queue and the terminal interface under <a href="#features">Planned features</a> are design goals, not shipped.</p>
+  <p><b>Where it stands.</b> The core commands and everything under <a href="#built">Available now</a> work today, including the updates that make up release r3 and the twenty-eight that came after it (recommendation and explanation of source or binary, time estimates, building official packages from Arch&rsquo;s packaging source, a source-build policy that upgrades honour, security data, the package score, mirror ranking, previews of hooks and config files, pacman&rsquo;s transaction in emrac&rsquo;s own style). Build profiles, the build queue and the terminal interface under <a href="#features">Planned features</a> are design goals, not shipped.</p>
   <p><a class="btn" href="#built">What works today</a> &nbsp; <a class="btn alt" href="#changes">What changed</a></p>
 
   <h3>Try the planner</h3>
@@ -463,6 +463,7 @@ table.box tr:has(.k-r) td:first-child,.cycles tr:has(.k-r) td:first-child{box-sh
       <tr><td>Terminal output</td><td>On a terminal, pacman&rsquo;s transaction is drawn by emrac (a table for the database sync, downloads that animate in place); pacman still runs, asks and prints its prompts. AUR builds and reviews show phases, a live line, errors and the log. Piped or <code>--json</code> output stays plain.</td></tr>
       <tr><td>Themes</td><td>Marks, boxes, tables, heat-coloured bars and sparklines, themes, animations, and a designed <code>--version</code>; every help page is in colour.</td></tr>
       <tr><td>Views</td><td><code>timeline</code> shows transactions, snapshots and build times on one line; <code>stats</code> and <code>benchmark</code> give build statistics and a binary-versus-source comparison; <code>graph</code> draws dependency graphs in the terminal.</td></tr>
+      <tr><td>Timing line</td><td>On a terminal every command ends with one line, <code>&#10004; status in 0.26 s &middot; cpu 0.21 s &middot; 14 MiB</code>: how long emrac itself took, the CPU it used and its peak memory. What it waited for (pacman, a build, a download, your answer) is left out and, from a second, said as <code>waited 3 min 12 s</code>. Piped it prints nothing; <code>clui.timing</code> is <code>auto</code>, <code>always</code> or <code>never</code>.</td></tr>
       <tr><td>Help pages</td><td><code>man</code>, <code>docs</code>, <code>license</code>, <code>credits</code>, <code>support</code>, <code>feedback</code> and <code>bug-report</code> inside the program, and <code>man emrac</code>. <code>emrac install</code> also takes package files, as <code>pacman -U</code> does.</td></tr>
     </tbody>
   </table>
@@ -575,12 +576,13 @@ use_agent = true</pre>
   <p>Backgrounds are separate from themes: <code>peaks</code>, <code>grid</code>, <code>schematic</code>, <code>scan</code>, or <code>none</code>. Choose one from the Theme menu. There are a few more that are not listed.</p>
 
   <h2 id="changes">Changes</h2>
-  <p>Emrac numbers its work in slices, not semver: <b>i</b> for incubation before a release, <b>r</b> for releases, <b>u</b> for updates within one. Each release and the updates that led to it are in a drawer, newest first. 872 automated tests run on every change, and each command that changes the system was also run against a real pacman in a container.</p>
+  <p>Emrac numbers its work in slices, not semver: <b>i</b> for incubation before a release, <b>r</b> for releases, <b>u</b> for updates within one. Each release and the updates that led to it are in a drawer, newest first. 880 automated tests run on every change, and each command that changes the system was also run against a real pacman in a container.</p>
   <div class="cycles box">
-    <details open><summary><span>After r3 <small>toward r4, in progress</small></span><em>28</em></summary>
+    <details open><summary><span>After r3 <small>toward r4, in progress</small></span><em>29</em></summary>
       <table class="resp">
         <thead><tr><th>Slice</th><th>Date</th><th>Change</th></tr></thead>
         <tbody>
+        <tr><td><b class="k-u">u28</b> <small>since r3</small></td><td>2026-12-11</td><td>The last line of every command on a terminal says how long emrac itself took, its CPU and its peak memory (<code>&#10004; status in 0.26 s &middot; cpu 0.21 s &middot; 14 MiB</code>), without the time it waited for pacman, a build, the network or you; <code>clui.timing</code>.</td></tr>
         <tr><td><b class="k-u">u27</b> <small>since r3</small></td><td>2026-12-11</td><td><code>emrac status</code>: what needs your attention in a few lines (packages behind, unread and critical news, holds, source rebuilds waiting, orphans, <code>.pacnew</code>, a reboot), from what is on the machine, with <code>--short</code> for a prompt or a bar.</td></tr>
         <tr><td><b class="k-u">u26</b> <small>since r3</small></td><td>2026-10-22</td><td>Time estimates under every install and upgrade plan, <code>emrac eta</code>, the time left beside the build clock, and a record of how close estimates came.</td></tr>
         <tr><td><b class="k-u">u25</b> <small>since r3</small></td><td>2026-10-22</td><td><code>emrac strays</code> (files no package owns, with a clue to where they came from) and <code>emrac linkcheck</code> (programs outside the package manager that an upgrade or removal would leave without a library, named in the plan).</td></tr>
@@ -727,7 +729,7 @@ use_agent = true</pre>
       <li><div class="kv"><b class="k-r"><a href="https://github.com/pardhuvarmax/emrac/releases/tag/r2">r2</a></b><span>second release</span></div><small>r1 plus u1&ndash;u30, made safe for a real machine</small></li>
       <li><div class="kv"><b class="k-u">u1&ndash;u20</b><span>updates</span></div><small>Checkable history and ledger, a journal for cut-off transactions, pre-flight checks, plan ids, AUR trust and the Arch news, rebuild, emrac updating itself</small></li>
       <li><div class="kv"><b class="k-r"><a href="https://github.com/pardhuvarmax/emrac/releases/tag/r3">r3</a></b><span>third release</span></div><small>r2 plus u1&ndash;u20</small></li>
-      <li><div class="kv"><b class="k-u">u1&ndash;u27</b><span>updates since r3</span></div><small>Recommend and explain, hook and config-file previews, override and divert, timeline, export, import and bundle, the Package Advisor, mirror ranking, the package score, Arch security data, pacman and builds in emrac&rsquo;s style, source or binary on install, a source-build policy. u27&ndash;u30 close r3.</small></li>
+      <li><div class="kv"><b class="k-u">u1&ndash;u28</b><span>updates since r3</span></div><small>Recommend and explain, hook and config-file previews, override and divert, timeline, export, import and bundle, the Package Advisor, mirror ranking, the package score, Arch security data, pacman and builds in emrac&rsquo;s style, source or binary on install, a source-build policy. u27&ndash;u30 close r3.</small></li>
     </ul>
   </div>
 
@@ -759,12 +761,12 @@ use_agent = true</pre>
   <div class="devzone" id="planned" role="group" aria-label="Under development">
     <div class="tape" aria-hidden="true"></div>
     <div class="devhead"><b>Under development</b><span>Planned, not built yet: 54 items, in the order they are planned. Decided against: AI features, telemetry, scripting, committing through libalpm instead of pacman.</span></div>
-    <details open><summary>Next: finishing r3 (u27&ndash;u30) <em>4</em></summary>
+    <details open><summary>Next, in the order planned <em>4</em></summary>
       <ul>
-        <li><b>u27</b> Notifications <small>(a desktop notification or a webhook when a long build ends; <code>emrac status</code> and <code>--short</code> are built)</small></li>
-        <li><b>u28</b> Build profiles and recipes with inheritance; compiler, linker and optimization flags <small>(LTO, PGO, CPU tuning)</small></li>
-        <li><b>u29</b> Safety hardening: fail-closed verification chain, rescue binary <small>(<code>emrac-rescue</code>)</small>, privilege separation</li>
-        <li><b>u30</b> r3 closeout: docs, the full container suite, the release</li>
+        <li>Notifications <small>(a desktop notification or a webhook when a long build ends; <code>emrac status</code> and <code>--short</code> are built)</small></li>
+        <li>Build profiles and recipes with inheritance; compiler, linker and optimization flags <small>(LTO, PGO, CPU tuning)</small></li>
+        <li>Safety hardening: fail-closed verification chain, rescue binary <small>(<code>emrac-rescue</code>)</small>, privilege separation</li>
+        <li>Release closeout: docs, the full container suite, the release</li>
       </ul>
     </details>
     <details open><summary>Source builds: safety fixes first <em>1</em></summary>
