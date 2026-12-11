@@ -22,7 +22,7 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 819
+     - 825
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 68
@@ -31,9 +31,9 @@ Totals
      - 35
    * - **Automated total**
      -
-     - **922**
+     - **928**
 
-emrac-core library (819)
+emrac-core library (825)
 ------------------------
 
 ``advisor::tests`` (9)
@@ -262,6 +262,16 @@ emrac-core library (819)
 * ``package_file_names_give_name_and_version``
 * ``purge_ignores_the_protections_and_trim_stops_at_the_limit``
 * ``the_standard_policy_is_unchanged_by_the_lean_facts``
+
+``conf_cache::tests`` (6)
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* ``a_broken_or_missing_cache_is_no_answer``
+* ``a_change_to_the_file_an_include_or_a_new_file_in_a_glob_makes_them_stale``
+* ``a_glob_finds_files_by_their_ends``
+* ``a_missing_configuration_has_a_fingerprint_that_says_so``
+* ``answers_are_kept_while_the_configuration_is_the_same``
+* ``answers_kept_for_another_configuration_are_dropped_when_new_ones_are_kept``
 
 ``config::tests`` (21)
 ~~~~~~~~~~~~~~~~~~~~~~

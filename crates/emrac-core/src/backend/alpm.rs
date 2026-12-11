@@ -1566,6 +1566,12 @@ pub struct ResolvedPackage {
 }
 
 fn pacman_conf(key: &str) -> Result<String> {
+    // one value, kept as a list of one
+    if let Some(kept) = crate::conf_cache::get(key) {
+        if let Some(value) = kept.into_iter().next() {
+            return Ok(value);
+        }
+    }
     let output = Command::new("pacman-conf")
         .arg(key)
         .output()
@@ -1578,10 +1584,16 @@ fn pacman_conf(key: &str) -> Result<String> {
         )));
     }
 
-    Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+    let value = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    crate::conf_cache::put(key, std::slice::from_ref(&value));
+    Ok(value)
 }
 
 fn pacman_conf_list(arg: &str) -> Result<Vec<String>> {
+    // the repositories can be none (an empty list is an answer too)
+    if let Some(kept) = crate::conf_cache::get(&format!("list {arg}")) {
+        return Ok(kept);
+    }
     let output = Command::new("pacman-conf")
         .arg(arg)
         .output()
@@ -1594,11 +1606,13 @@ fn pacman_conf_list(arg: &str) -> Result<Vec<String>> {
         )));
     }
 
-    Ok(String::from_utf8_lossy(&output.stdout)
+    let list: Vec<String> = String::from_utf8_lossy(&output.stdout)
         .lines()
         .map(|line| line.trim().to_string())
         .filter(|line| !line.is_empty())
-        .collect())
+        .collect();
+    crate::conf_cache::put(&format!("list {arg}"), &list);
+    Ok(list)
 }
 
 #[cfg(test)]
