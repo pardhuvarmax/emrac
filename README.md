@@ -34,6 +34,22 @@ emrac verify ripgrep            # are its files still intact?
 
 Every mutating command supports `--dry-run`, and the first thing it does is show you the plan. On a terminal every command ends with one line, `✔ status in 0.26 s · cpu 0.21 s · 14 MiB`: how long emrac itself took, its CPU and its peak memory, without the time it waited for pacman, a build, the network or you (`clui.timing never` turns it off).
 
+### Screenshots
+
+Every image is a real run of emrac, grouped; click one for the full size. The single shots are in [`assets/screenshots/parts/`](./assets/screenshots/parts/). Long lists are cut short where noted.
+
+**Plan before every change.** Left: `emrac upgrade --dry-run` (7 of 177 packages shown, then download and disk cost, a time estimate, the update risk and the pre-flight checks). Right: `emrac install ripgrep --dry-run`, and `emrac recommend ripgrep` (source build or binary, with a score and reasons; advice only).
+
+<a href="/assets/screenshots/group-plan.png"><img src="/assets/screenshots/group-plan.png" alt="emrac upgrade --dry-run, install --dry-run and recommend" width="100%"></a>
+
+**An AUR package: find it, check it, read it, then build.** Left: `emrac search ripgrep` (official repos and the AUR together), `emrac info ripgrep`, and `emrac audit ./PKGBUILD` (reads a PKGBUILD without running it; a deliberately bad sample, and a critical finding stops a build, which nothing overrides). Right: `emrac install snav-bin` shows the whole PKGBUILD (lines that fetch or escalate are marked) and asks whether you reviewed it; answered `n` here, so nothing was built or installed.
+
+<a href="/assets/screenshots/group-aur.png"><img src="/assets/screenshots/group-aur.png" alt="emrac search, info, audit and an AUR install showing its PKGBUILD" width="100%"></a>
+
+**Know your system, and the look.** Left: `emrac perfmark` (how fast emrac itself is; read-only, offline), `emrac deps ripgrep`, `emrac cache` and `emrac news` (critical unread items stop an upgrade). Right: `emrac emracf` (a hidden easter egg, also `emracfetch`) and `emrac ui` (the marks, boxes, tables and colours emrac uses on your terminal).
+
+<a href="/assets/screenshots/group-more.png"><img src="/assets/screenshots/group-more.png" alt="emrac perfmark, deps, cache, news, emracf and ui" width="100%"></a>
+
 ### Exit codes
 
 | Code | Meaning |
