@@ -1039,6 +1039,8 @@ impl Sources {
             updates_90d: rec::updates_in_window(&history, &details.name, now()),
             flags,
             machine,
+            speed: crate::benchmark::latest_comparison(&details.name)
+                .map(|c| rec::SpeedGain::from_comparison(&c)),
         };
         if aur {
             let (class, why) = if details.name.ends_with("-bin") {
@@ -2377,6 +2379,71 @@ impl Sources {
             installed_size: alpm.installed_size(name).unwrap_or(0),
             executables: crate::benchmark::runnable(&recorded.files, std::path::Path::new(&root)),
         })
+    }
+
+    /// The repository's own programs of the installed version of `name`, unpacked into a scratch
+    /// directory (removed when the result is dropped), for `benchmark --against-official`
+    /// (`docs/plan/r3/u36-measure-flags.md`). It refuses unless the installed copy was built here,
+    /// because otherwise both sides would be the same binary. The package file comes from a pacman
+    /// cache or emrac's archive cache, else from the mirror or the Arch Linux Archive (no root);
+    /// a cached file made by this machine's own build (the build date is the installed one's) is
+    /// not taken for the repository's.
+    pub fn official_build(
+        &self,
+        name: &str,
+        offline: bool,
+    ) -> Result<crate::benchmark::OfficialBuild> {
+        let version = self.alpm.installed_version(name).ok_or_else(|| {
+            Error::Benchmark(format!(
+                "'{name}' isn't installed, so there is nothing to compare"
+            ))
+        })?;
+        let entry = crate::source_built::read()
+            .unwrap_or_default()
+            .into_iter()
+            .find(|e| e.name == name);
+        let installed = crate::source_built::installed(name);
+        let own_build_date = installed.as_ref().map(|i| i.build_date);
+        let state = entry
+            .as_ref()
+            .map(|e| crate::source_built::state_of(e, installed.as_ref()));
+        match state {
+            Some(crate::source_built::BuiltState::SourceVerified)
+            | Some(crate::source_built::BuiltState::OriginUnverified) => {}
+            Some(other) => {
+                return Err(Error::Benchmark(format!(
+                    "the installed {name} {version} is not a build made here ({other:?}): nothing to compare it with"
+                )))
+            }
+            None => {
+                return Err(Error::Benchmark(format!(
+                    "{name} is not built from source on this machine (see `emrac from-source list`), so the installed copy is the repository's own binary and both sides would be the same"
+                )))
+            }
+        }
+        let mut dirs = self.pacman.cache_dirs()?;
+        if let Ok(archive) = self.archive.cache_dir(name) {
+            dirs.push(archive);
+        }
+        let not_ours = |p: &PathBuf| {
+            own_build_date.is_none() || crate::benchmark::package_build_date(p) != own_build_date
+        };
+        let file = match rollback::find_package_file(&dirs, name, &version).filter(not_ours) {
+            Some(path) => path,
+            None => {
+                let remote = self.locate_remote(offline, name, &version)?.ok_or_else(|| {
+                    Error::Benchmark(format!(
+                        "the repositories and the Arch Linux Archive no longer have {name} {version}{}",
+                        if offline { " (offline: only files on this machine were looked at)" } else { "" }
+                    ))
+                })?;
+                if !remote.dest.exists() {
+                    self.archive.download(&remote.url, &remote.dest)?;
+                }
+                remote.dest
+            }
+        };
+        crate::benchmark::unpack_programs(&file, &version)
     }
 
     /// The tools a build left behind: packages installed since `before` as

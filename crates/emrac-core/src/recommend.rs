@@ -26,6 +26,8 @@ pub const BINARY_AT: i32 = 35;
 /// With the repository's own flags a local build gives the same code.
 pub const SAME_FLAGS_CAP: i32 = 30;
 pub const TUNED_GAIN: i32 = 25;
+/// Taken off when a measurement shows the local build slower than the repository's.
+pub const SLOWER_PENALTY: i32 = -10;
 pub const OPT_GAIN: i32 = 5;
 pub const TRUST_PENALTY: i32 = 5;
 pub const FIT_PENALTY: i32 = 20;
@@ -218,6 +220,37 @@ pub struct Facts {
     pub updates_90d: u32,
     pub flags: Flags,
     pub machine: Machine,
+    /// The newest `benchmark --against-official` of this package, if there is one: what the
+    /// tuned flags actually bought here, in place of the assumption.
+    pub speed: Option<SpeedGain>,
+}
+
+/// One measured comparison of the installed (locally built) package against the repository's
+/// (`docs/plan/r3/u36-measure-flags.md`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SpeedGain {
+    /// Positive: the local build is faster.
+    pub faster_pct: f64,
+    /// Differences inside this are noise.
+    pub margin_pct: f64,
+    pub runs: u32,
+    pub command: String,
+    /// `YYYY-MM-DD`.
+    pub date: String,
+    pub outcome: crate::benchmark::Outcome,
+}
+
+impl SpeedGain {
+    pub fn from_comparison(c: &crate::benchmark::Comparison) -> Self {
+        SpeedGain {
+            faster_pct: c.faster_pct,
+            margin_pct: c.margin_pct,
+            runs: c.runs,
+            command: c.command.clone(),
+            date: crate::format_utc_date(c.time),
+            outcome: c.outcome,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -406,14 +439,56 @@ pub fn evaluate(f: &Facts) -> Report {
 
     // Gain: does the local build differ from the repository's?
     match tuned(f) {
+        Some(true) if f.speed.is_some() => {
+            // measured here: the guess gives way to what was found
+            let s = f.speed.as_ref().expect("checked above");
+            let at = format!("(\u{b1}{:.0} %, {} runs, {})", s.margin_pct, s.runs, s.date);
+            let (points, cap_now, text) = match s.outcome {
+                crate::benchmark::Outcome::Faster => (
+                    TUNED_GAIN,
+                    None,
+                    format!(
+                        "measured on this machine: {:.0} % faster than the repository's binary on `{}` {at}",
+                        s.faster_pct, s.command
+                    ),
+                ),
+                crate::benchmark::Outcome::Same => (
+                    0,
+                    Some(SAME_FLAGS_CAP),
+                    format!(
+                        "measured on this machine: no difference beyond the noise on `{}` {at}: your flags buy nothing there",
+                        s.command
+                    ),
+                ),
+                crate::benchmark::Outcome::Slower => (
+                    SLOWER_PENALTY,
+                    Some(SAME_FLAGS_CAP),
+                    format!(
+                        "measured on this machine: {:.0} % slower than the repository's binary on `{}` {at}",
+                        -s.faster_pct, s.command
+                    ),
+                ),
+            };
+            score += points;
+            cap = cap_now;
+            reasons.push(Reason {
+                rule: "gain-measured",
+                side: Side::Source,
+                text,
+                points,
+                input: "`emrac benchmark --against-official` (comparisons.jsonl)".into(),
+                cap: cap_now,
+            });
+        }
         Some(true) => {
             score += TUNED_GAIN;
             reasons.push(Reason {
                 rule: "gain-tuned",
                 side: Side::Source,
                 text: format!(
-                    "your makepkg flags target {}: a local build can use instructions the repository's generic build cannot (a possible gain, not a measured one; `emrac benchmark` will measure it)",
-                    f.flags.march.as_deref().unwrap_or("this CPU")
+                    "your makepkg flags target {}: a local build can use instructions the repository's generic build cannot (a possible gain, not a measured one; `emrac benchmark {} --cmd '...' --against-official` will measure it)",
+                    f.flags.march.as_deref().unwrap_or("this CPU"),
+                    f.name
                 ),
                 points: TUNED_GAIN,
                 input: format!("CFLAGS `{}` (makepkg.conf)", f.flags.cflags),
@@ -684,6 +759,7 @@ fn label_of(rule: &str) -> &'static str {
     match rule {
         "nothing-to-compile" => "nothing to compile",
         "gain-tuned" => "your flags target this CPU",
+        "gain-measured" => "measured against the repository's binary",
         "gain-none" => "your flags match the repo",
         "gain-unsupported" => "your flags need a newer CPU",
         "gain-opt" => "-O3",
@@ -1138,6 +1214,7 @@ mod tests {
                 free_disk_mib: Some(100_000),
                 isa_level: 3,
             },
+            speed: None,
         }
     }
 
@@ -1145,6 +1222,110 @@ mod tests {
         let mut flags = Flags::default();
         parse_makepkg("CFLAGS=\"-march=native -O2 -pipe\"\n", &mut flags);
         f.flags = flags;
+    }
+
+    fn measured(outcome: crate::benchmark::Outcome, faster_pct: f64) -> SpeedGain {
+        SpeedGain {
+            faster_pct,
+            margin_pct: 4.0,
+            runs: 9,
+            command: "rg pattern big.txt".into(),
+            date: "2026-12-13".into(),
+            outcome,
+        }
+    }
+
+    #[test]
+    fn a_measured_gain_replaces_the_guess_and_keeps_its_points() {
+        let mut f = facts();
+        native(&mut f);
+        let guess = evaluate(&f);
+        f.speed = Some(measured(crate::benchmark::Outcome::Faster, 12.0));
+        let r = evaluate(&f);
+        assert!(r.reasons.iter().all(|x| x.rule != "gain-tuned"));
+        let m = r
+            .reasons
+            .iter()
+            .find(|x| x.rule == "gain-measured")
+            .expect("measured rule");
+        assert_eq!(m.points, TUNED_GAIN);
+        assert_eq!(m.cap, None);
+        assert!(
+            m.text.contains("12 % faster") && m.text.contains("rg pattern big.txt"),
+            "{}",
+            m.text
+        );
+        assert!(
+            m.text.contains("\u{b1}4 %") && m.text.contains("9 runs"),
+            "{}",
+            m.text
+        );
+        assert_eq!(
+            r.score, guess.score,
+            "the same points, now backed by a measurement"
+        );
+    }
+
+    #[test]
+    fn a_measurement_of_no_difference_takes_the_points_back_and_caps_the_score() {
+        let mut f = facts();
+        native(&mut f);
+        f.speed = Some(measured(crate::benchmark::Outcome::Same, 1.0));
+        let r = evaluate(&f);
+        let m = r
+            .reasons
+            .iter()
+            .find(|x| x.rule == "gain-measured")
+            .unwrap();
+        assert_eq!((m.points, m.cap), (0, Some(SAME_FLAGS_CAP)));
+        assert!(m.text.contains("buy nothing"), "{}", m.text);
+        assert!(r.score.unwrap() <= SAME_FLAGS_CAP);
+    }
+
+    #[test]
+    fn a_measured_loss_costs_points_and_caps_the_score() {
+        let mut f = facts();
+        native(&mut f);
+        f.speed = Some(measured(crate::benchmark::Outcome::Slower, -8.0));
+        let r = evaluate(&f);
+        let m = r
+            .reasons
+            .iter()
+            .find(|x| x.rule == "gain-measured")
+            .unwrap();
+        assert_eq!((m.points, m.cap), (SLOWER_PENALTY, Some(SAME_FLAGS_CAP)));
+        assert!(m.text.contains("8 % slower"), "{}", m.text);
+        assert!(r.score.unwrap() <= SAME_FLAGS_CAP);
+    }
+
+    #[test]
+    fn without_a_measurement_the_guess_stays_and_names_the_command_that_would_measure_it() {
+        let mut f = facts();
+        native(&mut f);
+        let r = evaluate(&f);
+        let g = r
+            .reasons
+            .iter()
+            .find(|x| x.rule == "gain-tuned")
+            .expect("the guess");
+        assert_eq!(g.points, TUNED_GAIN);
+        assert!(
+            g.text.contains("emrac benchmark ripgrep --cmd"),
+            "{}",
+            g.text
+        );
+        assert!(g.text.contains("not a measured one"), "{}", g.text);
+    }
+
+    #[test]
+    fn a_measurement_means_nothing_when_the_flags_are_not_tuned() {
+        // matching the repository's flags: nothing to gain, whatever an old measurement says
+        let mut f = facts();
+        f.speed = Some(measured(crate::benchmark::Outcome::Faster, 50.0));
+        assert!(evaluate(&f)
+            .reasons
+            .iter()
+            .all(|x| x.rule != "gain-measured"));
     }
 
     #[test]

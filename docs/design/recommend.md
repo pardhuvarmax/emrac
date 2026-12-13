@@ -59,7 +59,7 @@ if a command ever has to choose). The dependency tree is shown as a note, not sc
 `emrac explain <pkg>` shows all of this at once: every rule with its points, its cap and the source of its input, the total before and after the cap, and *what would change this* (below). It reads the same `evaluate` result; nothing is computed twice.
 
 The gain is a possibility, not a measurement: it says the local build *can* use instructions the
-repository's generic build cannot. `emrac benchmark` (u6) is what will measure it.
+repository's generic build cannot. `emrac benchmark PKG --cmd '...' --against-official` (u36) measures it, and `recommend` then uses the result in place of the assumption.
 
 ## Build time
 

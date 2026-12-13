@@ -703,7 +703,22 @@ fn run(cli: &Cli) -> Result<()> {
             exe,
             runs,
             history,
-        } => commands::benchmark::run(&sources, pkg, exe.as_deref(), *runs, *history, yes, json),
+            cmd,
+            against_official,
+        } => commands::benchmark::run(
+            &sources,
+            commands::benchmark::Args {
+                pkg,
+                exe: exe.as_deref(),
+                runs: *runs,
+                show_history: *history,
+                cmd: cmd.as_deref(),
+                against_official: *against_official,
+                offline,
+            },
+            yes,
+            json,
+        ),
         Commands::Score {
             pkg,
             details,

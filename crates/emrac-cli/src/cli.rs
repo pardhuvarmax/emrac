@@ -811,13 +811,25 @@ pub enum Commands {
         #[arg(long, value_name = "NAME")]
         exe: Option<String>,
 
-        /// Runs after the first one (1 to 50)
-        #[arg(long, default_value_t = 5)]
-        runs: u32,
+        /// Runs after the first one (1 to 50; with --against-official, timed runs per side, 3 to
+        /// 50, default 9)
+        #[arg(long)]
+        runs: Option<u32>,
 
         /// Show earlier results for the package instead of running
         #[arg(long)]
         history: bool,
+
+        /// A command line to time on both builds; its first word is the bare name of one of the
+        /// package's programs (`rg PATTERN big.txt`). Needs --against-official
+        #[arg(long, value_name = "COMMAND LINE", requires = "against_official")]
+        cmd: Option<String>,
+
+        /// Time the installed build against the repository's own binary of the same version on
+        /// --cmd, and say whether the difference is real. The installed copy must be one built
+        /// here (`emrac from-source list`)
+        #[arg(long, requires = "cmd")]
+        against_official: bool,
     },
 
     /// A report card for a package: performance, build time, maintenance,

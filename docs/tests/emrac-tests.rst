@@ -22,18 +22,18 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 847
+     - 864
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 71
    * - emrac command line, integration tests
      - ``crates/emrac-cli/tests``
-     - 35
+     - 37
    * - **Automated total**
      -
-     - **953**
+     - **972**
 
-emrac-core library (847)
+emrac-core library (864)
 ------------------------
 
 ``advisor::tests`` (9)
@@ -174,6 +174,22 @@ emrac-core library (847)
 * ``non_interactive_takes_noconfirm_and_interactive_lets_pacman_ask``
 * ``the_default_is_the_old_non_interactive_behaviour``
 * ``the_rest_of_each_command_is_identical_either_way``
+
+``benchmark::compare_tests`` (12)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* ``a_clear_difference_is_called_faster_or_slower``
+* ``a_command_that_does_not_finish_is_an_error_not_a_number``
+* ``a_comparison_runs_both_sides_alternately_and_counts_them``
+* ``a_difference_inside_the_noise_is_not_called_one``
+* ``comparisons_are_kept_newest_last_and_capped``
+* ``identical_runs_and_small_differences_are_no_difference``
+* ``only_a_bare_program_name_can_be_swapped``
+* ``spread_is_the_median_distance_and_one_odd_run_does_not_move_it``
+* ``the_official_directory_goes_in_front_of_path``
+* ``the_official_side_really_gets_its_own_directory_in_front``
+* ``the_side_that_goes_first_alternates_so_neither_always_runs_second``
+* ``too_few_runs_or_a_zero_baseline_give_no_verdict``
 
 ``benchmark::tests`` (8)
 ~~~~~~~~~~~~~~~~~~~~~~~~
@@ -801,12 +817,16 @@ emrac-core library (847)
 * ``in_a_git_checkout_only_tracked_files_count_and_edits_are_seen``
 * ``what_was_reviewed_is_remembered_per_package``
 
-``recommend::tests`` (23)
+``recommend::tests`` (28)
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
 * ``a_change_the_cap_swallows_is_not_offered``
 * ``a_flag_the_cpu_cannot_run_does_not_count``
 * ``a_long_build_outweighs_the_gain``
+* ``a_measured_gain_replaces_the_guess_and_keeps_its_points``
+* ``a_measured_loss_costs_points_and_caps_the_score``
+* ``a_measurement_means_nothing_when_the_flags_are_not_tuned``
+* ``a_measurement_of_no_difference_takes_the_points_back_and_caps_the_score``
 * ``a_tuned_build_of_something_quick_is_worth_it``
 * ``a_tuned_repository_makes_v3_flags_no_gain_but_native_still_is_one``
 * ``a_verdict_that_flips_inside_the_estimates_range_has_low_confidence``
@@ -827,6 +847,7 @@ emrac-core library (847)
 * ``updates_count_only_committed_installs_and_upgrades_in_90_days``
 * ``verdict_boundaries``
 * ``what_would_change_is_the_engine_run_again_with_one_input_changed``
+* ``without_a_measurement_the_guess_stays_and_names_the_command_that_would_measure_it``
 
 ``reconcile::tests`` (2)
 ~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1381,10 +1402,10 @@ emrac command line, unit tests (71)
 * ``vulns_view_fixable_keeps_only_entries_with_a_fix_in_the_repositories``
 * ``vulns_view_hides_stale_entries_unless_asked``
 
-emrac command line, integration tests (35)
+emrac command line, integration tests (37)
 ------------------------------------------
 
-``(top level)`` (35)
+``(top level)`` (37)
 ~~~~~~~~~~~~~~~~~~~~
 
 * ``a_runaway_build_is_stopped_by_its_limits_and_the_reason_is_named``
@@ -1394,6 +1415,8 @@ emrac command line, integration tests (35)
 * ``audit_json_and_errors``
 * ``audit_reads_scripts_shipped_in_a_package_and_cleans_up``
 * ``audit_reads_the_whole_package_directory``
+* ``benchmark_against_official_needs_both_flags_and_a_plain_program_name``
+* ``benchmark_against_official_refuses_a_package_that_was_not_built_here``
 * ``closing_the_pipe_early_does_not_panic``
 * ``completion_prints_a_script_for_each_shell``
 * ``config_refresh_restyles_an_old_plain_file_and_keeps_its_values``

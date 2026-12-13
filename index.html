@@ -350,7 +350,7 @@ table.box tr:has(.k-r) td:first-child,.cycles tr:has(.k-r) td:first-child{box-sh
     <li><b>Plan first.</b> Every change is previewed with sizes, time estimates, conflicts, and the reasons behind each decision.</li>
     <li><b>Reversible.</b> Builds run in a sandbox, transactions are logged, and rollback is built in.</li>
   </ul>
-  <p><b>Where it stands.</b> The core commands and everything under <a href="#built">Available now</a> work today, including the updates that make up release r3 and the thirty-five that came after it (recommendation and explanation of source or binary, time estimates, building official packages from Arch&rsquo;s packaging source, a source-build policy that upgrades honour, security data, the package score, mirror ranking, previews of hooks and config files, pacman&rsquo;s transaction in emrac&rsquo;s own style). Build profiles, the build queue and the terminal interface under <a href="#features">Planned features</a> are design goals, not shipped.</p>
+  <p><b>Where it stands.</b> The core commands and everything under <a href="#built">Available now</a> work today, including the updates that make up release r3 and the thirty-six that came after it (recommendation and explanation of source or binary, time estimates, building official packages from Arch&rsquo;s packaging source, a source-build policy that upgrades honour, security data, the package score, mirror ranking, previews of hooks and config files, pacman&rsquo;s transaction in emrac&rsquo;s own style). Build profiles, the build queue and the terminal interface under <a href="#features">Planned features</a> are design goals, not shipped.</p>
   <p><a class="btn" href="#built">What works today</a> &nbsp; <a class="btn alt" href="#changes">What changed</a></p>
 
   <h3>Try the planner</h3>
@@ -586,12 +586,13 @@ use_agent = true</pre>
   <p>Backgrounds are separate from themes: <code>peaks</code>, <code>grid</code>, <code>schematic</code>, <code>scan</code>, or <code>none</code>. Choose one from the Theme menu. There are a few more that are not listed.</p>
 
   <h2 id="changes">Changes</h2>
-  <p>Emrac numbers its work in slices, not semver: <b>i</b> for incubation before a release, <b>r</b> for releases, <b>u</b> for updates within one. Each release and the updates that led to it are in a drawer, newest first. 953 automated tests run on every change, and each command that changes the system was also run against a real pacman in a container.</p>
+  <p>Emrac numbers its work in slices, not semver: <b>i</b> for incubation before a release, <b>r</b> for releases, <b>u</b> for updates within one. Each release and the updates that led to it are in a drawer, newest first. 972 automated tests run on every change, and each command that changes the system was also run against a real pacman in a container.</p>
   <div class="cycles box">
-    <details open><summary><span>After r3 <small>toward r4, in progress</small></span><em>36</em></summary>
+    <details open><summary><span>After r3 <small>toward r4, in progress</small></span><em>37</em></summary>
       <table class="resp">
         <thead><tr><th>Slice</th><th>Date</th><th>Change</th></tr></thead>
         <tbody>
+        <tr><td><b class="k-u">u36</b> <small>since r3</small></td><td>2026-12-13</td><td><code>benchmark --against-official</code>: what your own flags buy, measured</td></tr>
         <tr><td><b class="k-u">u35</b> <small>since r3</small></td><td>2026-12-13</td><td><code>doctor</code> says whether <code>undo</code> would work before it is needed: the newest five transactions are tried against it, offline, and a package file that is gone is reported now, not at the worst moment.</td></tr>
         <tr><td><b class="k-u">u34</b> <small>since r3</small></td><td>2026-12-13</td><td>Text from outside is shown, not obeyed: a control character in a PKGBUILD, a diff, an audit excerpt, an AUR field or a hook is drawn as a visible escape (<code>\x1b</code>) instead of clearing or overwriting the screen; the rebuild diff runs no external program.</td></tr>
         <tr><td><b class="k-u">u33</b> <small>since r3</small></td><td>2026-12-11</td><td><code>pacman-conf</code> is not run again while <code>pacman.conf</code> and its includes are the same: commands that open libalpm are 8 to 18 % quicker (<code>deps</code> 34 to 22 ms in all).</td></tr>
@@ -746,7 +747,7 @@ use_agent = true</pre>
       <li><div class="kv"><b class="k-r"><a href="https://github.com/pardhuvarmax/emrac/releases/tag/r2">r2</a></b><span>second release</span></div><small>r1 plus u1&ndash;u30, made safe for a real machine</small></li>
       <li><div class="kv"><b class="k-u">u1&ndash;u20</b><span>updates</span></div><small>Checkable history and ledger, a journal for cut-off transactions, pre-flight checks, plan ids, AUR trust and the Arch news, rebuild, emrac updating itself</small></li>
       <li><div class="kv"><b class="k-r"><a href="https://github.com/pardhuvarmax/emrac/releases/tag/r3">r3</a></b><span>third release</span></div><small>r2 plus u1&ndash;u20</small></li>
-      <li><div class="kv"><b class="k-u">u1&ndash;u35</b><span>updates since r3</span></div><small>Recommend and explain, hook and config-file previews, override and divert, timeline, export, import and bundle, the Package Advisor, mirror ranking, the package score, Arch security data, pacman and builds in emrac&rsquo;s style, source or binary on install, a source-build policy. u27&ndash;u30 close r3.</small></li>
+      <li><div class="kv"><b class="k-u">u1&ndash;u36</b><span>updates since r3</span></div><small>Recommend and explain, hook and config-file previews, override and divert, timeline, export, import and bundle, the Package Advisor, mirror ranking, the package score, Arch security data, pacman and builds in emrac&rsquo;s style, source or binary on install, a source-build policy. u27&ndash;u30 close r3.</small></li>
     </ul>
   </div>
 

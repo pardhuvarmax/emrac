@@ -2,7 +2,7 @@
 
 One list of everything emrac has, is specified to have, or has been proposed: what is built, what is partly built, what is specified or only an idea, what is research, and what was decided against. It collects the other documents instead of replacing them; each row says where the detail lives.
 
-State of the tree: release `r3` plus the update slices `u1` to `u35` after it. Built things are checked against the code and `CHANGELOG.md`; the older status tags inside `ideas.md` and `additions.md` are out of date, so this file follows the code.
+State of the tree: release `r3` plus the update slices `u1` to `u36` after it. Built things are checked against the code and `CHANGELOG.md`; the older status tags inside `ideas.md` and `additions.md` are out of date, so this file follows the code.
 
 ## Status legend
 
@@ -19,7 +19,7 @@ State of the tree: release `r3` plus the update slices `u1` to `u35` after it. B
 
 | Section | Built | Partial | Specified | Idea | Research | Not planned | Total |
 |---|---|---|---|---|---|---|---|
-| 1. Built: what works today | 77 | 0 | 0 | 0 | 0 | 0 | 77 |
+| 1. Built: what works today | 78 | 0 | 0 | 0 | 0 | 0 | 78 |
 | 2. The specification (SPEC.md): catalogue and signature features | 5 | 34 | 17 | 0 | 0 | 0 | 56 |
 | 3. Ideas from additions.md (A, B, C) | 16 | 7 | 0 | 16 | 0 | 0 | 39 |
 | 4. Ideas from ideas.md | 11 | 11 | 1 | 33 | 0 | 0 | 56 |
@@ -31,7 +31,7 @@ State of the tree: release `r3` plus the update slices `u1` to `u35` after it. B
 | 10. Research programme (REA, containers, other package managers) | 1 | 1 | 0 | 20 | 9 | 0 | 31 |
 | 11. Newer ideas (not yet in the other documents) | 4 | 2 | 0 | 25 | 0 | 0 | 31 |
 | 12. Decided against, or far future | 0 | 0 | 0 | 0 | 0 | 3 | 3 |
-| **All** | **120** | **61** | **19** | **131** | **9** | **3** | **343** |
+| **All** | **121** | **61** | **19** | **131** | **9** | **3** | **344** |
 
 Some features appear in more than one section (soak time, the offline bundle, Wandrover's migration mode); each section counts its own rows.
 
@@ -127,6 +127,7 @@ Everything below runs in the current tree (r3 plus the updates after it). Slice 
 | pacman in emrac's style | Built | On a terminal pacman's transaction is drawn by emrac (steps with bars, a download block redrawn in place, the database sync as a table, hooks) while pacman does the work; its questions, warnings and errors are untouched; answering no is a cancel. `clui.pacman`. | r3 u21, u22; `docs/plan/r3/u21-pacman-in-emrac-style.md` |
 | AUR builds and reviews in emrac's style | Built | Build phases with a clock, a live compiler line, errors at once, a log (`clui.builds`); the PKGBUILD, its diff, the audit and the trust signals laid out to be read. | r3 u22; `docs/plan/r3/u22-builds-and-reviews.md` |
 | Text from outside is shown, not obeyed | Built | A control or bidirectional character in a PKGBUILD, a diff, an audit excerpt, an AUR field, a hook or a package manifest is shown as a visible escape (`\x1b`, `\u{202e}`) where it enters emrac and in the review views; the rebuild diff runs no external diff program. | r3 u34; `docs/plan/r3/u34-untrusted-text.md` |
+| Measured flag gain | Built | `benchmark PKG --cmd '...' --against-official`: the installed build timed against the repository's own binary of the same version on a command you give, alternating, with a noise margin; `recommend` uses the result in place of its +25-point guess for native flags. | r3 u36; `docs/plan/r3/u36-measure-flags.md` |
 | install a package file | Built | `emrac install ./x.pkg.tar.zst`: what `pacman -U` does, through the plan, the audit of what is inside, pre-flight, confirmation, journal and history. | r3 u22 |
 | Source-build policy (`from-source`) | Built | What you asked to be built from source is a recorded policy, apart from pins: the upgrade plan marks it, `pacman -Syu` installs the binaries first, then each package is rebuilt from the new packaging source; a failed or skipped rebuild keeps the binary, keeps the policy and says so; `install --binary` ends it; `emrac from-source list \| add \| drop \| rebuild`. | r3 u23b; `docs/plan/r3/u23-source-or-binary.md` |
 | strays / linkcheck | Built | `emrac strays` lists what no package owns with a clue to its origin; `emrac linkcheck` and the upgrade and removal plans name programs outside the package manager that would lose a shared library. | r3 u25; `docs/plan/r3/u25-strays-linkcheck.md` |

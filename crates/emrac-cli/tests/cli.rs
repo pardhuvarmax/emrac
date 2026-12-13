@@ -1935,3 +1935,52 @@ fn recommend_needs_a_package_and_only_source_or_binary_may_precede_it() {
     assert!(stderr(&out).contains("source"), "{}", stderr(&out));
     assert!(stdout(&home.run(&["--help"])).contains("recommend"));
 }
+
+#[test]
+fn benchmark_against_official_needs_both_flags_and_a_plain_program_name() {
+    let home = Home::new("benchcmp-flags");
+    // --cmd without --against-official, and the other way round, are usage errors
+    let out = home.run(&["benchmark", "pacman", "--cmd", "pacman --version"]);
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    assert!(
+        stderr(&out).contains("--against-official"),
+        "{}",
+        stderr(&out)
+    );
+    let out = home.run(&["benchmark", "pacman", "--against-official"]);
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    assert!(stderr(&out).contains("--cmd"), "{}", stderr(&out));
+    // the first word is swapped for the repository's build, so it must be a bare name
+    let out = home.run(&[
+        "benchmark",
+        "pacman",
+        "--cmd",
+        "/usr/bin/pacman --version",
+        "--against-official",
+        "--yes",
+    ]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    let said = format!("{}{}", stdout(&out), stderr(&out));
+    assert!(said.contains("bare name"), "{said}");
+}
+
+#[test]
+fn benchmark_against_official_refuses_a_package_that_was_not_built_here() {
+    // both sides would be the same binary, so nothing is run
+    let home = Home::new("benchcmp-notbuilt");
+    let out = home.run(&[
+        "benchmark",
+        "pacman",
+        "--cmd",
+        "pacman --version",
+        "--against-official",
+        "--yes",
+    ]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    let said = format!("{}{}", stdout(&out), stderr(&out));
+    assert!(said.contains("is not built from source"), "{said}");
+    assert!(
+        !home.data().join("comparisons.jsonl").exists(),
+        "a refused comparison records nothing"
+    );
+}
