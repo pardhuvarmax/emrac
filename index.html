@@ -350,7 +350,7 @@ table.box tr:has(.k-r) td:first-child,.cycles tr:has(.k-r) td:first-child{box-sh
     <li><b>Plan first.</b> Every change is previewed with sizes, time estimates, conflicts, and the reasons behind each decision.</li>
     <li><b>Reversible.</b> Builds run in a sandbox, transactions are logged, and rollback is built in.</li>
   </ul>
-  <p><b>Where it stands.</b> The core commands and everything under <a href="#built">Available now</a> work today, including the updates that make up release r3 and the forty that came after it (recommendation and explanation of source or binary, time estimates, building official packages from Arch&rsquo;s packaging source, a source-build policy that upgrades honour, security data, the package score, mirror ranking, previews of hooks and config files, pacman&rsquo;s transaction in emrac&rsquo;s own style). Build profiles, the build queue and the terminal interface under <a href="#features">Planned features</a> are design goals, not shipped.</p>
+  <p><b>Where it stands.</b> The core commands and everything under <a href="#built">Available now</a> work today, including the updates that make up release r4 (recommendation and explanation of source or binary, time estimates, building official packages from Arch&rsquo;s packaging source, a source-build policy that upgrades honour, security data, the package score, mirror ranking, previews of hooks and config files, pacman&rsquo;s transaction in emrac&rsquo;s own style). Build profiles, the build queue and the terminal interface under <a href="#features">Planned features</a> are design goals, not shipped.</p>
   <p><a class="btn" href="#built">What works today</a> &nbsp; <a class="btn alt" href="#changes">What changed</a></p>
 
   <h3>Try the planner</h3>
@@ -588,10 +588,18 @@ use_agent = true</pre>
   <h2 id="changes">Changes</h2>
   <p>Emrac numbers its work in slices, not semver: <b>i</b> for incubation before a release, <b>r</b> for releases, <b>u</b> for updates within one. Each release and the updates that led to it are in a drawer, newest first. 1027 automated tests run on every change, and each command that changes the system was also run against a real pacman in a container.</p>
   <div class="cycles box">
-    <details open><summary><span>After r3 <small>toward r4, in progress</small></span><em>41</em></summary>
+    <details open><summary><span>After r4 <small>toward r5, in progress</small></span><em>0</em></summary>
       <table class="resp">
         <thead><tr><th>Slice</th><th>Date</th><th>Change</th></tr></thead>
         <tbody>
+        </tbody>
+      </table>
+    </details>
+    <details><summary><span>r4 <small>released 2026-12-14</small></span><em>42</em></summary>
+      <table class="resp">
+        <thead><tr><th>Slice</th><th>Date</th><th>Change</th></tr></thead>
+        <tbody>
+        <tr><td><b class="k-r"><a href="https://github.com/pardhuvarmax/emrac/releases/tag/r4">r4</a></b></td><td>2026-12-14</td><td>emrac is a hybrid package management platform for Arch Linux: an orchestration layer over <code>pacman</code>, <code>makepkg</code>, <code>libalpm</code> and the AUR. r4 is r3 plus the forty update slices (u1 to u40) built after it. The full list, slice by slice, is <code>CHANGELOG.md</code>; this page is what a person updating from r3 needs to know.</td></tr>
         <tr><td><b class="k-u">u40</b> <small>since r3</small></td><td>2026-12-13</td><td>the symbol-level check before a library upgrade</td></tr>
         <tr><td><b class="k-u">u39</b> <small>since r3</small></td><td>2026-12-13</td><td><code>emrac confevolve</code>: name the settings an upgrade removed</td></tr>
         <tr><td><b class="k-u">u38</b> <small>since r3</small></td><td>2026-12-13</td><td><code>emrac capsule</code>: an environment as a recipe, rebuilt without root</td></tr>
@@ -721,7 +729,7 @@ use_agent = true</pre>
   </div>
 
   <h2 id="install">Download</h2>
-  <p>Emrac is at release r3. The install script builds a pacman package from the release tarball (after checking its checksum) and installs it with pacman, so <code>pacman -Rns emrac</code> removes it. The AUR and a binary repository are not published yet, so those tabs show the intended commands. Read a script before you run it.</p>
+  <p>Emrac is at release r4. The install script builds a pacman package from the release tarball (after checking its checksum) and installs it with pacman, so <code>pacman -Rns emrac</code> removes it. The AUR and a binary repository are not published yet, so those tabs show the intended commands. Read a script before you run it.</p>
   <div class="tabs" role="tablist" aria-label="Installation method">
     <button type="button" role="tab" aria-selected="true" data-tab="script">Install script</button>
     <button type="button" role="tab" aria-selected="false" data-tab="aur">AUR</button>
@@ -738,7 +746,7 @@ use_agent = true</pre>
   <div class="box">
     <div class="dl">
       <a class="btn" href="#install">Download Emrac</a>
-      <p>Release r3</p>
+      <p>Release r4</p>
     </div>
   </div>
 
@@ -751,7 +759,8 @@ use_agent = true</pre>
       <li><div class="kv"><b class="k-r"><a href="https://github.com/pardhuvarmax/emrac/releases/tag/r2">r2</a></b><span>second release</span></div><small>r1 plus u1&ndash;u30, made safe for a real machine</small></li>
       <li><div class="kv"><b class="k-u">u1&ndash;u20</b><span>updates</span></div><small>Checkable history and ledger, a journal for cut-off transactions, pre-flight checks, plan ids, AUR trust and the Arch news, rebuild, emrac updating itself</small></li>
       <li><div class="kv"><b class="k-r"><a href="https://github.com/pardhuvarmax/emrac/releases/tag/r3">r3</a></b><span>third release</span></div><small>r2 plus u1&ndash;u20</small></li>
-      <li><div class="kv"><b class="k-u">u1&ndash;u40</b><span>updates since r3</span></div><small>Recommend and explain, hook and config-file previews, override and divert, timeline, export, import and bundle, the Package Advisor, mirror ranking, the package score, Arch security data, pacman and builds in emrac&rsquo;s style, source or binary on install, a source-build policy. u27&ndash;u30 close r3.</small></li>
+      <li><div class="kv"><b class="k-u">u1&ndash;u40</b><span>updates</span></div><small>Recommend and explain, hook and config-file previews, override and divert, timeline, export, import and bundle, the Package Advisor, mirror ranking, the package score, Arch security data, pacman and builds in emrac&rsquo;s style, source or binary on install, a source-build policy. u27&ndash;u30 close r3.</small></li>
+      <li><div class="kv"><b class="k-r"><a href="https://github.com/pardhuvarmax/emrac/releases/tag/r4">r4</a></b><span>fourth release</span></div><small>r3 plus u1&ndash;u40</small></li>
     </ul>
   </div>
 

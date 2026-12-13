@@ -23,9 +23,9 @@
 
 set -eu
 
-TAG="r3"
-VERSION="0.3.0"
-SHA256="ccc0d9027a0eb5f3a96ecbcc1f0be33dea50f3200a19aa7517dc779111324eb8"
+TAG="r4"
+VERSION="0.4.0"
+SHA256="8da4d67cc584a45c886b9fcdbacb124f5d4707586e448f1d8d368d1978eb32d8"
 URL="https://github.com/pardhuvarmax/emrac/archive/refs/tags/${TAG}.tar.gz"
 
 ASSUME_YES=0

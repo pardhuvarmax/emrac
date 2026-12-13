@@ -44,6 +44,17 @@
       "url": "https://github.com/pardhuvarmax/emrac/releases/tag/r3",
       "tarball": "https://github.com/pardhuvarmax/emrac/archive/refs/tags/r3.tar.gz",
       "sha256": "ccc0d9027a0eb5f3a96ecbcc1f0be33dea50f3200a19aa7517dc779111324eb8"
+    },
+    {
+      "tag": "r4",
+      "version": "0.4.0",
+      "date": "2026-12-14",
+      "channel": "stable",
+      "state_schema": 1,
+      "summary": "emrac is a hybrid package management platform for Arch Linux: an orchestration layer over `pacman`, `makepkg`, `libalpm` and the AUR. r4 is r3 plus the forty update slices (u1 to u40) built after it. The full list, slice by slice, is `CHANGELOG.md`; this page is what a person updating from r3 needs to know.",
+      "url": "https://github.com/pardhuvarmax/emrac/releases/tag/r4",
+      "tarball": "https://github.com/pardhuvarmax/emrac/archive/refs/tags/r4.tar.gz",
+      "sha256": "8da4d67cc584a45c886b9fcdbacb124f5d4707586e448f1d8d368d1978eb32d8"
     }
   ],
   "news": [
@@ -74,7 +85,14 @@
       "title": "Emrac r3",
       "summary": "Third release: a history you can check, a ledger only root can change, plan ids, pre-flight checks, AUR trust signals, the Arch news gate, rebuild, and emrac updating itself through pacman.",
       "version": "0.3.0"
+    },
+    {
+      "date": "2026-12-14",
+      "category": "release",
+      "title": "Emrac Fourth Release : R4",
+      "summary": "emrac is a hybrid package management platform for Arch Linux: an orchestration layer over `pacman`, `makepkg`, `libalpm` and the AUR. r4 is r3 plus the forty update slices (u1 to u40) built after it. The full list, slice by slice, is `CHANGELOG.md`; this page is what a person updating from r3 needs to know.",
+      "version": "0.4.0"
     }
   ],
-  "generated": "2026-10-15"
+  "generated": "2026-12-14"
 }
