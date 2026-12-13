@@ -30,6 +30,14 @@ Starts and finishes a release: `dev/release.sh prepare <tag> <version> ["summary
 
 A git hook: pushing a release tag (`r*`) shows `release-review.sh` and asks `[y/N]` before anything leaves the machine; other pushes are untouched. Turn it on once per clone with `git config core.hooksPath dev/hooks`; `RELEASE_YES=1 git push origin <tag>` skips the question.
 
+## hooks/pre-commit
+
+A git hook: a commit that touches `CHANGELOG.md`, `releases.json` or `docs/tests/emrac-tests.rst` first runs `site-sync.py` and adds what it changed to the same commit; other commits are untouched. A file with changes of yours that are not staged is brought in step but left unstaged, and the hook says so. Same switch as the other hook (`git config core.hooksPath dev/hooks`); `git commit --no-verify` skips it.
+
+## site-sync.py
+
+Keeps what follows from the changelog, `releases.json` and the test list in step, so it is no longer edited by hand: a row and the counter in the "After rN" drawer of the project page for each `## Slice uNN (after rN) — date — title` entry of the changelog (a row that is already there is never rewritten, so a hand-written summary stays), `u1`–`uN` in the sidebar, in `FEATURE_STATUS.rst` and in `docs/feats/feats.md`, "the thirty-five that came after it", and the number of automated tests in the README and the page. When `releases.json` has a new stable `rN`, it also turns the "After r(N-1)" drawer into the `rN` drawer (with a release row), opens an empty "After rN" drawer, adds the entry to the sidebar's list and moves "Release rN" and the Download paragraph. `python3 dev/site-sync.py` writes; `--check` says what would change (CI runs it); `--self-test` tries a new slice, a new release and the first slice after it on a scratch copy (CI runs that too). `dev/release.sh publish` runs it, so a release and its page land in one commit. What stays by hand: the prose of a release's notes and of the README's status paragraph, and the sidebar's longer descriptions.
+
 ## release-index.sh
 
 Adds a release (or a news item) to the root `releases.json`, the index `emrac self sync` reads: `dev/release-index.sh <tag> [stable|prerelease] ["summary"]` downloads the tag's tarball, computes its SHA-256, reads the version and the state schema from inside it and the date from the tag's commit. `dev/release-index.sh --news <date> <category> <title> <summary> [version]` adds a news item. Run it after pushing a tag, check the diff, commit `releases.json`. The format and publishing are in [`../docs/design/release-index.md`](../docs/design/release-index.md).

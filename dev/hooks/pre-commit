@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Git pre-commit hook: a commit that touches CHANGELOG.md, releases.json or the test list
+# (docs/tests/emrac-tests.rst) brings the project page, the README and the status files in step
+# with them (dev/site-sync.py) and adds the result to the same commit. Other commits pass
+# untouched. A file with changes you have not staged is brought in step but left unstaged,
+# and the hook says so.
+#
+# Turn it on once per clone:   git config core.hooksPath dev/hooks
+# Skip it for one commit:      git commit --no-verify
+set -u
+root=$(git rev-parse --show-toplevel) || exit 0
+case "$(git diff --cached --name-only)" in
+*CHANGELOG.md* | *releases.json* | *docs/tests/emrac-tests.rst*) ;;
+*) exit 0 ;;
+esac
+if ! command -v python3 >/dev/null 2>&1; then
+    echo "pre-commit: python3 not found, so dev/site-sync.py was skipped (CI will check it)" >&2
+    exit 0
+fi
+cd "$root" || exit 0
+targets="index.html README.md FEATURE_STATUS.rst docs/feats/feats.md"
+clean=""
+dirty=""
+for f in $targets; do
+    if git diff --quiet -- "$f" 2>/dev/null; then clean="$clean $f"; else dirty="$dirty $f"; fi
+done
+if ! out=$(python3 dev/site-sync.py 2>&1); then
+    echo "$out" >&2
+    echo "pre-commit: dev/site-sync.py failed; fix it, or commit without it using --no-verify" >&2
+    exit 1
+fi
+case "$out" in
+*changed:*)
+    echo "$out"
+    for f in $clean; do git add -- "$f"; done
+    for f in $dirty; do
+        git diff --quiet -- "$f" 2>/dev/null || echo "pre-commit: $f has changes of yours that were not staged, so it was brought in step but not added" >&2
+    done
+    ;;
+esac
+exit 0

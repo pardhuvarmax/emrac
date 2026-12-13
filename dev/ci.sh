@@ -22,3 +22,6 @@ sh -n install.sh
 for f in dev/*.sh; do sh -n "$f"; done
 echo "==> the test list is current"
 sh dev/gen-tests-doc.sh --check
+echo "==> the project page, README and status files are in step with the changelog, releases.json and the test list"
+python3 dev/site-sync.py --check
+python3 dev/site-sync.py --self-test

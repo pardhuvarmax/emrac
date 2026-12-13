@@ -19,7 +19,8 @@
 #       if the pipeline did not. The channel is read from the notes (a line
 #       `Channel: prerelease`; stable otherwise). Checks that the tag is
 #       public, pins install.sh to it (stable only), adds it to releases.json
-#       with a news item, commits that, and prints the values for the AUR
+#       with a news item, brings the project page in step (dev/site-sync.py: the
+#       release's drawer, the sidebar, the Download text), commits that, and prints the values for the AUR
 #       PKGBUILD. Pushes nothing.
 #       options: --summary TEXT  (default: the first paragraph of the notes)
 #                --gh            also run `gh release create` (needs gh login)
@@ -248,6 +249,8 @@ publish() {
     say "adding $tag to releases.json"
     dev/release-index.sh "$tag" "$channel" "$summary"
     dev/release-index.sh --news "$date" release "$title" "$summary" "$version"
+    say "bringing the project page, README and status files in step (dev/site-sync.py)"
+    python3 dev/site-sync.py
 
     if clean_tree; then
         say "install.sh and releases.json already say this; nothing to commit"
