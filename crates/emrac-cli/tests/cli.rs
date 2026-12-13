@@ -2107,3 +2107,13 @@ fn confevolve_detects_rewrites_with_a_copy_and_reverts_and_leaves_removals_alone
     assert_eq!(out.status.code(), Some(1));
     assert!(stderr(&out).contains("bad.toml"), "{}", stderr(&out));
 }
+
+#[test]
+fn linkcheck_symbols_runs_and_cannot_be_combined_with_upgrade() {
+    let home = Home::new("symbols");
+    let out = home.run(&["linkcheck", "--symbols", "--offline", "--json"]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert_eq!(stdout(&out).trim(), "[]", "{}", stdout(&out));
+    let out = home.run(&["linkcheck", "--symbols", "--upgrade"]);
+    assert_eq!(out.status.code(), Some(2));
+}

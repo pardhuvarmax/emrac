@@ -22,19 +22,31 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 890
+     - 898
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 71
    * - emrac command line, integration tests
      - ``crates/emrac-cli/tests``
-     - 40
+     - 41
    * - **Automated total**
      -
-     - **1001**
+     - **1010**
 
-emrac-core library (890)
+emrac-core library (898)
 ------------------------
+
+``abi::tests`` (8)
+~~~~~~~~~~~~~~~~~~
+
+* ``a_line_names_the_program_the_symbols_and_the_change``
+* ``a_name_that_runs_off_its_table_is_dropped_not_read_past``
+* ``a_program_is_affected_only_for_a_symbol_it_imports_from_a_library_it_needs``
+* ``a_real_system_library_reads_when_there_is_one``
+* ``exports_imports_needed_and_soname_are_read``
+* ``lost_is_what_the_old_exports_and_the_new_does_not``
+* ``what_is_not_a_well_formed_elf64_is_none_and_never_a_panic``
+* ``without_symbols_only_the_dynamic_section_is_read``
 
 ``advisor::tests`` (9)
 ~~~~~~~~~~~~~~~~~~~~~~
@@ -1440,10 +1452,10 @@ emrac command line, unit tests (71)
 * ``vulns_view_fixable_keeps_only_entries_with_a_fix_in_the_repositories``
 * ``vulns_view_hides_stale_entries_unless_asked``
 
-emrac command line, integration tests (40)
+emrac command line, integration tests (41)
 ------------------------------------------
 
-``(top level)`` (40)
+``(top level)`` (41)
 ~~~~~~~~~~~~~~~~~~~~
 
 * ``a_runaway_build_is_stopped_by_its_limits_and_the_reason_is_named``
@@ -1469,6 +1481,7 @@ emrac command line, integration tests (40)
 * ``ghost_needs_a_package_and_refuses_what_is_installed_or_unknown``
 * ``history_archive_verify_and_ack``
 * ``history_is_empty_without_a_log_and_reads_one``
+* ``linkcheck_symbols_runs_and_cannot_be_combined_with_upgrade``
 * ``perfmark_measures_commands_that_read_and_refuses_the_rest``
 * ``pins_list_and_unpin``
 * ``recommend_needs_a_package_and_only_source_or_binary_may_precede_it``

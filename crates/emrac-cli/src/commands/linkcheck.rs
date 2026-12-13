@@ -5,7 +5,16 @@
 
 use emrac_core::{say, Result, Sources, Voice};
 
-pub fn run(sources: &Sources, upgrade: bool, offline: bool, json: bool) -> Result<()> {
+pub fn run(
+    sources: &Sources,
+    upgrade: bool,
+    symbols: bool,
+    offline: bool,
+    json: bool,
+) -> Result<()> {
+    if symbols {
+        return symbol_level(sources, offline, json);
+    }
     if upgrade {
         let plan = sources.plan_upgrade(&[], offline)?.plan;
         let lines: Vec<&String> = plan
@@ -70,5 +79,47 @@ pub fn run(sources: &Sources, upgrade: bool, offline: bool, json: bool) -> Resul
             "build it again against the libraries that are installed now; `emrac strays` lists what else no package owns."
         );
     }
+    Ok(())
+}
+
+/// `--symbols` (u40): programs that import a symbol the waiting upgrade's new library lacks.
+fn symbol_level(sources: &Sources, offline: bool, json: bool) -> Result<()> {
+    use emrac_core::abi;
+    let hits = sources.symbol_check(offline)?;
+    if json {
+        let v: Vec<_> = hits
+            .iter()
+            .map(|h| {
+                serde_json::json!({
+                    "program": h.program, "package": h.package, "from": h.from,
+                    "to": h.to, "lib": h.lib, "symbols": h.symbols,
+                })
+            })
+            .collect();
+        println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
+        return Ok(());
+    }
+    if hits.is_empty() {
+        say!(
+            Voice::Confirms,
+            "no program outside the official packages imports a symbol that the waiting upgrade's libraries stop exporting."
+        );
+        say!(
+            Voice::Notes,
+            "That reads names only: a changed struct or enum is not visible here, nor is a library opened with dlopen."
+        );
+        return Ok(());
+    }
+    for h in &hits {
+        say!(
+            Voice::Warns,
+            "{}",
+            emrac_core::style::defang(&abi::line(h, 5))
+        );
+    }
+    say!(
+        Voice::Suggests,
+        "build those programs again after the upgrade (`emrac rebuild` queues AUR ones); this is advice, nothing was stopped."
+    );
     Ok(())
 }

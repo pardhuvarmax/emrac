@@ -945,6 +945,127 @@ impl Sources {
         crate::linkcheck::warning_lines(&hits, 5)
     }
 
+    /// The symbol-level check (u40): for each upgraded official package that ships a shared
+    /// library some program outside the official packages needs, the symbols the new version
+    /// no longer exports and which of those programs import them. Fetches the new package files
+    /// it needs (cache, else download; signature checked) and removes what it unpacked.
+    pub fn symbol_check(&self, offline: bool) -> Result<Vec<crate::abi::SymbolHit>> {
+        use crate::abi::{self, SymbolHit};
+        use std::collections::{BTreeMap, BTreeSet};
+        let plan = self.plan_upgrade(&[], offline)?.plan;
+        // programs: unpackaged, and the files of foreign (AUR) packages
+        let mut programs: Vec<String> = self
+            .unpackaged_binaries()
+            .into_iter()
+            .map(|b| b.path)
+            .collect();
+        for f in self.alpm.foreign_details() {
+            programs.extend(
+                f.files
+                    .iter()
+                    .filter(|p| !p.ends_with('/'))
+                    .map(|p| format!("/{p}")),
+            );
+        }
+        programs.sort();
+        programs.dedup();
+        programs.truncate(20000);
+        let open = |p: &str| std::fs::File::open(p).ok();
+        let mut needing: BTreeMap<String, Vec<String>> = BTreeMap::new(); // soname -> programs
+        for p in &programs {
+            if std::fs::symlink_metadata(p)
+                .map(|m| !m.is_file())
+                .unwrap_or(true)
+            {
+                continue;
+            }
+            let Some(mut f) = open(p) else { continue };
+            if let Some(e) = abi::read(&mut f, false) {
+                for n in e.needed {
+                    needing.entry(n).or_default().push(p.clone());
+                }
+            }
+        }
+        if needing.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut hits = Vec::new();
+        for pkg in plan.packages.iter().filter(|p| p.repo != "aur") {
+            // the installed libraries of this package that a program needs
+            let mut wanted: Vec<(String, String, abi::Elf)> = Vec::new(); // (path, soname, old)
+            for rel in self.alpm.package_files(&pkg.name) {
+                if rel.ends_with('/') || !rel.contains(".so") {
+                    continue;
+                }
+                let path = format!("/{rel}");
+                if std::fs::symlink_metadata(&path)
+                    .map(|m| !m.is_file())
+                    .unwrap_or(true)
+                {
+                    continue;
+                }
+                let Some(mut f) = open(&path) else { continue };
+                let Some(old) = abi::read(&mut f, true) else {
+                    continue;
+                };
+                if let Some(so) = old.soname.clone().filter(|s| needing.contains_key(s)) {
+                    wanted.push((path, so, old));
+                }
+            }
+            if wanted.is_empty() {
+                continue;
+            }
+            let from = self.alpm.installed_version(&pkg.name).unwrap_or_default();
+            let ghost = crate::ghost::Ghost::new()?;
+            let file = self.ghost_file(pkg, offline)?;
+            crate::ghost::unpack(&file, &ghost.dir)?;
+            for (path, soname, old) in wanted {
+                let dir = ghost.dir.join(
+                    Path::new(&path)
+                        .parent()
+                        .and_then(|d| d.strip_prefix("/").ok())
+                        .unwrap_or(Path::new("")),
+                );
+                let new = std::fs::read_dir(&dir)
+                    .into_iter()
+                    .flatten()
+                    .flatten()
+                    .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
+                    .filter_map(|e| std::fs::File::open(e.path()).ok())
+                    .filter_map(|mut f| abi::read(&mut f, true))
+                    .find(|e| e.soname.as_deref() == Some(soname.as_str()));
+                let Some(new) = new else { continue }; // a soname change is linkcheck's to report
+                let lost = abi::lost(&old, &new);
+                if lost.is_empty() {
+                    continue;
+                }
+                let mut seen: BTreeSet<&String> = BTreeSet::new();
+                for prog in needing.get(&soname).into_iter().flatten() {
+                    if !seen.insert(prog) {
+                        continue;
+                    }
+                    let Some(mut f) = open(prog) else { continue };
+                    let Some(e) = abi::read(&mut f, true) else {
+                        continue;
+                    };
+                    let symbols = abi::affected(&e, &soname, &lost);
+                    if !symbols.is_empty() {
+                        hits.push(SymbolHit {
+                            program: prog.clone(),
+                            package: pkg.name.clone(),
+                            from: from.clone(),
+                            to: pkg.version.clone(),
+                            lib: soname.clone(),
+                            symbols,
+                        });
+                    }
+                }
+            }
+        }
+        hits.sort_by(|a, b| a.program.cmp(&b.program).then(a.lib.cmp(&b.lib)));
+        Ok(hits)
+    }
+
     /// What building `name` will make `makepkg -s` install on the host first, from
     /// its `.SRCINFO` (read, never run): new packages, and installed packages that
     /// must be upgraded to take them (a partial upgrade). `None` when there is no

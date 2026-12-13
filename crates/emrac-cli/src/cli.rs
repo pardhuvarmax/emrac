@@ -1026,6 +1026,12 @@ pub enum Commands {
         /// Check against the upgrade that is waiting instead of the system now
         #[arg(long)]
         upgrade: bool,
+
+        /// Read the symbols too: which programs outside the official packages
+        /// import a symbol the waiting upgrade's new library no longer exports
+        /// (fetches the new package files it needs; reports, never stops)
+        #[arg(long, conflicts_with = "upgrade")]
+        symbols: bool,
     },
 
     /// Find the transaction that broke something: put the system back into states

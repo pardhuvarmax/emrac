@@ -1,3 +1,4 @@
+pub mod abi;
 pub mod advisor;
 pub mod arch_news;
 mod audit;

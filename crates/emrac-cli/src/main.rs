@@ -768,8 +768,8 @@ fn run(cli: &Cli) -> Result<()> {
             path: path.as_deref(),
             json,
         }),
-        Commands::Linkcheck { upgrade } => {
-            commands::linkcheck::run(&sources, *upgrade, offline, json)
+        Commands::Linkcheck { upgrade, symbols } => {
+            commands::linkcheck::run(&sources, *upgrade, *symbols, offline, json)
         }
         Commands::Bisect {
             good,

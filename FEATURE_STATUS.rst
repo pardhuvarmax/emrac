@@ -4,7 +4,7 @@ Feature Status
 Every feature emrac has, is specified to have, or has been proposed, in
 three scopes, each row with its status and the document that tracks it.
 Checked against what is actually shipped as of **Slice r3** (release
-``r3``, version 0.3.0) plus the update slices ``u1`` to ``u39`` built after
+``r3``, version 0.3.0) plus the update slices ``u1`` to ``u40`` built after
 it (``r2`` itself included ``u1`` to ``u30`` of the cycle before, since the
 update numbers start again after every release). The same list, one row per
 feature with a short description, is ``docs/feats/feats.md``; this file
