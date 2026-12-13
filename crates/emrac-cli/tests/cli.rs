@@ -2142,3 +2142,30 @@ fn confevolve_shows_what_a_programs_own_check_says_about_a_file() {
     );
     assert!(said.contains("rewrites nothing"), "{said}");
 }
+
+#[test]
+fn confevolve_update_needs_a_trusted_key_and_the_network_and_conflicts_with_apply() {
+    let home = Home::new("conffeed");
+    // no key named: the feed is not fetched
+    let out = home.run(&["confevolve", "--update"]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(stderr(&out).contains("signing_key"), "{}", stderr(&out));
+    // offline with a key: nothing is fetched
+    let dir = home.0.join(".config/emrac");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("config.toml"),
+        "[self]\nsigning_key = \"0123456789ABCDEF0123456789ABCDEF01234567\"\n",
+    )
+    .unwrap();
+    let out = home.run(&["confevolve", "--update", "--offline"]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(stderr(&out).contains("offline"), "{}", stderr(&out));
+    // --update and --apply do not mix
+    assert_eq!(
+        home.run(&["confevolve", "--update", "--apply"])
+            .status
+            .code(),
+        Some(2)
+    );
+}

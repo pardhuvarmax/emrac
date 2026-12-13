@@ -14,6 +14,7 @@ pub mod bundle;
 mod cache;
 pub mod capsule;
 mod conf_cache;
+pub mod confeed;
 pub mod confevolve;
 mod config;
 pub mod config_preview;

@@ -89,6 +89,7 @@ pub fn sync(dry_run: bool, offline: bool, json: bool) -> Result<()> {
         ));
     }
     let outcome = self_meta::sync(&cfg, now())?;
+    refresh_feed(&cfg, json);
     if json {
         println!("{}", serde_json::to_string_pretty(&outcome).unwrap());
         return Ok(());
@@ -259,6 +260,24 @@ pub fn print_plan(plan: &Plan, dry_run: bool, json: bool) {
 }
 
 /// Fetches a fresh index first when the stored one is more than a day old.
+/// After the release index is fetched: the signed migration-rules feed, when a trusted key is set.
+/// A failure is reported and never fails the sync.
+fn refresh_feed(cfg: &emrac_core::SelfConfig, quiet: bool) {
+    if cfg.signing_key.trim().is_empty() {
+        return;
+    }
+    match emrac_core::confeed::update(cfg, now()) {
+        Ok((stored, unchanged)) if !quiet => say!(
+            Voice::Notes,
+            "migration rules feed: serial {} ({}).",
+            stored.serial,
+            if unchanged { "current" } else { "updated" }
+        ),
+        Err(e) if !quiet => say!(Voice::Warns, "migration rules feed not updated: {e}"),
+        _ => {}
+    }
+}
+
 fn refresh_if_old(cfg: &emrac_core::SelfConfig, offline: bool) {
     let stored = match self_meta::load() {
         Ok(s) => s,

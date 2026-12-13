@@ -338,7 +338,7 @@ fn load_from(dir: &Path) -> Result<Stored> {
     })
 }
 
-fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
+pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     let part = path.with_extension("part");
     fs::write(&part, bytes).map_err(|e| io(&part, e))?;
     fs::rename(&part, path).map_err(|e| io(path, e))
@@ -437,13 +437,16 @@ fn primary_or(primary: &str, signing: &str) -> String {
     if primary.is_empty() { signing } else { primary }.to_ascii_uppercase()
 }
 
-fn verify_signature(
+pub(crate) fn verify_signature(
     index: &[u8],
     sig: &[u8],
     fingerprint: &str,
     gnupg_home: Option<&Path>,
 ) -> Result<String> {
-    let tmp = std::env::temp_dir().join(format!("emrac-sig-{}", std::process::id()));
+    // one directory per call: two checks at once (and the tests) must not share it
+    static CALLS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp = std::env::temp_dir().join(format!("emrac-sig-{}-{n}", std::process::id()));
     let _ = fs::remove_dir_all(&tmp);
     fs::create_dir_all(&tmp).map_err(|e| io(&tmp, e))?;
     let result = (|| {

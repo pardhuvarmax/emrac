@@ -1185,6 +1185,11 @@ pub enum Commands {
         /// Put back the copy made before the last rewrite of FILE
         #[arg(long, value_name = "FILE", conflicts_with = "apply")]
         revert: Option<std::path::PathBuf>,
+
+        /// Fetch the signed rules feed from beside the release index (needs
+        /// self.signing_key; `self sync` does this too)
+        #[arg(long, conflicts_with_all = ["apply", "revert"])]
+        update: bool,
     },
 
     /// An environment as a recipe of exact packages, rebuilt as a private root

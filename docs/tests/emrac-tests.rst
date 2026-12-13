@@ -22,18 +22,18 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 907
+     - 911
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 71
    * - emrac command line, integration tests
      - ``crates/emrac-cli/tests``
-     - 42
+     - 43
    * - **Automated total**
      -
-     - **1020**
+     - **1025**
 
-emrac-core library (907)
+emrac-core library (911)
 ------------------------
 
 ``abi::tests`` (8)
@@ -326,6 +326,14 @@ emrac-core library (907)
 * ``a_missing_configuration_has_a_fingerprint_that_says_so``
 * ``answers_are_kept_while_the_configuration_is_the_same``
 * ``answers_kept_for_another_configuration_are_dropped_when_new_ones_are_kept``
+
+``confeed::tests`` (4)
+~~~~~~~~~~~~~~~~~~~~~~
+
+* ``a_signed_feed_is_used_and_a_tampered_old_foreign_or_unsigned_one_is_not``
+* ``the_feed_sits_beside_the_release_index``
+* ``the_serial_must_be_there_and_positive``
+* ``without_a_trusted_key_nothing_is_fetched_or_used``
 
 ``confevolve::tests`` (16)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1461,10 +1469,10 @@ emrac command line, unit tests (71)
 * ``vulns_view_fixable_keeps_only_entries_with_a_fix_in_the_repositories``
 * ``vulns_view_hides_stale_entries_unless_asked``
 
-emrac command line, integration tests (42)
+emrac command line, integration tests (43)
 ------------------------------------------
 
-``(top level)`` (42)
+``(top level)`` (43)
 ~~~~~~~~~~~~~~~~~~~~
 
 * ``a_runaway_build_is_stopped_by_its_limits_and_the_reason_is_named``
@@ -1481,6 +1489,7 @@ emrac command line, integration tests (42)
 * ``completion_prints_a_script_for_each_shell``
 * ``confevolve_detects_rewrites_with_a_copy_and_reverts_and_leaves_removals_alone``
 * ``confevolve_shows_what_a_programs_own_check_says_about_a_file``
+* ``confevolve_update_needs_a_trusted_key_and_the_network_and_conflicts_with_apply``
 * ``config_refresh_restyles_an_old_plain_file_and_keeps_its_values``
 * ``config_round_trip_and_errors``
 * ``doctor_report_is_markdown_without_the_users_identity``

@@ -11,20 +11,83 @@ use emrac_core::{Error, Result, Sources};
 
 use crate::prompt;
 
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// Fetches the signed feed, for `--update` and for `self sync`.
+pub fn update_feed(offline: bool, json: bool) -> Result<()> {
+    if offline {
+        return Err(Error::Confevolve(
+            "--offline is set and the rules feed is on the network; nothing was fetched".into(),
+        ));
+    }
+    let cfg = emrac_core::Config::load()?.self_service;
+    let (stored, unchanged) = emrac_core::confeed::update(&cfg, unix_now())?;
+    if json {
+        println!(
+            "{}",
+            serde_json::json!({"serial": stored.serial, "signed_by": stored.signed_by, "unchanged": unchanged})
+        );
+    } else if unchanged {
+        println!(
+            "The rules feed is current (serial {}, signed by {}).",
+            stored.serial, stored.signed_by
+        );
+    } else {
+        println!(
+            "Rules feed updated to serial {} (signed by {}).",
+            stored.serial, stored.signed_by
+        );
+    }
+    Ok(())
+}
+
 pub fn run(
     sources: &Sources,
     apply: bool,
     revert: Option<&Path>,
+    update: bool,
+    offline: bool,
     json: bool,
     yes: bool,
 ) -> Result<()> {
+    if update {
+        return update_feed(offline, json);
+    }
     if let Some(file) = revert {
         confevolve::revert(file)?;
         println!("Put back {} as it was before the rewrite.", file.display());
         return Ok(());
     }
     let home = PathBuf::from(std::env::var("HOME").map_err(|_| Error::NoHomeDir)?);
-    let (rules, verifiers) = confevolve::load_all(&home)?;
+    let (mut rules, mut verifiers) = confevolve::load_all(&home)?;
+    // the signed feed, when a trusted key is set; a feed that does not verify is not used
+    let cfg = emrac_core::Config::load()
+        .map(|c| c.self_service)
+        .unwrap_or_default();
+    let mut feed_note = None;
+    if !cfg.signing_key.trim().is_empty() {
+        match emrac_core::confeed::load(&cfg) {
+            Ok(Some(feed)) => {
+                for r in feed.rules {
+                    if !rules.contains(&r) {
+                        rules.push(r);
+                    }
+                }
+                for v in feed.verifiers {
+                    if !verifiers.contains(&v) {
+                        verifiers.push(v);
+                    }
+                }
+            }
+            Ok(None) => {}
+            Err(e) => feed_note = Some(e.to_string()),
+        }
+    }
     let checks = confevolve::check_all(&verifiers, &home, &|p| sources.installed_version(p));
     let found = confevolve::scan(&rules, &home, &|p| sources.installed_version(p), &|path| {
         fs::read_to_string(path).ok()
@@ -52,6 +115,9 @@ pub fn run(
         return Ok(());
     }
     let st = Style::stdout();
+    if let Some(why) = &feed_note {
+        println!("{}: {why}", st.paint(Role::Warn, "note"));
+    }
     if !verifiers.is_empty() && !confevolve::sandbox_available() {
         println!(
             "{}: the programs' own checks were skipped because bubblewrap (`bwrap`) is not installed; they run only inside it, read-only and with no network.",

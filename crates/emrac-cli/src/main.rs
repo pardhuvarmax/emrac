@@ -862,9 +862,19 @@ fn run(cli: &Cli) -> Result<()> {
             };
             commands::reinstall::run(&sources, pkgs, dry_run, yes, offline, choice, json)
         }
-        Commands::Confevolve { apply, revert } => {
-            commands::confevolve::run(&sources, *apply, revert.as_deref(), json, yes)
-        }
+        Commands::Confevolve {
+            apply,
+            revert,
+            update,
+        } => commands::confevolve::run(
+            &sources,
+            *apply,
+            revert.as_deref(),
+            *update,
+            offline,
+            json,
+            yes,
+        ),
         Commands::Capsule { command } => match command {
             CapsuleCommand::Create { file, pkgs } => {
                 commands::capsule::create(&sources, file, pkgs, json)

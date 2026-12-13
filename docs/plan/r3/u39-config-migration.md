@@ -57,9 +57,17 @@ to follow upstream without guessing from release-note prose:
    it only inside bubblewrap (`--ro-bind / /`, private `/dev`, `--unshare-net`; without `bwrap` the check is skipped and the output says so), with a clean environment, a timeout, output capped, the
    user's own file only, and shows the program's errors verbatim (defanged) with file and line.
    Nothing is rewritten from a verifier's output. A package with no checker (Waybar) uses rules.
-2. **A signed rules feed** — the same TOML tables, fetched by `confevolve --update` and `self
-   upgrade`, verified with the release key before use, never auto-applied. Drafts are produced in the
-   emrac repository by a scheduled job that watches upstream releases and a human approves each rule.
+2. **A signed rules feed** — the same TOML tables (rules and verifiers), fetched from beside
+   `releases.json` (`migrations.toml` and `migrations.toml.asc`) by `confevolve --update` and,
+   best-effort, by `self sync`. It is used **only** when `self.signing_key` names a key you trust and
+   the detached gpg signature is by that key (the same trust root as release signing, whatever
+   `self.require_signature` says). It carries a `serial` that must be positive and never lower than
+   the stored one, so an older signed feed cannot be put back. Every rule and verifier is validated as
+   strictly as a shipped one, and nothing is stored unless all of it passes. The signature is checked
+   again on **every load**, so a stored file changed on disk is not used. Feed rules only report or
+   propose; a rewrite is still shown and confirmed. The maintainer builds it with `dev/feed.sh`
+   (`build`, `sign FINGERPRINT`): the shipped table plus a serial one higher. Drafting rules from
+   upstream releases by a scheduled job, with a human approving each one, is **not built**.
 
 Rules and verifiers keep the earlier limits: declarative, validated strictly, no scripting.
 
