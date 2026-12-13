@@ -59,6 +59,12 @@ Kept: the plan before any change; planned and done are different words; policy c
 
 Gaps: a pending rebuild is shown by `upgrade` when it happens and by `from-source list`, but not by `emrac doctor` or at the next `upgrade` plan (rule 119): to add.
 
+## Text from outside (u34)
+
+Kept: text that did not come from emrac (a PKGBUILD, a diff, an audit excerpt, an AUR field, a hook, a package's own listing) is never drawn so that it can act on the terminal. Control and bidirectional characters are shown as visible escapes (`style::defang`), where the text enters emrac and in the review views; the diff of a rebuild runs no external program. A reviewer sees what is there, and cannot be shown something else.
+
+Gaps: the printers were not audited one by one, so a new kind of outside text needs `defang` where it comes in. Text from the official repositories and the Arch news is not processed again (signed, or cleaned already).
+
 ## Tests required (rules 131-144)
 
 Container checks exist for: failed rebuild keeping the binary (`sourceinstall.sh`), the policy surviving an upgrade, recovery after an injected pacman failure (`recovery.sh`), preflight, concurrent journal state. To add: crash during a rebuild (S-2), a changed recipe (S-3), two emrac processes on the policy (S-7), a corrupted/truncated policy file, an unreadable `source-built.json` (reads as empty today: should be reported as unknown, not as "no policy"), non-TTY runs of the rebuild step.
