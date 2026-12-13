@@ -8,8 +8,8 @@ mod view;
 use emrac_core::{Config, Limits, Result, Sources};
 
 use cli::{
-    BundleCommand, Cli, Commands, HistoryCommand, LedgerCommand, MirrorsCommand, NewsCommand,
-    SelfCommand, SnapshotCommand, WatchCommand,
+    BundleCommand, CapsuleCommand, Cli, Commands, HistoryCommand, LedgerCommand, MirrorsCommand,
+    NewsCommand, SelfCommand, SnapshotCommand, WatchCommand,
 };
 use commands::aur_install::BuildChoice;
 use commands::rollback::Which;
@@ -862,6 +862,22 @@ fn run(cli: &Cli) -> Result<()> {
             };
             commands::reinstall::run(&sources, pkgs, dry_run, yes, offline, choice, json)
         }
+        Commands::Capsule { command } => match command {
+            CapsuleCommand::Create { file, pkgs } => {
+                commands::capsule::create(&sources, file, pkgs, json)
+            }
+            CapsuleCommand::Show { file } => commands::capsule::show(file, json),
+            CapsuleCommand::Enter {
+                file,
+                net,
+                rw,
+                rebuild,
+                command,
+            } => {
+                commands::capsule::enter(&sources, file, command, *net, *rw, *rebuild, offline, yes)
+            }
+            CapsuleCommand::Rm { file } => commands::capsule::remove(file),
+        },
         Commands::Ghost { pkgs, command } => {
             commands::ghost::run(&sources, pkgs, command, offline, dry_run, yes)
         }

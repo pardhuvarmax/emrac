@@ -11,6 +11,7 @@ pub mod build_tools;
 pub mod build_ui;
 pub mod bundle;
 mod cache;
+pub mod capsule;
 mod conf_cache;
 mod config;
 pub mod config_preview;

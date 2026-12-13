@@ -22,18 +22,18 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 873
+     - 883
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 71
    * - emrac command line, integration tests
      - ``crates/emrac-cli/tests``
-     - 38
+     - 39
    * - **Automated total**
      -
-     - **982**
+     - **993**
 
-emrac-core library (873)
+emrac-core library (883)
 ------------------------
 
 ``advisor::tests`` (9)
@@ -290,6 +290,20 @@ emrac-core library (873)
 * ``package_file_names_give_name_and_version``
 * ``purge_ignores_the_protections_and_trim_stops_at_the_limit``
 * ``the_standard_policy_is_unchanged_by_the_lean_facts``
+
+``capsule::tests`` (10)
+~~~~~~~~~~~~~~~~~~~~~~~
+
+* ``a_good_recipe_validates_and_a_foreign_one_is_refused_with_its_reason``
+* ``a_recipe_survives_a_round_trip_in_name_order``
+* ``a_root_is_built_only_when_its_marker_is_there_and_a_checksum_is_the_files``
+* ``a_text_that_is_not_a_recipe_is_an_error``
+* ``a_want_nothing_satisfies_is_reported_once_and_does_not_stop_the_walk``
+* ``the_build_runs_pacman_into_the_private_root_with_nothing_that_runs_code``
+* ``the_closure_walks_each_package_once_in_name_order_even_around_a_cycle``
+* ``the_id_follows_the_packages_and_nothing_else``
+* ``the_shell_has_no_network_no_home_and_a_read_only_view_of_the_current_directory``
+* ``the_shell_is_the_roots_own_bash_else_sh_else_none``
 
 ``conf_cache::tests`` (6)
 ~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1415,10 +1429,10 @@ emrac command line, unit tests (71)
 * ``vulns_view_fixable_keeps_only_entries_with_a_fix_in_the_repositories``
 * ``vulns_view_hides_stale_entries_unless_asked``
 
-emrac command line, integration tests (38)
+emrac command line, integration tests (39)
 ------------------------------------------
 
-``(top level)`` (38)
+``(top level)`` (39)
 ~~~~~~~~~~~~~~~~~~~~
 
 * ``a_runaway_build_is_stopped_by_its_limits_and_the_reason_is_named``
@@ -1430,6 +1444,7 @@ emrac command line, integration tests (38)
 * ``audit_reads_the_whole_package_directory``
 * ``benchmark_against_official_needs_both_flags_and_a_plain_program_name``
 * ``benchmark_against_official_refuses_a_package_that_was_not_built_here``
+* ``capsule_create_writes_a_recipe_that_show_reads_and_bad_input_is_refused``
 * ``closing_the_pipe_early_does_not_panic``
 * ``completion_prints_a_script_for_each_shell``
 * ``config_refresh_restyles_an_old_plain_file_and_keeps_its_values``

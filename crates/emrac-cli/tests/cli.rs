@@ -2010,3 +2010,54 @@ fn ghost_needs_a_package_and_refuses_what_is_installed_or_unknown() {
                 .is_none()
     );
 }
+
+#[test]
+fn capsule_create_writes_a_recipe_that_show_reads_and_bad_input_is_refused() {
+    let home = Home::new("capsule");
+    let file = home.0.join("env.toml");
+    let f = file.to_str().unwrap();
+    let out = home.run(&["capsule", "create", f, "pacman"]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(
+        text.contains("format = 1") && text.contains("name = \"pacman\""),
+        "{text}"
+    );
+    assert!(
+        text.contains("name = \"glibc\""),
+        "dependencies come with it: {text}"
+    );
+    // show reads it back
+    let out = home.run(&["capsule", "show", f]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert!(
+        stdout(&out).contains("not built here yet"),
+        "{}",
+        stdout(&out)
+    );
+    // an existing file is never overwritten
+    let out = home.run(&["capsule", "create", f, "pacman"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(stderr(&out).contains("exists already"), "{}", stderr(&out));
+    // a package that is not installed has nothing to record
+    let other = home.0.join("x.toml");
+    let out = home.run(&[
+        "capsule",
+        "create",
+        other.to_str().unwrap(),
+        "emrac-no-such-package-zz",
+    ]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(!other.exists());
+    // a recipe with a path in a package name is refused before anything is built
+    let evil = text.replace("name = \"pacman\"", "name = \"../evil\"");
+    let bad = home.0.join("bad.toml");
+    std::fs::write(&bad, evil).unwrap();
+    let out = home.run(&["capsule", "enter", bad.to_str().unwrap(), "--yes"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        stderr(&out).contains("not a package name"),
+        "{}",
+        stderr(&out)
+    );
+}

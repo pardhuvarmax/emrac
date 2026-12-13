@@ -189,6 +189,10 @@ pub enum Error {
     #[error("{0}")]
     Ghost(String),
 
+    /// `emrac capsule` could not read, write, build or enter a capsule.
+    #[error("{0}")]
+    Capsule(String),
+
     #[error("'{0}' isn't a date I understand — use YYYY-MM-DD, like 2026-10-11")]
     InvalidDate(String),
 
@@ -444,6 +448,7 @@ impl Error {
             | Error::PacmanDb(_)
             | Error::Benchmark(_)
             | Error::Ghost(_)
+            | Error::Capsule(_)
             | Error::Graph(_)
             | Error::Exchange(_)
             | Error::Help(_)

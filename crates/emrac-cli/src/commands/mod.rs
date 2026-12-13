@@ -6,6 +6,7 @@ pub mod bisect;
 pub mod build;
 pub mod bundle;
 pub mod cache;
+pub mod capsule;
 pub mod completion;
 pub mod config;
 pub mod deps;

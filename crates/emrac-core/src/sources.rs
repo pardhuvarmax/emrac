@@ -2546,6 +2546,91 @@ impl Sources {
         Ok(remote.dest)
     }
 
+    /// A capsule recipe of `pkgs` as installed, with every installed package they need
+    /// (`docs/plan/r3/u38-environment-capsule.md`). Official packages only; a checksum is recorded
+    /// when it is known without fetching: the sync database's, when the repository still has that
+    /// exact version, or the SHA-256 of a file already in a cache.
+    pub fn capsule_recipe(&self, pkgs: &[String]) -> Result<crate::capsule::Recipe> {
+        use crate::capsule::{self, CapsulePackage, Recipe};
+        for p in pkgs {
+            if self.alpm.installed_version(p).is_none() {
+                return Err(Error::Capsule(format!(
+                    "'{p}' isn't installed, so there is nothing to record"
+                )));
+            }
+        }
+        let lookup = |want: &str| self.alpm.installed_node(want);
+        let (all, missing) = capsule::closure(pkgs, &lookup);
+        if !missing.is_empty() {
+            return Err(Error::Capsule(format!(
+                "nothing installed satisfies {}, which an installed package needs",
+                missing.join(", ")
+            )));
+        }
+        let mut dirs = self.pacman.cache_dirs().unwrap_or_default();
+        let mut packages = Vec::new();
+        for (name, version) in all {
+            let Some((repo, repo_version, repo_sum)) = self.alpm.sync_entry(&name) else {
+                return Err(Error::Capsule(format!(
+                    "{name} is not in any repository (an AUR package or a package file): a capsule holds official packages only"
+                )));
+            };
+            let sha256 = if repo_version == version {
+                repo_sum
+            } else {
+                if let Ok(archive) = self.archive.cache_dir(&name) {
+                    dirs.push(archive);
+                }
+                let found = rollback::find_package_file(&dirs, &name, &version);
+                found.and_then(|f| capsule::file_sha256(&f).ok())
+            };
+            packages.push(CapsulePackage {
+                name,
+                version,
+                repo,
+                sha256,
+            });
+        }
+        Ok(Recipe::new(
+            std::env::consts::ARCH,
+            &crate::format_utc_date(now()),
+            packages,
+        ))
+    }
+
+    /// The package files of a recipe, each fetched if need be, its signature checked as `ghost`
+    /// does and its SHA-256 checked against the recipe's when the recipe has one.
+    pub fn capsule_files(
+        &self,
+        recipe: &crate::capsule::Recipe,
+        offline: bool,
+        mut progress: impl FnMut(usize, &str),
+    ) -> Result<Vec<PathBuf>> {
+        let mut files = Vec::new();
+        for (i, p) in recipe.packages.iter().enumerate() {
+            progress(i, &format!("{} {}", p.name, p.version));
+            let planned = PlannedPackage {
+                name: p.name.clone(),
+                version: p.version.clone(),
+                repo: p.repo.clone(),
+                explicit: false,
+                previous_version: None,
+            };
+            let path = self.ghost_file(&planned, offline)?;
+            if let Some(want) = &p.sha256 {
+                let got = crate::capsule::file_sha256(&path)?;
+                if !got.eq_ignore_ascii_case(want) {
+                    return Err(Error::Capsule(format!(
+                        "{} {} is not the file the recipe was made from (SHA-256 {got}, the recipe says {want})",
+                        p.name, p.version
+                    )));
+                }
+            }
+            files.push(path);
+        }
+        Ok(files)
+    }
+
     /// The tools a build left behind: packages installed since `before` as
     /// dependencies that nothing else needs (`docs/plan/r3/u7-build-tools.md`).
     /// Nothing is proposed when `before` is empty, because then nothing is

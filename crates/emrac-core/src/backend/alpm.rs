@@ -806,6 +806,31 @@ impl AlpmBackend {
         })
     }
 
+    /// The installed package that satisfies `want` (a name or a dependency expression), with what it
+    /// needs, for `capsule`.
+    pub fn installed_node(&self, want: &str) -> Option<crate::capsule::Node> {
+        let pkg = self.handle.localdb().pkgs().find_satisfier(want)?;
+        Some(crate::capsule::Node {
+            name: pkg.name().to_string(),
+            version: pkg.version().to_string(),
+            deps: pkg.depends().iter().map(|d| d.to_string()).collect(),
+        })
+    }
+
+    /// The first repository that has a package called `name`: `(repository, version, the SHA-256
+    /// of its file)`. `None` for a package no repository knows (an AUR build, a local file).
+    pub fn sync_entry(&self, name: &str) -> Option<(String, String, Option<String>)> {
+        self.handle.syncdbs().iter().find_map(|db| {
+            db.pkg(name).ok().map(|p| {
+                (
+                    db.name().to_string(),
+                    p.version().to_string(),
+                    p.sha256sum().map(str::to_string),
+                )
+            })
+        })
+    }
+
     /// The repository packages that satisfy `roots` and, transitively, their
     /// dependencies, whether or not they are installed here. A dependency no
     /// repository provides is returned in the second list.

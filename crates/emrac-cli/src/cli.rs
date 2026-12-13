@@ -161,6 +161,7 @@ pub const GROUPS: &[(&str, &[&str])] = &[
             "cs",
             "mirrors",
             "bundle",
+            "capsule",
             "export",
             "import",
             "self",
@@ -1163,6 +1164,18 @@ pub enum Commands {
         review: AurReviewFlags,
     },
 
+    /// An environment as a recipe of exact packages, rebuilt as a private root
+    /// without root and entered with no network
+    ///
+    /// `create` records some installed packages and what they need; `enter`
+    /// builds the root (once) and opens a shell in it, with no network, no home
+    /// directory and the current directory read-only at /work. Official
+    /// packages only; hooks are not run.
+    Capsule {
+        #[command(subcommand)]
+        command: CapsuleCommand,
+    },
+
     /// Try packages without installing them: a shell (or a command) in which
     /// they and their missing dependencies appear installed, gone when it ends
     ///
@@ -1921,4 +1934,45 @@ mod tests {
             "{help}"
         );
     }
+}
+
+#[derive(Subcommand, Debug)]
+pub enum CapsuleCommand {
+    /// Write a recipe of these installed packages and what they need
+    Create {
+        /// The recipe file to write (it must not exist)
+        file: std::path::PathBuf,
+
+        /// The installed packages
+        #[arg(required = true)]
+        pkgs: Vec<String>,
+    },
+
+    /// What a recipe holds, and whether it is built here
+    Show { file: std::path::PathBuf },
+
+    /// Build the recipe's private root (the first time) and open a shell, or a
+    /// command, in it
+    Enter {
+        file: std::path::PathBuf,
+
+        /// Allow the network (it is off by default)
+        #[arg(long)]
+        net: bool,
+
+        /// Let the shell write to the current directory (read-only by default)
+        #[arg(long)]
+        rw: bool,
+
+        /// Build the root again from the recipe
+        #[arg(long)]
+        rebuild: bool,
+
+        /// What to run instead of the capsule's shell, after `--`
+        #[arg(last = true)]
+        command: Vec<String>,
+    },
+
+    /// Remove the root that was built for a recipe
+    Rm { file: std::path::PathBuf },
 }
