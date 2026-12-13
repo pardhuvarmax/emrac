@@ -46,6 +46,23 @@ nothing else. `--revert FILE` restores that copy. A file the user cannot write (
 | pacman | 4.1.0 | `SyncFirst` | removed |
 | pacman | 6.0.0 | `TotalDownload` | removed; the total progress bar is always on |
 
+## Staying current with upstream (added after review)
+
+Hand-written rules lag, and asking users to write their own tables leaves the job undone. Two ways
+to follow upstream without guessing from release-note prose:
+
+1. **Verifiers** — the program's own check is upstream's statement of what this version no longer
+   accepts. A declarative table maps a package to a check command and the config file it reads
+   (`Hyprland --verify-config`, `sway -C`, `nginx -t`, `sshd -t`, `pacman-conf`). `confevolve` runs
+   it only inside bubblewrap (`--ro-bind / /`, private `/dev`, `--unshare-net`; without `bwrap` the check is skipped and the output says so), with a clean environment, a timeout, output capped, the
+   user's own file only, and shows the program's errors verbatim (defanged) with file and line.
+   Nothing is rewritten from a verifier's output. A package with no checker (Waybar) uses rules.
+2. **A signed rules feed** — the same TOML tables, fetched by `confevolve --update` and `self
+   upgrade`, verified with the release key before use, never auto-applied. Drafts are produced in the
+   emrac repository by a scheduled job that watches upstream releases and a human approves each rule.
+
+Rules and verifiers keep the earlier limits: declarative, validated strictly, no scripting.
+
 ## Not done
 
 - A parser per format beyond `key = value` lines (JSONC for Waybar, TOML, nginx blocks).

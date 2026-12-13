@@ -22,18 +22,18 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 898
+     - 906
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 71
    * - emrac command line, integration tests
      - ``crates/emrac-cli/tests``
-     - 41
+     - 42
    * - **Automated total**
      -
-     - **1010**
+     - **1019**
 
-emrac-core library (898)
+emrac-core library (906)
 ------------------------
 
 ``abi::tests`` (8)
@@ -327,15 +327,23 @@ emrac-core library (898)
 * ``answers_are_kept_while_the_configuration_is_the_same``
 * ``answers_kept_for_another_configuration_are_dropped_when_new_ones_are_kept``
 
-``confevolve::tests`` (7)
-~~~~~~~~~~~~~~~~~~~~~~~~~
+``confevolve::tests`` (15)
+~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+* ``a_checker_is_run_with_the_file_and_its_complaints_about_it_come_back``
+* ``a_checker_runs_with_a_clean_environment``
+* ``a_checker_that_hangs_is_killed_and_one_that_is_missing_is_none``
 * ``a_rename_changes_only_the_keys_characters``
 * ``a_rewrite_keeps_a_copy_and_the_mode_and_revert_puts_it_back``
 * ``a_rule_from_outside_is_refused_when_it_is_not_plain``
 * ``a_setting_is_the_first_word_and_comments_and_longer_keys_do_not_match``
+* ``checks_skip_packages_that_are_not_installed_and_files_that_are_missing``
 * ``findings_name_the_file_and_line_and_follow_the_installed_version``
+* ``inside_the_sandbox_a_checker_cannot_write_to_the_users_files``
+* ``only_the_lines_that_name_the_file_are_kept``
+* ``the_command_names_the_file_and_the_sandbox_cuts_the_network``
 * ``the_shipped_table_parses_and_every_rule_is_valid``
+* ``the_shipped_verifiers_parse_and_a_bad_one_is_refused``
 * ``user_tables_are_read_in_name_order_and_a_broken_one_names_itself``
 
 ``config::tests`` (21)
@@ -1452,10 +1460,10 @@ emrac command line, unit tests (71)
 * ``vulns_view_fixable_keeps_only_entries_with_a_fix_in_the_repositories``
 * ``vulns_view_hides_stale_entries_unless_asked``
 
-emrac command line, integration tests (41)
+emrac command line, integration tests (42)
 ------------------------------------------
 
-``(top level)`` (41)
+``(top level)`` (42)
 ~~~~~~~~~~~~~~~~~~~~
 
 * ``a_runaway_build_is_stopped_by_its_limits_and_the_reason_is_named``
@@ -1471,6 +1479,7 @@ emrac command line, integration tests (41)
 * ``closing_the_pipe_early_does_not_panic``
 * ``completion_prints_a_script_for_each_shell``
 * ``confevolve_detects_rewrites_with_a_copy_and_reverts_and_leaves_removals_alone``
+* ``confevolve_shows_what_a_programs_own_check_says_about_a_file``
 * ``config_refresh_restyles_an_old_plain_file_and_keeps_its_values``
 * ``config_round_trip_and_errors``
 * ``doctor_report_is_markdown_without_the_users_identity``

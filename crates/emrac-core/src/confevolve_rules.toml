@@ -18,3 +18,18 @@ key = "TotalDownload"
 kind = "removed"
 note = "the total download progress is always shown; the option does nothing and can be deleted."
 link = "https://lists.archlinux.org/pipermail/pacman-dev/2021-April/024990.html"
+
+# What the program itself says about a file. Seen run on a file with a removed and an unknown
+# option: pacman-conf warns "directive 'SyncFirst' ... not recognized" (and exits 0); sshd -t
+# prints "Deprecated option" and "Bad configuration option" with the line.
+[[verifier]]
+package = "pacman"
+files = ["/etc/pacman.conf"]
+command = ["pacman-conf", "--config", "{file}"]
+note = "pacman's own reading of the file"
+
+[[verifier]]
+package = "openssh"
+files = ["/etc/ssh/sshd_config"]
+command = ["sshd", "-t", "-f", "{file}"]
+note = "sshd's own test of the file"

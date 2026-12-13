@@ -24,7 +24,8 @@ pub fn run(
         return Ok(());
     }
     let home = PathBuf::from(std::env::var("HOME").map_err(|_| Error::NoHomeDir)?);
-    let rules = confevolve::load(&home)?;
+    let (rules, verifiers) = confevolve::load_all(&home)?;
+    let checks = confevolve::check_all(&verifiers, &home, &|p| sources.installed_version(p));
     let found = confevolve::scan(&rules, &home, &|p| sources.installed_version(p), &|path| {
         fs::read_to_string(path).ok()
     });
@@ -39,16 +40,46 @@ pub fn run(
                     "to": f.rule.to, "note": defang(&f.rule.note), "link": f.rule.link,
                 })
             })
+            .chain(checks.iter().flat_map(|c| {
+                c.lines.iter().map(move |l| {
+                    serde_json::json!({
+                        "kind": "check", "package": c.package, "file": c.file, "text": defang(l),
+                    })
+                })
+            }))
             .collect();
         println!("{}", serde_json::to_string_pretty(&items).unwrap());
         return Ok(());
     }
     let st = Style::stdout();
-    if found.is_empty() {
+    if !verifiers.is_empty() && !confevolve::sandbox_available() {
         println!(
-            "Nothing found: no setting in the files {} migration rules name is one an installed version removed or renamed.",
-            rules.len()
+            "{}: the programs' own checks were skipped because bubblewrap (`bwrap`) is not installed; they run only inside it, read-only and with no network.",
+            st.paint(Role::Warn, "note")
         );
+    }
+    for c in &checks {
+        println!(
+            "{} says about {}:",
+            st.paint(Role::Package, &c.package),
+            c.file.display()
+        );
+        for l in &c.lines {
+            println!("  {}", st.paint(Role::Warn, &defang(l)));
+        }
+    }
+    if found.is_empty() {
+        if checks.is_empty() {
+            println!(
+                "Nothing found: {} migration rules and {} program checks cover your files, and none of them reports a setting an installed version removed or renamed.",
+                rules.len(),
+                verifiers.len()
+            );
+        } else {
+            println!(
+                "\nThe lines above are the programs' own words; emrac rewrites nothing from them."
+            );
+        }
         return Ok(());
     }
     for f in &found {

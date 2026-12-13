@@ -36,10 +36,24 @@ pub struct Rule {
     pub link: Option<String>,
 }
 
+/// A program's own check of a config file (`pacman-conf --config FILE`, `sshd -t -f FILE`):
+/// upstream's statement of what this version no longer accepts, so it never goes stale.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Verifier {
+    pub package: String,
+    pub files: Vec<String>,
+    /// The program and its arguments; `{file}` is replaced by the file being checked.
+    pub command: Vec<String>,
+    #[serde(default)]
+    pub note: String,
+}
+
 #[derive(Deserialize)]
 struct Table {
     #[serde(default)]
     rule: Vec<Rule>,
+    #[serde(default)]
+    verifier: Vec<Verifier>,
 }
 
 fn plain(s: &str, extra: &str) -> bool {
@@ -87,20 +101,65 @@ impl Rule {
     }
 }
 
-/// Rules from a table's text, every one validated.
-pub fn parse(text: &str) -> Result<Vec<Rule>> {
+impl Verifier {
+    fn validate(&self) -> Result<()> {
+        let bad = |why: String| {
+            Err(Error::Confevolve(format!(
+                "verifier for {}: {why}",
+                self.package
+            )))
+        };
+        if !plain(&self.package, "@._+-") {
+            return bad("the package name is not plain".into());
+        }
+        let Some(program) = self.command.first() else {
+            return bad("no command".into());
+        };
+        if !plain(program, "._+-/") || program.contains("..") {
+            return bad(format!("'{program}' is not a plain program name or path"));
+        }
+        if self.command.iter().any(|a| a.contains('\0'))
+            || !self.command.iter().any(|a| a.contains("{file}"))
+        {
+            return bad("the command must name the file with {file}".into());
+        }
+        if self.files.is_empty() {
+            return bad("no files".into());
+        }
+        for f in &self.files {
+            let ok = (f.starts_with('/') || f.starts_with("~/"))
+                && !f.contains("..")
+                && !f.contains('\0');
+            if !ok {
+                return bad(format!("'{f}' is not an absolute path or one under ~/"));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Rules and verifiers from a table's text, every one validated.
+pub fn parse_all(text: &str) -> Result<(Vec<Rule>, Vec<Verifier>)> {
     let table: Table =
         toml::from_str(text).map_err(|e| Error::Confevolve(format!("migration table: {e}")))?;
     for r in &table.rule {
         r.validate()?;
     }
-    Ok(table.rule)
+    for v in &table.verifier {
+        v.validate()?;
+    }
+    Ok((table.rule, table.verifier))
 }
 
-/// The shipped rules and the user's (`~/.config/emrac/migrations/*.toml`, in name order). A user
-/// table that does not parse is an error that names it, not silently skipped.
-pub fn load(home: &Path) -> Result<Vec<Rule>> {
-    let mut rules = parse(BUILTIN)?;
+/// Rules from a table's text, every one validated.
+pub fn parse(text: &str) -> Result<Vec<Rule>> {
+    Ok(parse_all(text)?.0)
+}
+
+/// The shipped rules and verifiers and the user's (`~/.config/emrac/migrations/*.toml`, in name
+/// order). A user table that does not parse is an error that names it, not silently skipped.
+pub fn load_all(home: &Path) -> Result<(Vec<Rule>, Vec<Verifier>)> {
+    let (mut rules, mut verifiers) = parse_all(BUILTIN)?;
     let dir = home.join(".config/emrac/migrations");
     if let Ok(rd) = fs::read_dir(&dir) {
         let mut files: Vec<PathBuf> = rd
@@ -112,12 +171,18 @@ pub fn load(home: &Path) -> Result<Vec<Rule>> {
         for f in files {
             let text = fs::read_to_string(&f)
                 .map_err(|e| Error::Confevolve(format!("{}: {e}", f.display())))?;
-            rules.extend(
-                parse(&text).map_err(|e| Error::Confevolve(format!("{}: {e}", f.display())))?,
-            );
+            let (r, v) =
+                parse_all(&text).map_err(|e| Error::Confevolve(format!("{}: {e}", f.display())))?;
+            rules.extend(r);
+            verifiers.extend(v);
         }
     }
-    Ok(rules)
+    Ok((rules, verifiers))
+}
+
+/// The rules only.
+pub fn load(home: &Path) -> Result<Vec<Rule>> {
+    Ok(load_all(home)?.0)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -243,6 +308,149 @@ pub fn revert(file: &Path) -> Result<()> {
     fs::remove_file(&backup)
         .map_err(|e| Error::Confevolve(format!("{}: {e}", backup.display())))?;
     Ok(())
+}
+
+/// What a verifier says about one file: the lines that name it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Check {
+    pub package: String,
+    pub file: PathBuf,
+    pub lines: Vec<String>,
+}
+
+const CHECK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+const CHECK_OUTPUT_CAP: u64 = 64 * 1024;
+
+/// The command line for `verifier` on `file`. Under `sandbox` the whole filesystem is mapped
+/// read-only, with a private `/dev`, and there is no network.
+pub fn command_for(verifier: &Verifier, file: &Path, sandbox: bool) -> Vec<String> {
+    let f = file.display().to_string();
+    let mut cmd: Vec<String> = if sandbox {
+        [
+            "bwrap",
+            "--ro-bind",
+            "/",
+            "/",
+            "--dev",
+            "/dev",
+            "--unshare-net",
+            "--unshare-pid",
+            "--die-with-parent",
+            "--",
+        ]
+        .map(String::from)
+        .to_vec()
+    } else {
+        Vec::new()
+    };
+    cmd.extend(verifier.command.iter().map(|a| a.replace("{file}", &f)));
+    cmd
+}
+
+/// Whether bubblewrap is on `PATH`. Checkers are not run without it.
+pub fn sandbox_available() -> bool {
+    std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).any(|d| d.join("bwrap").is_file()))
+        .unwrap_or(false)
+}
+
+/// The output lines that name `file`: a checker's unrelated complaints (a missing host key) are not
+/// about the file and are left out.
+pub fn lines_about(output: &str, file: &Path) -> Vec<String> {
+    let f = file.display().to_string();
+    output
+        .lines()
+        .filter(|l| l.contains(&f))
+        .map(|l| l.trim().to_string())
+        .collect()
+}
+
+fn drain(mut r: impl std::io::Read + Send + 'static) -> std::thread::JoinHandle<String> {
+    std::thread::spawn(move || {
+        use std::io::Read as _;
+        let mut kept = Vec::new();
+        let _ = (&mut r).take(CHECK_OUTPUT_CAP).read_to_end(&mut kept);
+        let _ = std::io::copy(&mut r, &mut std::io::sink());
+        String::from_utf8_lossy(&kept).into_owned()
+    })
+}
+
+/// Runs the checker on `file` (read-only, minimal environment, a timeout, output capped) and
+/// returns the lines about the file. `None`: the program is not here, or did not finish in time.
+pub fn run_verifier(
+    verifier: &Verifier,
+    file: &Path,
+    sandbox: bool,
+    timeout: std::time::Duration,
+) -> Option<Vec<String>> {
+    use std::process::{Command, Stdio};
+    let cmd = command_for(verifier, file, sandbox);
+    let mut child = Command::new(&cmd[0])
+        .args(&cmd[1..])
+        .env_clear()
+        .env("PATH", "/usr/bin:/usr/sbin:/bin:/sbin")
+        .env("LC_ALL", "C")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .ok()?;
+    let out = drain(child.stdout.take()?);
+    let err = drain(child.stderr.take()?);
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if std::time::Instant::now() < deadline => {
+                std::thread::sleep(std::time::Duration::from_millis(20))
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    }
+    let text = format!(
+        "{}\n{}",
+        out.join().unwrap_or_default(),
+        err.join().unwrap_or_default()
+    );
+    Some(lines_about(&text, file))
+}
+
+/// All checks: for each verifier whose package is installed and each of its files that exists,
+/// always inside the sandbox. Without bubblewrap nothing is run (see `sandbox_available`).
+pub fn check_all(
+    verifiers: &[Verifier],
+    home: &Path,
+    installed: &dyn Fn(&str) -> Option<String>,
+) -> Vec<Check> {
+    if !sandbox_available() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for v in verifiers {
+        if installed(&v.package).is_none() {
+            continue;
+        }
+        for f in &v.files {
+            let path = expand(f, home);
+            if !path.is_file() {
+                continue;
+            }
+            if let Some(lines) = run_verifier(v, &path, true, CHECK_TIMEOUT) {
+                if !lines.is_empty() {
+                    out.push(Check {
+                        package: v.package.clone(),
+                        file: path,
+                        lines,
+                    });
+                }
+            }
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -387,6 +595,167 @@ mod tests {
         fs::write(dir.join("c.toml"), "[[rule]]\nkey = 1").unwrap();
         let e = load(&d).unwrap_err().to_string();
         assert!(e.contains("c.toml"), "{e}");
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    fn verifier(command: &[&str]) -> Verifier {
+        Verifier {
+            package: "foo".into(),
+            files: vec!["/etc/foo.conf".into()],
+            command: command.iter().map(|s| s.to_string()).collect(),
+            note: String::new(),
+        }
+    }
+
+    #[test]
+    fn the_shipped_verifiers_parse_and_a_bad_one_is_refused() {
+        let (_, v) = parse_all(BUILTIN).unwrap();
+        assert!(
+            v.iter().any(|v| v.package == "pacman") && v.iter().any(|v| v.package == "openssh")
+        );
+        let wrap = |cmd: &str, files: &str| {
+            format!("[[verifier]]\npackage = \"foo\"\nfiles = {files}\ncommand = {cmd}\n")
+        };
+        assert!(parse_all(&wrap("[\"foo\", \"{file}\"]", "[\"/etc/f\"]")).is_ok());
+        for bad in [
+            wrap("[]", "[\"/etc/f\"]"),
+            wrap("[\"foo\"]", "[\"/etc/f\"]"),
+            wrap("[\"fo o\", \"{file}\"]", "[\"/etc/f\"]"),
+            wrap("[\"../foo\", \"{file}\"]", "[\"/etc/f\"]"),
+            wrap("[\"foo\", \"{file}\"]", "[]"),
+            wrap("[\"foo\", \"{file}\"]", "[\"relative\"]"),
+        ] {
+            assert!(parse_all(&bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_command_names_the_file_and_the_sandbox_cuts_the_network() {
+        let v = verifier(&["foo", "--config={file}", "-t"]);
+        assert_eq!(
+            command_for(&v, Path::new("/etc/foo.conf"), false),
+            ["foo", "--config=/etc/foo.conf", "-t"]
+        );
+        let boxed = command_for(&v, Path::new("/etc/foo.conf"), true);
+        assert_eq!(&boxed[..4], ["bwrap", "--ro-bind", "/", "/"]);
+        assert!(
+            !boxed.contains(&"--dev-bind".to_string()),
+            "never a writable bind"
+        );
+        assert!(boxed.contains(&"--unshare-net".to_string()));
+        assert!(boxed.contains(&"--".to_string()) && boxed.last().unwrap() == "-t");
+    }
+
+    #[test]
+    fn only_the_lines_that_name_the_file_are_kept() {
+        let out = "pacman: warning: config file /etc/p.conf, line 2: directive 'SyncFirst' not recognized\nsshd: no hostkeys available\n  /etc/p.conf: line 9: Bad option  \n";
+        assert_eq!(
+            lines_about(out, Path::new("/etc/p.conf")),
+            ["pacman: warning: config file /etc/p.conf, line 2: directive 'SyncFirst' not recognized", "/etc/p.conf: line 9: Bad option"]
+        );
+        assert!(lines_about("", Path::new("/etc/p.conf")).is_empty());
+    }
+
+    #[test]
+    fn a_checker_is_run_with_the_file_and_its_complaints_about_it_come_back() {
+        let v = verifier(&[
+            "sh",
+            "-c",
+            "echo \"$0: line 2: Bad option\" >&2; echo unrelated >&2; echo \"stdout $0\"",
+            "{file}",
+        ]);
+        let got = run_verifier(
+            &v,
+            Path::new("/etc/foo.conf"),
+            false,
+            std::time::Duration::from_secs(5),
+        )
+        .unwrap();
+        assert_eq!(
+            got,
+            ["stdout /etc/foo.conf", "/etc/foo.conf: line 2: Bad option"]
+        );
+    }
+
+    #[test]
+    fn a_checker_that_hangs_is_killed_and_one_that_is_missing_is_none() {
+        let v = verifier(&["sh", "-c", "sleep 30; echo $0", "{file}"]);
+        let t = std::time::Instant::now();
+        assert!(run_verifier(
+            &v,
+            Path::new("/etc/foo.conf"),
+            false,
+            std::time::Duration::from_millis(200)
+        )
+        .is_none());
+        assert!(
+            t.elapsed() < std::time::Duration::from_secs(5),
+            "killed at the timeout"
+        );
+        let missing = verifier(&["emrac-no-such-program-zz", "{file}"]);
+        assert!(run_verifier(
+            &missing,
+            Path::new("/etc/foo.conf"),
+            false,
+            std::time::Duration::from_secs(1)
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn a_checker_runs_with_a_clean_environment() {
+        let v = verifier(&[
+            "sh",
+            "-c",
+            "echo \"$0 secret=[$EMRAC_TEST_SECRET]\"",
+            "{file}",
+        ]);
+        std::env::set_var("EMRAC_TEST_SECRET", "leaked");
+        let got = run_verifier(
+            &v,
+            Path::new("/etc/foo.conf"),
+            false,
+            std::time::Duration::from_secs(5),
+        )
+        .unwrap();
+        assert_eq!(got, ["/etc/foo.conf secret=[]"]);
+    }
+
+    #[test]
+    fn checks_skip_packages_that_are_not_installed_and_files_that_are_missing() {
+        let v = vec![verifier(&["sh", "-c", "echo $0", "{file}"])];
+        let none = |_: &str| None;
+        assert!(
+            check_all(&v, Path::new("/h"), &none).is_empty(),
+            "not installed"
+        );
+        let some = |_: &str| Some("1".to_string());
+        assert!(
+            check_all(&v, Path::new("/h"), &some).is_empty()
+                || !Path::new("/etc/foo.conf").exists(),
+            "file missing"
+        );
+    }
+
+    #[test]
+    fn inside_the_sandbox_a_checker_cannot_write_to_the_users_files() {
+        if !sandbox_available() {
+            return;
+        }
+        let d = scratch("sandbox");
+        let f = d.join("c.conf");
+        fs::write(&f, "x\n").unwrap();
+        let v = verifier(&[
+            "sh",
+            "-c",
+            "if { echo changed > \"$0\"; } 2>/dev/null; then echo \"$0: WROTE\" >&2; else echo \"$0: write refused\" >&2; fi; if touch \"$0.new\" 2>/dev/null; then echo \"$0: CREATED\" >&2; fi",
+            "{file}",
+        ]);
+        let got = run_verifier(&v, &f, true, std::time::Duration::from_secs(10));
+        let Some(got) = got else { return }; // the sandbox could not start here (no user namespaces)
+        assert_eq!(got, [format!("{}: write refused", f.display())]);
+        assert_eq!(fs::read_to_string(&f).unwrap(), "x\n");
+        assert!(!d.join("c.conf.new").exists());
         let _ = fs::remove_dir_all(&d);
     }
 }

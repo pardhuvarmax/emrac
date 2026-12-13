@@ -2117,3 +2117,28 @@ fn linkcheck_symbols_runs_and_cannot_be_combined_with_upgrade() {
     let out = home.run(&["linkcheck", "--symbols", "--upgrade"]);
     assert_eq!(out.status.code(), Some(2));
 }
+
+#[test]
+fn confevolve_shows_what_a_programs_own_check_says_about_a_file() {
+    let home = Home::new("confverify");
+    let dir = home.0.join(".config/emrac/migrations");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("v.toml"),
+        "[[verifier]]\npackage = \"pacman\"\nfiles = [\"~/bad.conf\"]\ncommand = [\"sh\", \"-c\", \"echo \\\"$0: line 2: Bad option\\\" >&2; echo noise >&2\", \"{file}\"]\n",
+    )
+    .unwrap();
+    std::fs::write(home.0.join("bad.conf"), "x\n").unwrap();
+    let out = home.run(&["confevolve"]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let said = stdout(&out);
+    if said.contains("bubblewrap") {
+        return; // no sandbox here: the check is skipped, and says so
+    }
+    assert!(said.contains("bad.conf: line 2: Bad option"), "{said}");
+    assert!(
+        !said.contains("noise"),
+        "unrelated output is dropped: {said}"
+    );
+    assert!(said.contains("rewrites nothing"), "{said}");
+}
