@@ -193,6 +193,10 @@ pub enum Error {
     #[error("{0}")]
     Capsule(String),
 
+    /// `emrac confevolve` could not read a table or rewrite a file.
+    #[error("{0}")]
+    Confevolve(String),
+
     #[error("'{0}' isn't a date I understand — use YYYY-MM-DD, like 2026-10-11")]
     InvalidDate(String),
 
@@ -449,6 +453,7 @@ impl Error {
             | Error::Benchmark(_)
             | Error::Ghost(_)
             | Error::Capsule(_)
+            | Error::Confevolve(_)
             | Error::Graph(_)
             | Error::Exchange(_)
             | Error::Help(_)

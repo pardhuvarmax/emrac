@@ -162,6 +162,7 @@ pub const GROUPS: &[(&str, &[&str])] = &[
             "mirrors",
             "bundle",
             "capsule",
+            "confevolve",
             "export",
             "import",
             "self",
@@ -1162,6 +1163,22 @@ pub enum Commands {
 
         #[command(flatten)]
         review: AurReviewFlags,
+    },
+
+    /// Settings in your config files that an installed package removed or renamed
+    ///
+    /// Reads the files named by migration tables (shipped ones, and yours in
+    /// ~/.config/emrac/migrations/) and lists the lines the installed version no
+    /// longer knows. Changes nothing unless --apply; only renames are rewritten,
+    /// after showing them, and a copy is kept for --revert.
+    Confevolve {
+        /// Rewrite the mechanical renames (shows each change and asks)
+        #[arg(long)]
+        apply: bool,
+
+        /// Put back the copy made before the last rewrite of FILE
+        #[arg(long, value_name = "FILE", conflicts_with = "apply")]
+        revert: Option<std::path::PathBuf>,
     },
 
     /// An environment as a recipe of exact packages, rebuilt as a private root

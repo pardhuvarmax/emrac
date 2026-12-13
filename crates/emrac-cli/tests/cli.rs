@@ -2061,3 +2061,49 @@ fn capsule_create_writes_a_recipe_that_show_reads_and_bad_input_is_refused() {
         stderr(&out)
     );
 }
+
+#[test]
+fn confevolve_detects_rewrites_with_a_copy_and_reverts_and_leaves_removals_alone() {
+    let home = Home::new("confevolve");
+    let dir = home.0.join(".config/emrac/migrations");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("t.toml"),
+        "[[rule]]\npackage = \"pacman\"\nsince = \"6.0.0\"\nfiles = [\"~/.config/t.conf\"]\nkey = \"oldname\"\nkind = \"renamed\"\nto = \"newname\"\nnote = \"n\"\n\n\
+         [[rule]]\npackage = \"pacman\"\nsince = \"6.0.0\"\nfiles = [\"~/.config/t.conf\"]\nkey = \"gone\"\nkind = \"removed\"\nnote = \"n\"\n",
+    )
+    .unwrap();
+    let conf = home.0.join(".config/t.conf");
+    let original = "# oldname stays in comments\n  oldname = 1 # why\ngone = 2\n";
+    std::fs::write(&conf, original).unwrap();
+    let c = conf.to_str().unwrap();
+    // detection changes nothing
+    let out = home.run(&["confevolve"]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert!(
+        stdout(&out).contains("t.conf:2") && stdout(&out).contains("t.conf:3"),
+        "{}",
+        stdout(&out)
+    );
+    assert_eq!(std::fs::read_to_string(&conf).unwrap(), original);
+    // apply renames only the rename, keeps a copy
+    let out = home.run(&["confevolve", "--apply", "--yes"]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert_eq!(
+        std::fs::read_to_string(&conf).unwrap(),
+        "# oldname stays in comments\n  newname = 1 # why\ngone = 2\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(format!("{c}.emrac-before-confevolve")).unwrap(),
+        original
+    );
+    // revert puts the original back
+    let out = home.run(&["confevolve", "--revert", c]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert_eq!(std::fs::read_to_string(&conf).unwrap(), original);
+    // a table that is not plain is an error, not skipped
+    std::fs::write(dir.join("bad.toml"), "[[rule]]\npackage = \"pacman\"\nsince = \"1\"\nfiles = [\"../x\"]\nkey = \"k\"\nkind = \"removed\"\n").unwrap();
+    let out = home.run(&["confevolve"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(stderr(&out).contains("bad.toml"), "{}", stderr(&out));
+}

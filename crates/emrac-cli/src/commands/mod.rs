@@ -8,6 +8,7 @@ pub mod bundle;
 pub mod cache;
 pub mod capsule;
 pub mod completion;
+pub mod confevolve;
 pub mod config;
 pub mod deps;
 pub mod doctor;

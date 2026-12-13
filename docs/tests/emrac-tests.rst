@@ -22,18 +22,18 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 883
+     - 890
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 71
    * - emrac command line, integration tests
      - ``crates/emrac-cli/tests``
-     - 39
+     - 40
    * - **Automated total**
      -
-     - **993**
+     - **1001**
 
-emrac-core library (883)
+emrac-core library (890)
 ------------------------
 
 ``advisor::tests`` (9)
@@ -314,6 +314,17 @@ emrac-core library (883)
 * ``a_missing_configuration_has_a_fingerprint_that_says_so``
 * ``answers_are_kept_while_the_configuration_is_the_same``
 * ``answers_kept_for_another_configuration_are_dropped_when_new_ones_are_kept``
+
+``confevolve::tests`` (7)
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* ``a_rename_changes_only_the_keys_characters``
+* ``a_rewrite_keeps_a_copy_and_the_mode_and_revert_puts_it_back``
+* ``a_rule_from_outside_is_refused_when_it_is_not_plain``
+* ``a_setting_is_the_first_word_and_comments_and_longer_keys_do_not_match``
+* ``findings_name_the_file_and_line_and_follow_the_installed_version``
+* ``the_shipped_table_parses_and_every_rule_is_valid``
+* ``user_tables_are_read_in_name_order_and_a_broken_one_names_itself``
 
 ``config::tests`` (21)
 ~~~~~~~~~~~~~~~~~~~~~~
@@ -1429,10 +1440,10 @@ emrac command line, unit tests (71)
 * ``vulns_view_fixable_keeps_only_entries_with_a_fix_in_the_repositories``
 * ``vulns_view_hides_stale_entries_unless_asked``
 
-emrac command line, integration tests (39)
+emrac command line, integration tests (40)
 ------------------------------------------
 
-``(top level)`` (39)
+``(top level)`` (40)
 ~~~~~~~~~~~~~~~~~~~~
 
 * ``a_runaway_build_is_stopped_by_its_limits_and_the_reason_is_named``
@@ -1447,6 +1458,7 @@ emrac command line, integration tests (39)
 * ``capsule_create_writes_a_recipe_that_show_reads_and_bad_input_is_refused``
 * ``closing_the_pipe_early_does_not_panic``
 * ``completion_prints_a_script_for_each_shell``
+* ``confevolve_detects_rewrites_with_a_copy_and_reverts_and_leaves_removals_alone``
 * ``config_refresh_restyles_an_old_plain_file_and_keeps_its_values``
 * ``config_round_trip_and_errors``
 * ``doctor_report_is_markdown_without_the_users_identity``
