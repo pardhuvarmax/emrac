@@ -684,6 +684,34 @@ pub fn asciify(text: &str) -> String {
     )
 }
 
+/// Text from outside emrac (a PKGBUILD, a diff, an audit excerpt, an AUR field)
+/// made safe to draw on a terminal that is being read as a review. Control
+/// characters would otherwise act on the screen instead of showing (`ESC[2J` clears
+/// it, a lone carriage return or a backspace overwrites what was drawn before, a bell
+/// beeps), and the bidirectional overrides and zero-width characters can make code
+/// read differently from how it runs. Each of them is shown as a visible escape such
+/// as `\x1b` or `\u{202e}`, so the reviewer sees that it is there. Newlines and tabs
+/// stay, and so does the `\r` of a `\r\n` line ending.
+pub fn defang(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        let u = c as u32;
+        match c {
+            '\n' | '\t' => out.push(c),
+            '\r' if chars.peek() == Some(&'\n') => out.push(c),
+            _ if u < 0x20 || u == 0x7f => out.push_str(&format!("\\x{u:02x}")),
+            _ if (0x80..=0x9f).contains(&u)
+                || matches!(u, 0x200b..=0x200f | 0x202a..=0x202e | 0x2060..=0x2064 | 0x2066..=0x2069 | 0xfeff) =>
+            {
+                out.push_str(&format!("\\u{{{u:x}}}"))
+            }
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
 /// `text` without its ANSI colour sequences.
 pub fn strip_ansi(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -2329,5 +2357,34 @@ mod tests {
         assert_eq!(strip_ansi("a\x1b]0;title\x07b"), "ab");
         assert_eq!(strip_ansi("plain"), "plain");
         assert_eq!(strip_ansi("x\x1b"), "x\x1b");
+    }
+}
+
+#[cfg(test)]
+mod defang_tests {
+    use super::defang;
+
+    #[test]
+    fn control_characters_are_shown_not_acted_on() {
+        assert_eq!(defang("a\x1b[2Jb"), "a\\x1b[2Jb");
+        assert_eq!(defang("x\ry"), "x\\x0dy");
+        assert_eq!(defang("x\u{8}y\u{7}z\u{7f}"), "x\\x08y\\x07z\\x7f");
+        assert_eq!(defang("\u{9b}31m"), "\\u{9b}31m");
+        // an OSC sequence that sets the window title
+        assert_eq!(defang("\x1b]0;evil\u{7}"), "\\x1b]0;evil\\x07");
+    }
+
+    #[test]
+    fn text_that_reads_differently_from_how_it_runs_is_shown_as_escapes() {
+        assert_eq!(defang("if x \u{202e}}"), "if x \\u{202e}}");
+        assert_eq!(defang("a\u{200b}b\u{feff}"), "a\\u{200b}b\\u{feff}");
+        assert_eq!(defang("\u{2066}x\u{2069}"), "\\u{2066}x\\u{2069}");
+    }
+
+    #[test]
+    fn ordinary_text_newlines_tabs_and_crlf_are_left_alone() {
+        let ok = "pkgname=foo\n\tmake # caf\u{e9} \u{2192} ok\r\nnext\n";
+        assert_eq!(defang(ok), ok);
+        assert_eq!(defang(""), "");
     }
 }

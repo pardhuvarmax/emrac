@@ -170,7 +170,19 @@ impl AurBuildBackend {
             return Ok(AurSyncOutcome::UpToDate);
         }
 
-        let diff = self.git_output(Some(&dir), &["diff", "HEAD", "FETCH_HEAD"])?;
+        // no external diff program and no text conversion, whatever the checkout's attributes
+        // or the user's git configuration name: the diff is read to be reviewed, and
+        // nothing may run to make it
+        let diff = self.git_output(
+            Some(&dir),
+            &[
+                "diff",
+                "--no-ext-diff",
+                "--no-textconv",
+                "HEAD",
+                "FETCH_HEAD",
+            ],
+        )?;
         let new_pkgbuild = self.git_output(Some(&dir), &["show", "FETCH_HEAD:PKGBUILD"])?;
         Ok(AurSyncOutcome::Changed { diff, new_pkgbuild })
     }
