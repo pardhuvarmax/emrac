@@ -49,6 +49,34 @@ without a browser check; the Arch wiki can be read in a browser and pasted.
 - The `alpm` / `alpm-sys` Rust crates on docs.rs and lib.rs.
 - SLSA v1.x specification pages and in-toto, `slsa-verifier`.
 - Arch bug-tracker tickets about sandboxed `makepkg` builds (FS#35350, FS#49965).
+- libabigail: the `abipkgdiff` and `libabigail(7)` man pages (man7.org, Debian) and a Red Hat
+  developer blog post on `abipkgdiff` (symbol removal counted as incompatible).
+- Arch's `BUILDINFO(5)` man page, the 2017 `SOURCE_DATE_EPOCH` makepkg patch and the 2021
+  `buildtool` patch (pacman-dev list), and the Reproducible Builds page on recording the build
+  environment.
+- `binpash/try` (runs a command in an overlayfs and a namespace so its effects can be
+  inspected), and notes that overlayfs in a user namespace needs Linux 5.11 or newer and the
+  `userxattr` option.
+- Phoronix reports on CachyOS profile-guided-optimisation gains (September 2024 and a later
+  one), the Gentoo wiki's kernel-optimisation and clang-tuning pages, a Julia forum thread on
+  `-march=native`, and a cross-compilation SQLite PGO/LTO test.
+- The AUR's 250 KiB per-file push limit: the 2015 aur-dev patch and Arch bug reports
+  FS#45564 and FS#68997.
+- GitHub's REST API documentation on rate limits (unauthenticated: 60 requests per hour per IP;
+  how conditional requests count is unclear for unauthenticated calls) and an issue in
+  `github/docs` about it.
+- `pkgfile` (Arch wiki, its update timer, the 2013 and 2021 bug and mailing-list threads about
+  a timer for `pacman -Fy`).
+- Mirror HEAD requests for the sizes of `core.files`, `extra.files` and `multilib.files`
+  (1.5, 50.2 and 0.1 MiB, 2026-12-13).
+- `repro-env` (kpcyrd): its man page, the project README and release announcements.
+- Hyprland 0.53's window-rule overhaul (hypr.land news, GitHub discussions, forum, press
+  coverage) and reports of converters that miss rules.
+- `pacdiff(8)` (pacman-contrib) and the Arch wiki's pacman/Pacnew and Pacsave page.
+- `systemd-nspawn` (Arch wiki and man page: full functionality needs privileges), bubblewrap
+  and Distrobox pages.
+- `ssh-keygen -Y sign` and `-Y verify` (an agwa.name blog post, Git's SSH-signing patch
+  series, GitLab's SSH-signed-commits guide).
 
 ## Method and limits
 
