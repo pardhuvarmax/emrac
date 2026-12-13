@@ -158,7 +158,7 @@ pub fn run(sources: &Sources, o: Options) -> Result<()> {
     }
     if !verifiers.is_empty() && !confevolve::sandbox_available() {
         println!(
-            "{}: the programs' own checks were skipped because bubblewrap (`bwrap`) is not installed; they run only inside it, read-only and with no network.",
+            "{}: the programs' own checks were skipped because bubblewrap (`bwrap`) is not installed or cannot start here; they run only inside it, read-only and with no network.",
             st.paint(Role::Warn, "note")
         );
     }
@@ -174,11 +174,18 @@ pub fn run(sources: &Sources, o: Options) -> Result<()> {
     }
     if found.is_empty() {
         if checks.is_empty() {
-            println!(
-                "Nothing found: {} migration rules and {} program checks cover your files, and none of them reports a setting an installed version removed or renamed.",
-                rules.len(),
-                verifiers.len()
-            );
+            if confevolve::sandbox_available() {
+                println!(
+                    "Nothing found: {} migration rules and {} program checks cover your files, and none of them reports a setting an installed version removed or renamed.",
+                    rules.len(),
+                    verifiers.len()
+                );
+            } else {
+                println!(
+                    "Nothing found by the {} migration rules; the program checks did not run, so that says nothing about what they would report.",
+                    rules.len()
+                );
+            }
         } else {
             println!(
                 "\nThe lines above are the programs' own words; emrac rewrites nothing from them."

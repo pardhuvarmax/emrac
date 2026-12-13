@@ -143,7 +143,7 @@ Functions (4)
 - `unix_now()` :14
 - `pub update_feed()` :22
 - `pub run()` :59
-- `rewrite()` :227
+- `rewrite()` :234
 
 ### `crates/emrac-cli/src/commands/config.rs`
 
@@ -1906,38 +1906,38 @@ Functions (26)
 - `pub rewrite()` :369
 - `pub revert()` :389
 - `pub command_for()` :444
-- `pub sandbox_available()` :469
-- `pub lines_about()` :477
-- `drain()` :486
-- `pub run_verifier()` :498
-- `pub check_all()` :542
+- `pub sandbox_available()` :471
+- `pub lines_about()` :496
+- `drain()` :505
+- `pub run_verifier()` :517
+- `pub check_all()` :561
 
 Tests (17)
 
-- `the_shipped_table_parses_and_every_rule_is_valid()` :585
-- `a_rule_from_outside_is_refused_when_it_is_not_plain()` :592
-- `a_setting_is_the_first_word_and_comments_and_longer_keys_do_not_match()` :613
-- `a_rename_changes_only_the_keys_characters()` :626
-- `findings_name_the_file_and_line_and_follow_the_installed_version()` :643
-- `a_rewrite_keeps_a_copy_and_the_mode_and_revert_puts_it_back()` :680
-- `user_tables_are_read_in_name_order_and_a_broken_one_names_itself()` :720
-- `the_shipped_verifiers_parse_and_a_bad_one_is_refused()` :748
-- `the_command_names_the_file_and_the_sandbox_cuts_the_network()` :770
-- `only_the_lines_that_name_the_file_are_kept()` :787
-- `a_checker_is_run_with_the_file_and_its_complaints_about_it_come_back()` :797
-- `a_checker_that_hangs_is_killed_and_one_that_is_missing_is_none()` :818
-- `a_checker_runs_with_a_clean_environment()` :843
-- `checks_skip_packages_that_are_not_installed_and_files_that_are_missing()` :862
-- `inside_the_sandbox_a_checker_cannot_write_to_the_users_files()` :878
-- `the_shipped_hyprland_rules_find_the_options_the_053_notes_name()` :900
-- `lines_a_verifier_says_to_ignore_are_not_findings()` :936
+- `the_shipped_table_parses_and_every_rule_is_valid()` :604
+- `a_rule_from_outside_is_refused_when_it_is_not_plain()` :611
+- `a_setting_is_the_first_word_and_comments_and_longer_keys_do_not_match()` :632
+- `a_rename_changes_only_the_keys_characters()` :645
+- `findings_name_the_file_and_line_and_follow_the_installed_version()` :662
+- `a_rewrite_keeps_a_copy_and_the_mode_and_revert_puts_it_back()` :699
+- `user_tables_are_read_in_name_order_and_a_broken_one_names_itself()` :739
+- `the_shipped_verifiers_parse_and_a_bad_one_is_refused()` :767
+- `the_command_names_the_file_and_the_sandbox_cuts_the_network()` :789
+- `only_the_lines_that_name_the_file_are_kept()` :806
+- `a_checker_is_run_with_the_file_and_its_complaints_about_it_come_back()` :816
+- `a_checker_that_hangs_is_killed_and_one_that_is_missing_is_none()` :837
+- `a_checker_runs_with_a_clean_environment()` :862
+- `checks_skip_packages_that_are_not_installed_and_files_that_are_missing()` :881
+- `inside_the_sandbox_a_checker_cannot_write_to_the_users_files()` :897
+- `the_shipped_hyprland_rules_find_the_options_the_053_notes_name()` :919
+- `lines_a_verifier_says_to_ignore_are_not_findings()` :955
 
 Test helpers (4)
 
-- `rule()` :578
-- `files_with()` :638
-- `scratch()` :671
-- `verifier()` :737
+- `rule()` :597
+- `files_with()` :657
+- `scratch()` :690
+- `verifier()` :756
 
 ### `crates/emrac-core/src/config.rs`
 

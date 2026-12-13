@@ -2133,7 +2133,7 @@ fn confevolve_shows_what_a_programs_own_check_says_about_a_file() {
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
     let said = stdout(&out);
     if said.contains("bubblewrap") {
-        return; // no sandbox here: the check is skipped, and says so
+        return; // no working sandbox here: the check is skipped, and says so
     }
     assert!(said.contains("bad.conf: line 2: Bad option"), "{said}");
     assert!(

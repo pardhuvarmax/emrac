@@ -465,11 +465,30 @@ pub fn command_for(verifier: &Verifier, file: &Path, sandbox: bool) -> Vec<Strin
     cmd
 }
 
-/// Whether bubblewrap is on `PATH`. Checkers are not run without it.
+/// Whether the sandbox works here: bubblewrap is on `PATH` and can start a read-only,
+/// no-network namespace (a container without user namespaces has `bwrap` that cannot).
+/// Checkers are not run without it. Tried once.
 pub fn sandbox_available() -> bool {
-    std::env::var_os("PATH")
-        .map(|p| std::env::split_paths(&p).any(|d| d.join("bwrap").is_file()))
-        .unwrap_or(false)
+    static WORKS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *WORKS.get_or_init(|| {
+        std::process::Command::new("bwrap")
+            .args([
+                "--ro-bind",
+                "/",
+                "/",
+                "--dev",
+                "/dev",
+                "--unshare-net",
+                "--unshare-pid",
+                "--",
+            ])
+            .arg("true")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success())
+    })
 }
 
 /// The output lines that name `file`: a checker's unrelated complaints (a missing host key) are not
