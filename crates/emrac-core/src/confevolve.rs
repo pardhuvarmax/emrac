@@ -758,4 +758,40 @@ mod tests {
         assert!(!d.join("c.conf.new").exists());
         let _ = fs::remove_dir_all(&d);
     }
+
+    #[test]
+    fn the_shipped_hyprland_rules_find_the_options_the_053_notes_name() {
+        let rules = parse(BUILTIN).unwrap();
+        let conf = "misc {\n    new_window_takes_over_fullscreen = 1\n}\nmaster {\n    inherit_fullscreen = true\n}\nwindowrulev2 = float, class:foo\n# windowrulev2 = old\nwindowrule = float, foo\n";
+        let read = |p: &Path| {
+            p.ends_with(".config/hypr/hyprland.conf")
+                .then(|| conf.to_string())
+        };
+        let at = |v: &'static str| move |p: &str| (p == "hyprland").then(|| v.to_string());
+        let found = scan(&rules, Path::new("/h"), &at("0.53.0-1"), &read);
+        let keys: Vec<(&str, usize)> = found
+            .iter()
+            .map(|f| (f.rule.key.as_str(), f.line))
+            .collect();
+        assert_eq!(
+            keys,
+            [
+                ("windowrulev2", 7),
+                ("new_window_takes_over_fullscreen", 2),
+                ("inherit_fullscreen", 5)
+            ]
+        );
+        assert!(
+            found.iter().all(|f| f.rule.kind == Kind::Judgement),
+            "never rewritten"
+        );
+        assert!(
+            scan(&rules, Path::new("/h"), &at("0.52.2-1"), &read).is_empty(),
+            "before 0.53.0"
+        );
+        assert!(
+            scan(&rules, Path::new("/h"), &|_: &str| None, &read).is_empty(),
+            "not installed"
+        );
+    }
 }

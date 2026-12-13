@@ -22,7 +22,7 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 906
+     - 907
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 71
@@ -31,9 +31,9 @@ Totals
      - 42
    * - **Automated total**
      -
-     - **1019**
+     - **1020**
 
-emrac-core library (906)
+emrac-core library (907)
 ------------------------
 
 ``abi::tests`` (8)
@@ -327,7 +327,7 @@ emrac-core library (906)
 * ``answers_are_kept_while_the_configuration_is_the_same``
 * ``answers_kept_for_another_configuration_are_dropped_when_new_ones_are_kept``
 
-``confevolve::tests`` (15)
+``confevolve::tests`` (16)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 * ``a_checker_is_run_with_the_file_and_its_complaints_about_it_come_back``
@@ -342,6 +342,7 @@ emrac-core library (906)
 * ``inside_the_sandbox_a_checker_cannot_write_to_the_users_files``
 * ``only_the_lines_that_name_the_file_are_kept``
 * ``the_command_names_the_file_and_the_sandbox_cuts_the_network``
+* ``the_shipped_hyprland_rules_find_the_options_the_053_notes_name``
 * ``the_shipped_table_parses_and_every_rule_is_valid``
 * ``the_shipped_verifiers_parse_and_a_bad_one_is_refused``
 * ``user_tables_are_read_in_name_order_and_a_broken_one_names_itself``
