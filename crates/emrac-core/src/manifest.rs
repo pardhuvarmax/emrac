@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use serde::Serialize;
 
 use crate::audit::{self, AuditReport, Finding, Severity};
+use crate::style::defang;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EntryKind {
@@ -233,10 +234,10 @@ fn push(
     findings.push(Finding {
         rule,
         severity,
-        file: path.to_string(),
+        file: defang(path),
         line: 0,
-        message: msg.to_string(),
-        excerpt: excerpt.to_string(),
+        message: defang(msg),
+        excerpt: defang(excerpt),
     });
 }
 
@@ -283,8 +284,8 @@ pub fn inspect(
 ) -> Manifest {
     let info = parse_pkginfo(pkginfo);
     let first = |k: &str| info.get(k).and_then(|v| v.first()).cloned();
-    let name = first("pkgname").unwrap_or_else(|| "(unknown)".into());
-    let version = first("pkgver").unwrap_or_default();
+    let name = defang(&first("pkgname").unwrap_or_else(|| "(unknown)".into()));
+    let version = defang(&first("pkgver").unwrap_or_default());
     let entries = parse_listing(listing);
 
     let mut findings: Vec<Finding> = Vec::new();
@@ -549,7 +550,8 @@ pub fn inspect(
         version,
         files,
         installed_size,
-        summary,
+        // names of units, hooks and files come out of the package's own listing
+        summary: summary.iter().map(|s| defang(s)).collect(),
     }
 }
 
@@ -999,5 +1001,44 @@ depend = bash
     fn garbage_lines_are_ignored() {
         assert!(parse_listing("not a listing\n\n  \n").is_empty());
         assert!(parse_line("-rw-r--r-- 0 root root 5 Oct 13").is_none());
+    }
+}
+
+#[cfg(test)]
+mod escape_tests {
+    use super::*;
+
+    fn inert(s: &str) -> bool {
+        !s.chars().any(|c| {
+            (c.is_control() && c != '\n' && c != '\t')
+                || matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}')
+        })
+    }
+
+    #[test]
+    fn what_a_package_says_about_itself_is_shown_not_obeyed() {
+        let pkginfo = "pkgname = foo\u{1b}[2J\npkgver = 1\u{7}\npkgrel = 1\nsize = 10\n";
+        let listing = "\
+-rw-r--r--  0 root   root       10 Oct 13 15:14 .PKGINFO
+-rw-r--r--  0 root   root       80 Oct 13 15:14 usr/share/libalpm/hooks/zz-\u{1b}[2JNAME.hook
+";
+        let hook = "[Trigger]\nOperation = Install\nType = Path\nTarget = usr/share/*\n\n[Action]\nWhen = PostTransaction\nExec = /usr/bin/true \u{1b}[2J\u{d}OVER\n";
+        let m = inspect(pkginfo, listing, None, &|_| Some(hook.to_string()));
+        assert!(inert(&m.package), "{:?}", m.package);
+        assert!(inert(&m.version), "{:?}", m.version);
+        assert!(inert(&m.report.target), "{:?}", m.report.target);
+        for line in &m.summary {
+            assert!(inert(line), "{line:?}");
+        }
+        for f in &m.report.findings {
+            for s in [&f.file, &f.message, &f.excerpt] {
+                assert!(inert(s), "{s:?} in {f:?}");
+            }
+        }
+        assert!(
+            m.summary.iter().any(|l| l.contains("\\x1b[2JNAME")),
+            "the hook's name is shown with its escape visible: {:?}",
+            m.summary
+        );
     }
 }

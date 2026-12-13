@@ -4,6 +4,7 @@ use serde::Deserialize;
 
 use crate::error::{Error, Result};
 use crate::package::{PackageDetails, PackageSummary};
+use crate::style::defang;
 
 const BASE_URL: &str = "https://aur.archlinux.org/rpc/";
 const USER_AGENT: &str = concat!(
@@ -28,16 +29,7 @@ impl AurBackend {
         let response: RpcResponse<AurSearchResult> =
             self.request(&[("v", "5"), ("type", "search"), ("arg", query)])?;
 
-        Ok(response
-            .results
-            .into_iter()
-            .map(|r| PackageSummary {
-                name: r.name,
-                version: r.version,
-                repo: "aur".to_string(),
-                description: r.description,
-            })
-            .collect())
+        Ok(response.results.into_iter().map(summary_from).collect())
     }
 
     /// `Ok(None)` means "not in the AUR", distinct from `Err` which means
@@ -60,30 +52,7 @@ impl AurBackend {
 
         let response: RpcResponse<AurInfoResult> = self.request(&params)?;
 
-        Ok(response
-            .results
-            .into_iter()
-            .map(|r| PackageDetails {
-                name: r.name,
-                version: r.version,
-                repo: "aur".to_string(),
-                description: r.description,
-                license: r.license,
-                url: r.url,
-                depends: r.depends,
-                provides: r.provides,
-                installed_size: None,
-                maintainer: r.maintainer,
-                votes: Some(r.num_votes),
-                popularity: Some(r.popularity),
-                out_of_date: r.out_of_date,
-                first_submitted: r.first_submitted,
-                last_modified: r.last_modified,
-                conflicts: r.conflicts,
-                replaces: r.replaces,
-                make_depends: r.make_depends,
-            })
-            .collect())
+        Ok(response.results.into_iter().map(details_from).collect())
     }
 
     /// The AUR git repo a package is built from. A split package such as
@@ -184,6 +153,50 @@ struct AurBaseResult {
     package_base: String,
 }
 
+/// Everything the AUR sends is written by whoever maintains the package, so any of it
+/// may carry terminal control characters (a description that clears the screen, a URL
+/// with a carriage return that overwrites what was drawn). They are made visible here,
+/// where the answer enters emrac, so no command shows them as they are.
+fn clean(s: String) -> String {
+    defang(&s)
+}
+
+fn clean_all(v: Vec<String>) -> Vec<String> {
+    v.into_iter().map(clean).collect()
+}
+
+fn summary_from(r: AurSearchResult) -> PackageSummary {
+    PackageSummary {
+        name: clean(r.name),
+        version: clean(r.version),
+        repo: "aur".to_string(),
+        description: r.description.map(clean),
+    }
+}
+
+fn details_from(r: AurInfoResult) -> PackageDetails {
+    PackageDetails {
+        name: clean(r.name),
+        version: clean(r.version),
+        repo: "aur".to_string(),
+        description: r.description.map(clean),
+        license: clean_all(r.license),
+        url: r.url.map(clean),
+        depends: clean_all(r.depends),
+        provides: clean_all(r.provides),
+        installed_size: None,
+        maintainer: r.maintainer.map(clean),
+        votes: Some(r.num_votes),
+        popularity: Some(r.popularity),
+        out_of_date: r.out_of_date,
+        first_submitted: r.first_submitted,
+        last_modified: r.last_modified,
+        conflicts: clean_all(r.conflicts),
+        replaces: clean_all(r.replaces),
+        make_depends: clean_all(r.make_depends),
+    }
+}
+
 #[derive(Debug, Deserialize)]
 struct AurInfoResult {
     #[serde(rename = "Name")]
@@ -242,5 +255,79 @@ mod retry_tests {
         assert!(!is_transient(&ureq::Error::StatusCode(404)));
         assert!(!is_transient(&ureq::Error::StatusCode(400)));
         assert!(!is_transient(&ureq::Error::BadUri("x".into())));
+    }
+}
+
+#[cfg(test)]
+mod escape_tests {
+    use super::*;
+
+    /// Nothing that would act on a terminal: no control character (a newline or a tab
+    /// is fine), no bidirectional override, no zero-width character.
+    fn inert(s: &str) -> bool {
+        !s.chars().any(|c| {
+            (c.is_control() && c != '\n' && c != '\t')
+                || matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}')
+        })
+    }
+
+    #[test]
+    fn a_search_answer_with_control_characters_shows_them_instead() {
+        let r: AurSearchResult = serde_json::from_str(
+            r#"{"Name":"foo\u001b[2J","Version":"1\r2","Description":"a\u001b]0;owned\u0007 b\u202e"}"#,
+        )
+        .unwrap();
+        let s = summary_from(r);
+        let desc = s.description.clone().unwrap();
+        for text in [&s.name, &s.version, &desc] {
+            assert!(inert(text), "{text:?}");
+        }
+        assert!(desc.contains("\\x1b]0;owned\\x07"), "{desc}");
+        assert_eq!(s.name, "foo\\x1b[2J");
+    }
+
+    #[test]
+    fn an_info_answer_is_made_safe_field_by_field() {
+        let r: AurInfoResult = serde_json::from_str(
+            r#"{"Name":"foo","Version":"1.0\u001b[H","Description":"d\u001b[2J","URL":"https://x\r.example",
+                "License":["MIT\u001b"],"Depends":["a\u0007"],"Maintainer":"m\u202e",
+                "NumVotes":1,"Popularity":0.5,"Provides":["p\u001b"],"Conflicts":["c\u0008"],
+                "Replaces":["r\u001b"],"MakeDepends":["m\u007f"]}"#,
+        )
+        .unwrap();
+        let d = details_from(r);
+        let mut all: Vec<String> = vec![d.name.clone(), d.version.clone()];
+        all.extend(d.description.clone());
+        all.extend(d.url.clone());
+        all.extend(d.maintainer.clone());
+        for list in [
+            &d.license,
+            &d.depends,
+            &d.provides,
+            &d.conflicts,
+            &d.replaces,
+            &d.make_depends,
+        ] {
+            all.extend(list.iter().cloned());
+        }
+        assert_eq!(all.len(), 11, "every text field was checked");
+        for text in &all {
+            assert!(inert(text), "{text:?}");
+        }
+        assert_eq!(d.url.as_deref(), Some("https://x\\x0d.example"));
+    }
+
+    #[test]
+    fn ordinary_answers_are_unchanged() {
+        let r: AurSearchResult = serde_json::from_str(
+            r#"{"Name":"yay-bin","Version":"13.1.0-1","Description":"Yet another yogurt — café"}"#,
+        )
+        .unwrap();
+        let s = summary_from(r);
+        assert_eq!(s.name, "yay-bin");
+        assert_eq!(
+            s.description.as_deref(),
+            Some("Yet another yogurt \u{2014} caf\u{e9}")
+        );
     }
 }

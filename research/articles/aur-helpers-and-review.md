@@ -42,7 +42,7 @@ show yay's entries.
 - emrac already shows the PKGBUILD, marks lines that fetch or escalate, shows a diff on a
   rebuild, and builds in a bubblewrap sandbox with no network (see
   [`../notes/project-decisions.md`](../notes/project-decisions.md)).
-- **To check, not yet a finding:** whether the review screen strips or neutralizes
+- **Checked, and a gap found and fixed (2026-12-13):** the question was whether the review screen strips or neutralizes
   terminal control characters (escape, carriage return, backspace, the bell, OSC
   sequences) in PKGBUILD text, install scripts, AUR comments, package descriptions and
   Arch news. In the code, `arch_news.rs` replaces control characters with spaces, and

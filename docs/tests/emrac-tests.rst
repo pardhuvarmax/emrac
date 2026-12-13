@@ -22,7 +22,7 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 828
+     - 834
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 71
@@ -31,9 +31,9 @@ Totals
      - 35
    * - **Automated total**
      -
-     - **934**
+     - **940**
 
-emrac-core library (828)
+emrac-core library (834)
 ------------------------
 
 ``advisor::tests`` (9)
@@ -59,6 +59,11 @@ emrac-core library (828)
 * ``the_feed_is_parsed_newest_first_with_markup_and_entities_removed``
 * ``unread_items_are_the_ones_after_the_last_acknowledgement``
 * ``what_makes_an_item_critical_is_risk_not_a_package_name``
+
+``audit::escape_tests`` (1)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* ``a_finding_never_quotes_a_control_character_back``
 
 ``audit::tests`` (39)
 ~~~~~~~~~~~~~~~~~~~~~
@@ -135,6 +140,13 @@ emrac-core library (828)
 * ``percent_roundtrip_and_malformed_escapes``
 * ``pick_file_is_exact_and_prefers_zst``
 * ``xz_is_used_when_there_is_no_zst``
+
+``backend::aur::escape_tests`` (3)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* ``a_search_answer_with_control_characters_shows_them_instead``
+* ``an_info_answer_is_made_safe_field_by_field``
+* ``ordinary_answers_are_unchanged``
 
 ``backend::aur::retry_tests`` (2)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -473,6 +485,11 @@ emrac-core library (828)
 * ``lines_split_across_reads_and_coloured_lines_count``
 * ``nothing_failed_means_nothing_reported``
 
+``hooks::escape_tests`` (1)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* ``a_hook_file_cannot_put_control_characters_on_the_screen``
+
 ``hooks::tests`` (14)
 ~~~~~~~~~~~~~~~~~~~~~
 
@@ -561,6 +578,11 @@ emrac-core library (828)
 * ``many_hits_are_cut_and_counted``
 * ``programs_outside_the_package_manager_that_need_a_lost_library_are_named``
 * ``what_a_package_change_takes_away_is_what_the_old_provides_and_the_new_does_not``
+
+``manifest::escape_tests`` (1)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* ``what_a_package_says_about_itself_is_shown_not_obeyed``
 
 ``manifest::tests`` (16)
 ~~~~~~~~~~~~~~~~~~~~~~~~

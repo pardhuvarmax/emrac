@@ -42,7 +42,9 @@ an estimate from a plan.
   (the advisory). A config key for a minimum age before an upgrade of an AUR package
   proceeds without an explicit flag. Already listed among the cheapest slices.
 
-### A4. A review-screen test with hostile text
+### A4. A review-screen test with hostile text (done 2026-12-13)
+
+- **Done:** `defang` (in `style.rs`) makes control and bidirectional characters visible as `\x1b`-style escapes. It is applied in the PKGBUILD, diff, findings and trust views, and where untrusted text *enters* emrac: the AUR answers (`aur.rs`), audit findings, hook files, the package manifest and `.SRCINFO`. A real reproduction (a package whose hook `Exec` cleared the screen) printed the escape raw before the second step and as text after it. One test per path.
 
 - **From:** paru 2.2.1 fixed control characters in reviews; see
   [`../articles/aur-helpers-and-review.md`](../articles/aur-helpers-and-review.md).
@@ -52,7 +54,9 @@ an estimate from a plan.
   viewer was not seen to strip them (unverified; the drawing layer may).
 - **Cost:** a test and, if needed, one function.
 
-### A5. Harden the rebuild diff
+### A5. Harden the rebuild diff (done 2026-12-13)
+
+- **Done:** the rebuild diff runs `git diff --no-ext-diff --no-textconv`.
 
 - `git diff HEAD FETCH_HEAD` runs with no hardening flags (`aur_build.rs`). Add
   `--no-ext-diff --no-textconv` and ignore the user's diff configuration for that call.

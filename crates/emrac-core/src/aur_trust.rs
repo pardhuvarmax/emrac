@@ -276,7 +276,7 @@ pub fn parse_srcinfo(text: &str) -> Srcinfo {
         let Some((key, value)) = line.trim().split_once(" = ") else {
             continue;
         };
-        let value = value.trim().to_string();
+        let value = crate::style::defang(value.trim());
         match key {
             "pkgver" if s.pkgver.is_empty() => s.pkgver = value,
             "pkgrel" if s.pkgrel.is_empty() => s.pkgrel = value,

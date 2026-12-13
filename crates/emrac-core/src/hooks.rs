@@ -156,7 +156,9 @@ pub fn parse_hook(file: &str, text: &str) -> Result<Hook, String> {
                     p.2.push(v.to_string());
                 }
             }
-            (Section::Action, "Description", Some(v)) => description = Some(v.to_string()),
+            (Section::Action, "Description", Some(v)) => {
+                description = Some(crate::style::defang(v))
+            }
             (Section::Action, "When", Some(v)) => {
                 when = Some(match v {
                     "PreTransaction" => When::Pre,
@@ -164,7 +166,7 @@ pub fn parse_hook(file: &str, text: &str) -> Result<Hook, String> {
                     other => return Err(format!("hook {file}: invalid When {other}")),
                 })
             }
-            (Section::Action, "Exec", Some(v)) => exec = Some(v.to_string()),
+            (Section::Action, "Exec", Some(v)) => exec = Some(crate::style::defang(v)),
             (Section::Action, "Depends", Some(v)) => depends.push(v.to_string()),
             (Section::Action, "AbortOnFail", _) => abort_on_fail = true,
             (Section::Action, "NeedsTargets", _) => needs_targets = true,
@@ -186,7 +188,7 @@ pub fn parse_hook(file: &str, text: &str) -> Result<Hook, String> {
         return Err(format!("AbortOnFail set for PostTransaction hook: {file}"));
     }
     Ok(Hook {
-        file: file.to_string(),
+        file: crate::style::defang(file),
         description,
         when,
         exec,
@@ -810,5 +812,28 @@ mod tests {
         assert_eq!(loaded.unusable.len(), 1);
         assert_eq!(loaded.unusable[0].0, "30-bad.hook");
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+}
+
+#[cfg(test)]
+mod escape_tests {
+    use super::*;
+
+    #[test]
+    fn a_hook_file_cannot_put_control_characters_on_the_screen() {
+        let text = "[Trigger]\nOperation = Install\nType = Path\nTarget = usr/share/*\n\n[Action]\nDescription = hi\u{1b}[2J\u{1b}[1;1HFAKE\u{d}OVER\nWhen = PostTransaction\nExec = /usr/bin/true \u{1b}]0;owned\u{7}\u{202e}\n";
+        let hook = parse_hook("zz-\u{1b}[2J.hook", text).expect("a valid hook");
+        for s in [
+            hook.description.clone().unwrap(),
+            hook.exec.clone(),
+            hook.file.clone(),
+        ] {
+            assert!(
+                !s.chars().any(|c| c.is_control() || matches!(c, '\u{202e}')),
+                "{s:?}"
+            );
+        }
+        assert!(hook.exec.contains("\\x1b]0;owned\\x07"), "{}", hook.exec);
+        assert!(hook.file.starts_with("zz-\\x1b[2J"), "{}", hook.file);
     }
 }
