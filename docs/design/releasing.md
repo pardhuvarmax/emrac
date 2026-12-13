@@ -38,7 +38,7 @@ The pipeline, on a pushed tag `r*`:
 3. **approval**: the `publish` job belongs to the GitHub environment `release`, which holds the run until a required reviewer approves it in the Actions page (or rejects it, which stops the release). `prepare --push` also shows the review and asks `[y/N]` before it pushes (`--yes` skips the question). The same happens for a plain `git push origin <tag>` once the hook is on (`git config core.hooksPath dev/hooks`, once per clone): `dev/hooks/pre-push` shows the review for any pushed `r*` tag, asks on the terminal and aborts the push on anything but `y` (`RELEASE_YES=1` skips the question).
 4. **publish**: `dev/release.sh publish <tag> --gh`: the tag's tarball is downloaded and its checksum taken, `releases.json` gets the release and a news item, `install.sh` is re-pinned (stable only), the project page is brought in step (`dev/site-sync.py`: the release's drawer, the sidebar, the Download text), the GitHub release is created from the notes (marked prerelease on that channel), and the result is committed to `main` by `github-actions[bot]`.
 
-Not done by the pipeline: the AUR recipe. `publish` prints the `pkgver`, `pkgrel`, `_tag` and `sha256sums` (see the job log) for you to put into the AUR package. If the pipeline cannot run, push yourself (`git push && git push origin <tag>`) and run `dev/release.sh publish <tag>` by hand; it does the same steps, minus the commit by the bot.
+The README's status line (slice, version, date, release-notes link, and the pointer to the previous release) is brought in step by the same `dev/site-sync.py` run; only what the paragraph says the release added stays by hand. Not done by the pipeline: the AUR recipe, which lives outside the repository. `publish` prints the `pkgver`, `pkgrel`, `_tag` and `sha256sums` and, where a recipe is at `../aur-emrac/PKGBUILD` (or `AUR_PKGBUILD`), writes them into it with `dev/aur-sync.py`; after the pipeline, `git pull && python3 dev/aur-sync.py` does the same from `releases.json`. Nothing is pushed to the AUR. If the pipeline cannot run, push yourself (`git push && git push origin <tag>`) and run `dev/release.sh publish <tag>` by hand; it does the same steps, minus the commit by the bot.
 
 If `check` fails: fix, delete the tag (`git push origin :<tag>` and `git tag -d <tag>`), and `prepare` again with a new commit; the version bump from the failed attempt is then already in `Cargo.toml`, so use that same version.
 
@@ -63,7 +63,7 @@ It should name the new tag, its version and the checksum it will check.
 
 ## Limits
 
-- The pipeline needs the repository's Actions to be allowed to write to `main` (no branch protection that blocks the bot), and the AUR recipe is still updated by hand.
+- The pipeline needs the repository's Actions to be allowed to write to `main` (no branch protection that blocks the bot), and the AUR recipe is written by `dev/aur-sync.py` but pushed to the AUR by you.
 - The index is not signed yet: `releases.json.asc` is verified only when `self.require_signature` and `self.signing_key` are set, and no key is published.
 - A copy not installed by the `emrac` pacman package is not upgraded by emrac.
 - A build needs `makepkg`, a Rust toolchain, a C compiler, `fakeroot`, `tar` and about 2 GiB free; there is no prebuilt binary.

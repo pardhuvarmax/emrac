@@ -26,3 +26,4 @@ echo "==> the project page, README and status files are in step with the changel
 python3 dev/site-sync.py --check
 python3 dev/site-sync.py --self-test
 python3 dev/upstream-watch.py --self-test
+python3 dev/aur-sync.py --self-test

@@ -19,9 +19,9 @@
 #       if the pipeline did not. The channel is read from the notes (a line
 #       `Channel: prerelease`; stable otherwise). Checks that the tag is
 #       public, pins install.sh to it (stable only), adds it to releases.json
-#       with a news item, brings the project page in step (dev/site-sync.py: the
-#       release's drawer, the sidebar, the Download text), commits that, and prints the values for the AUR
-#       PKGBUILD. Pushes nothing.
+#       with a news item, brings the project page and the README's status line in step (dev/site-sync.py: the
+#       release's drawer, the sidebar, the Download text), commits that, and writes the values into the
+#       local AUR PKGBUILD (dev/aur-sync.py) and prints them. Pushes nothing.
 #       options: --summary TEXT  (default: the first paragraph of the notes)
 #                --gh            also run `gh release create` (needs gh login)
 #                --dry-run
@@ -271,6 +271,11 @@ print(next(r['sha256'] for r in d['releases'] if r['tag'] == '$tag'))")
     echo "  pkgrel=1"
     echo "  _tag=$tag"
     echo "  sha256sums=('$sha')"
+    # and write them into the local AUR recipe, when there is one (AUR_PKGBUILD, default ../aur-emrac/PKGBUILD)
+    if [ "$channel" != prerelease ]; then
+        python3 dev/aur-sync.py ${AUR_PKGBUILD:+"$AUR_PKGBUILD"} || say "the AUR recipe was not updated (see above)"
+        echo "  (nothing is pushed to the AUR: do that yourself)"
+    fi
 
     if [ "$gh" = 1 ]; then
         say "creating the GitHub release"

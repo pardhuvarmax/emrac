@@ -53,7 +53,7 @@ counting until the tag), then released with `dev/release.sh`.
 When u36–u40 are done: `dev/release.sh prepare r4 0.4.0 "<summary>"` (bumps the version, writes
 `docs/releases/r4.md`, tags locally), review, push the tag; the pipeline checks, asks for approval,
 publishes, and `dev/site-sync.py` turns the page's "After r3" drawer into the r4 drawer. By hand:
-the release notes, the README's status paragraph, the AUR package values. (The first real run of
+the release notes and what the README's status paragraph says the release added (its slice, version, date and links, and the AUR package values, are derived). (The first real run of
 the automatic part.)
 
 ## After r4: the next cycle (u1 to u3)

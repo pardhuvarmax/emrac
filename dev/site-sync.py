@@ -26,8 +26,12 @@ What it keeps current:
     * the "After r(N-1)" drawer becomes the rN drawer, with a release row from releases.json,
       a new empty "After rN" drawer opens, and the sidebar's list gains the rN entry.
 
-What stays by hand: the prose of a release's notes, the README's status paragraph, and the
-sidebar's longer descriptions. The script says so when a release changes something it cannot
+  with every release, also in the README's status paragraph
+    * the slice, version, date and release-notes link in its first sentence, and the pointer to
+      the previous release's notes;
+
+What stays by hand: the prose of a release's notes, what the README's status paragraph says r(N)
+added, and the sidebar's longer descriptions. The script says so when a release changes something it cannot
 reword.
 """
 import html
@@ -73,7 +77,9 @@ def state(root):
     log = read(root, "CHANGELOG.md")
     releases = json.loads(read(root, "releases.json"))["releases"]
     numbered = [r for r in releases if r.get("channel") == "stable" and re.fullmatch(r"r\d+", r["tag"])]
-    latest = max(numbered, key=lambda r: int(r["tag"][1:]))
+    numbered.sort(key=lambda r: int(r["tag"][1:]))
+    latest = numbered[-1]
+    previous = numbered[-2] if len(numbered) > 1 else None
     slices = {}
     for m in SLICE.finditer(log):
         if m.group(2) == latest["tag"]:
@@ -81,6 +87,7 @@ def state(root):
     total = re.search(r"\*\*Automated total\*\*\s*\n\s*-\s*\n\s*-\s*\*\*(\d+)\*\*", read(root, "docs/tests/emrac-tests.rst"))
     return {
         "latest": latest,
+        "previous": previous,
         "releases": numbered,
         "slices": slices,
         "top": max(slices) if slices else 0,
@@ -217,7 +224,24 @@ def sync_page(page, st, notes):
     return page
 
 
+STATUS_HEAD = re.compile(
+    r"Status: \*\*Slice r\d+\*\* \(version [\w.]+, released \d{4}-\d{2}-\d{2}; "
+    r"the release notes are in \[`docs/releases/r\d+\.md`\]\(\./docs/releases/r\d+\.md\)\)"
+)
+PREVIOUS = re.compile(r"`r\d+` is in \[`docs/releases/r\d+\.md`\]\(\./docs/releases/r\d+\.md\)\.")
+
+
 def sync_readme(text, st):
+    r = st["latest"]
+    text = STATUS_HEAD.sub(
+        f"Status: **Slice {r['tag']}** (version {r['version']}, released {r['date']}; "
+        f"the release notes are in [`docs/releases/{r['tag']}.md`](./docs/releases/{r['tag']}.md))",
+        text,
+        count=1,
+    )
+    p = st["previous"]
+    if p:
+        text = PREVIOUS.sub(f"`{p['tag']}` is in [`docs/releases/{p['tag']}.md`](./docs/releases/{p['tag']}.md).", text, count=1)
     if st["tests"]:
         text = re.sub(r"\d+ automated tests run on every change", f"{st['tests']} automated tests run on every change", text)
     return text
@@ -299,6 +323,9 @@ def self_test(root):
         (scratch / "releases.json").write_text(json.dumps(data), encoding="utf-8")
         _, changed, notes = run(scratch, write=True)
         page = read(scratch, "index.html")
+        readme = read(scratch, "README.md")
+        assert f"Status: **Slice r{nxt}** (version 0.{nxt}.0, released 2030-02-03; the release notes are in [`docs/releases/r{nxt}.md`]" in readme, "the README status did not move"
+        assert f"`r{nxt - 1}` is in [`docs/releases/r{nxt - 1}.md`]" in readme, "the README does not point at the previous release"
         assert f"<p>Release r{nxt}</p>" in page and f"Emrac is at release r{nxt}." in page
         assert f"<span>r{nxt} <small>released 2030-02-03</small></span>" in page, "the drawer did not close"
         assert f"After r{nxt} <small>toward r{nxt + 1}, in progress</small></span><em>0</em>" in page, "no new drawer"
