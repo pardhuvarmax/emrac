@@ -22,18 +22,18 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 825
+     - 828
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
-     - 68
+     - 71
    * - emrac command line, integration tests
      - ``crates/emrac-cli/tests``
      - 35
    * - **Automated total**
      -
-     - **928**
+     - **934**
 
-emrac-core library (825)
+emrac-core library (828)
 ------------------------
 
 ``advisor::tests`` (9)
@@ -1118,6 +1118,13 @@ emrac-core library (825)
 * ``the_owned_set_and_the_directory_owners_are_read_from_pacmans_lists``
 * ``what_no_package_owns_is_found_with_a_clue_and_what_is_owned_or_generated_is_not``
 
+``style::defang_tests`` (3)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* ``control_characters_are_shown_not_acted_on``
+* ``ordinary_text_newlines_tabs_and_crlf_are_left_alone``
+* ``text_that_reads_differently_from_how_it_runs_is_shown_as_escapes``
+
 ``style::tests`` (37)
 ~~~~~~~~~~~~~~~~~~~~~
 
@@ -1209,7 +1216,7 @@ emrac-core library (825)
 * ``only_the_verb_is_coloured_and_only_when_asked``
 * ``problems_and_doubts_go_to_stderr_and_results_to_stdout``
 
-emrac command line, unit tests (68)
+emrac command line, unit tests (71)
 -----------------------------------
 
 ``cli::tests`` (5)
@@ -1298,13 +1305,16 @@ emrac command line, unit tests (68)
 * ``end_of_input_is_never_consent_whatever_the_default``
 * ``yes_in_any_case_and_with_spaces_is_yes_either_way``
 
-``review_view::tests`` (9)
-~~~~~~~~~~~~~~~~~~~~~~~~~~
+``review_view::tests`` (12)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 * ``a_diff_is_parsed_into_files_and_hunks_with_their_numbers``
+* ``a_diff_with_escape_sequences_is_shown_as_text``
 * ``a_long_line_is_wrapped_under_its_own_margin_not_cut``
 * ``a_pkgbuild_has_numbered_lines_and_marks_the_ones_that_fetch``
+* ``a_pkgbuild_with_escape_sequences_is_shown_as_text``
 * ``code_is_coloured_by_what_each_word_is_and_keeps_its_text``
+* ``findings_and_trust_signals_with_escape_sequences_are_shown_as_text``
 * ``findings_are_badged_by_severity_and_show_what_was_found``
 * ``the_ascii_views_are_ascii_and_a_diff_of_nothing_is_a_heading``
 * ``the_diff_view_shows_the_summary_the_numbers_and_what_changed_inside_a_line``

