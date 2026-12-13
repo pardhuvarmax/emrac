@@ -198,7 +198,7 @@ pub fn plan_rollback(
                 Some(path) => files.push(path),
                 None => {
                     // The Archive only carries official packages.
-                    let remote = if pkg.repo == "aur" {
+                    let remote = if only_on_this_machine(&pkg.repo) {
                         None
                     } else {
                         find_remote(&pkg.name, &version)?
@@ -259,6 +259,88 @@ pub fn plan_rollback(
         downloads,
         skipped,
     })
+}
+
+/// How far `undo` would get with a recorded transaction, worked out without
+/// changing anything and without the network.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Rehearsal {
+    /// Every package file it needs is on this machine.
+    Ready,
+    /// Some of them are not, and would be fetched first (from the repositories
+    /// or the Arch Linux Archive; whether they are still there is not asked
+    /// without the network). `name version` for each.
+    NeedsDownload(Vec<String>),
+    /// None of its packages is still as it left them: nothing to undo.
+    NothingLeft,
+    /// `undo` would refuse, and why.
+    Blocked(String),
+}
+
+/// One recorded transaction and how `undo` would fare with it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Rehearsed {
+    pub id: String,
+    pub action: PlanAction,
+    pub packages: usize,
+    pub verdict: Rehearsal,
+}
+
+/// Tries `undo` on the newest `last` committed transactions that could still be
+/// undone, newest first, and says for each whether it would work: the planner is
+/// the one `undo` uses, so the answer is the same one `undo` would give, but
+/// nothing is run and nothing is downloaded. A package file that is not on this
+/// machine is assumed fetchable when the package is official (the Archive is
+/// not asked); an AUR package's file is only ever on this machine, so a missing
+/// one is a block.
+pub fn rehearse(
+    history: &[TransactionRecord],
+    last: usize,
+    installed: &dyn Fn(&str) -> Option<String>,
+    find_file: &dyn Fn(&str, &str) -> Option<PathBuf>,
+) -> Vec<Rehearsed> {
+    let assume_fetchable = |_: &str, _: &str| -> Result<Option<RemoteFile>> {
+        Ok(Some(RemoteFile {
+            url: String::new(),
+            dest: PathBuf::new(),
+        }))
+    };
+    candidates(history)
+        .into_iter()
+        .filter(|r| r.status == TxStatus::Committed)
+        .take(last)
+        .map(|record| {
+            let verdict =
+                match plan_rollback(record, history, installed, find_file, &assume_fetchable) {
+                    Ok(plan) if plan.plan.is_empty() => Rehearsal::NothingLeft,
+                    Ok(plan) if plan.downloads.is_empty() => Rehearsal::Ready,
+                    Ok(plan) => Rehearsal::NeedsDownload(
+                        plan.downloads
+                            .iter()
+                            .map(|d| format!("{} {}", d.name, d.version))
+                            .collect(),
+                    ),
+                    Err(Error::RollbackFilesMissing(list)) => Rehearsal::Blocked(format!(
+                        "package files that are no longer on this machine: {list}"
+                    )),
+                    Err(Error::NotRollbackable { why, .. }) => Rehearsal::Blocked(why),
+                    Err(other) => Rehearsal::Blocked(other.to_string()),
+                };
+            Rehearsed {
+                id: record.id.clone(),
+                action: record.action,
+                packages: record.packages.len(),
+                verdict,
+            }
+        })
+        .collect()
+}
+
+/// Packages that did not come from a repository (the AUR, a package file
+/// installed with `-U`): no mirror and no Archive has their files, so the copy on
+/// this machine is the only one.
+fn only_on_this_machine(repo: &str) -> bool {
+    matches!(repo, "aur" | "local file" | "local")
 }
 
 /// Is `pkg` still as `action` left it? `Err` carries the reason it isn't.
@@ -413,6 +495,167 @@ mod tests {
             rollback_of: None,
             plan_digest: None,
         }
+    }
+
+    fn nowhere(_: &str, _: &str) -> Option<PathBuf> {
+        None
+    }
+
+    fn at(versions: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
+        move |name| {
+            versions
+                .iter()
+                .find(|(n, _)| *n == name)
+                .map(|(_, v)| v.to_string())
+        }
+    }
+
+    #[test]
+    fn a_package_installed_from_a_file_is_never_looked_for_in_the_archive() {
+        let mut local = pkg("emrac", "2", Some("1"));
+        local.repo = "local file".into();
+        let record = rec("tx-1", PlanAction::Upgrade, vec![local]);
+        let history = vec![record.clone()];
+        let asked_the_archive = |_: &str, _: &str| -> Result<Option<RemoteFile>> {
+            panic!("the Archive cannot have a package that came from a file")
+        };
+        let err = plan_rollback(
+            &record,
+            &history,
+            &at(&[("emrac", "2")]),
+            &nowhere,
+            &asked_the_archive,
+        )
+        .expect_err("the old file is not on this machine");
+        assert!(matches!(err, Error::RollbackFilesMissing(_)), "{err:?}");
+    }
+
+    #[test]
+    fn a_rehearsal_blocks_a_package_that_came_from_a_file_when_its_old_file_is_gone() {
+        let mut local = pkg("emrac", "2", Some("1"));
+        local.repo = "local file".into();
+        let history = vec![rec("tx-1", PlanAction::Upgrade, vec![local])];
+        let out = rehearse(&history, 5, &at(&[("emrac", "2")]), &nowhere);
+        assert!(
+            matches!(out[0].verdict, Rehearsal::Blocked(_)),
+            "{:?}",
+            out[0].verdict
+        );
+    }
+
+    #[test]
+    fn a_rehearsal_is_ready_when_the_old_files_are_here() {
+        let history = vec![rec(
+            "tx-1",
+            PlanAction::Upgrade,
+            vec![pkg("foo", "2", Some("1"))],
+        )];
+        let here = |name: &str, version: &str| {
+            (name == "foo" && version == "1")
+                .then(|| PathBuf::from("/cache/foo-1-x86_64.pkg.tar.zst"))
+        };
+        let out = rehearse(&history, 5, &at(&[("foo", "2")]), &here);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].id, "tx-1");
+        assert_eq!(out[0].verdict, Rehearsal::Ready);
+    }
+
+    #[test]
+    fn an_official_package_whose_file_is_gone_needs_a_download() {
+        let history = vec![rec(
+            "tx-1",
+            PlanAction::Upgrade,
+            vec![pkg("foo", "2", Some("1"))],
+        )];
+        let out = rehearse(&history, 5, &at(&[("foo", "2")]), &nowhere);
+        assert_eq!(
+            out[0].verdict,
+            Rehearsal::NeedsDownload(vec!["foo 1".to_string()])
+        );
+    }
+
+    #[test]
+    fn an_aur_package_whose_file_is_gone_blocks_the_undo() {
+        let mut aur = pkg("emrac", "2", Some("1"));
+        aur.repo = "aur".into();
+        let history = vec![rec("tx-1", PlanAction::Upgrade, vec![aur])];
+        let out = rehearse(&history, 5, &at(&[("emrac", "2")]), &nowhere);
+        match &out[0].verdict {
+            Rehearsal::Blocked(why) => assert!(why.contains("emrac 1"), "{why}"),
+            other => panic!("expected a block, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_transaction_nothing_of_which_is_left_has_nothing_to_undo() {
+        let history = vec![rec(
+            "tx-1",
+            PlanAction::Upgrade,
+            vec![pkg("foo", "2", Some("1"))],
+        )];
+        // foo has moved on to 3 since
+        let out = rehearse(&history, 5, &at(&[("foo", "3")]), &nowhere);
+        assert_eq!(out[0].verdict, Rehearsal::NothingLeft);
+    }
+
+    #[test]
+    fn a_record_from_before_rollback_support_is_a_block_with_its_reason() {
+        let history = vec![rec(
+            "tx-1",
+            PlanAction::Upgrade,
+            vec![pkg("foo", "2", None)],
+        )];
+        let out = rehearse(&history, 5, &at(&[("foo", "2")]), &nowhere);
+        match &out[0].verdict {
+            Rehearsal::Blocked(why) => assert!(why.contains("before rollback support"), "{why}"),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn only_the_newest_committed_candidates_are_tried_and_failed_ones_are_not() {
+        let mut failed = rec("tx-4", PlanAction::Install, vec![pkg("a", "1", None)]);
+        failed.status = TxStatus::Failed;
+        let history = vec![
+            rec("tx-1", PlanAction::Install, vec![pkg("a", "1", None)]),
+            rec("tx-2", PlanAction::Install, vec![pkg("b", "1", None)]),
+            rec("tx-3", PlanAction::Install, vec![pkg("c", "1", None)]),
+            failed,
+        ];
+        let out = rehearse(
+            &history,
+            2,
+            &at(&[("a", "1"), ("b", "1"), ("c", "1")]),
+            &nowhere,
+        );
+        let ids: Vec<&str> = out.iter().map(|r| r.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            vec!["tx-3", "tx-2"],
+            "newest first, the failed one skipped"
+        );
+        // undoing an install is a removal: no package file is needed
+        assert!(out.iter().all(|r| r.verdict == Rehearsal::Ready));
+    }
+
+    #[test]
+    fn a_transaction_already_reversed_is_not_rehearsed() {
+        let mut undo = rec(
+            "tx-2",
+            PlanAction::Downgrade,
+            vec![pkg("foo", "1", Some("2"))],
+        );
+        undo.rollback_of = Some("tx-1".into());
+        let history = vec![
+            rec(
+                "tx-1",
+                PlanAction::Upgrade,
+                vec![pkg("foo", "2", Some("1"))],
+            ),
+            undo,
+        ];
+        let out = rehearse(&history, 5, &at(&[("foo", "1")]), &nowhere);
+        assert!(out.iter().all(|r| r.id != "tx-1"), "{out:?}");
     }
 
     #[test]

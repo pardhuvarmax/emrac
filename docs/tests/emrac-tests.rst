@@ -22,7 +22,7 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 834
+     - 847
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 71
@@ -31,9 +31,9 @@ Totals
      - 35
    * - **Automated total**
      -
-     - **940**
+     - **953**
 
-emrac-core library (834)
+emrac-core library (847)
 ------------------------
 
 ``advisor::tests`` (9)
@@ -345,7 +345,7 @@ emrac-core library (834)
 * ``why_prefers_the_shortest_chain``
 * ``why_survives_cycles``
 
-``doctor::tests`` (28)
+``doctor::tests`` (32)
 ~~~~~~~~~~~~~~~~~~~~~~
 
 * ``a_cut_off_transaction_is_a_warning_with_the_recover_fix``
@@ -356,6 +356,7 @@ emrac-core library (834)
 * ``a_lock_is_only_stale_when_no_pacman_is_running``
 * ``a_rolled_back_repository_is_a_warning_and_the_db_backup_row_tells_none_from_some``
 * ``a_stale_list_with_upgrades_says_there_are_probably_more``
+* ``an_older_transaction_that_cannot_be_undone_is_only_a_note``
 * ``caches_orphans_pins_history_are_reported_when_there_is_something_to_say``
 * ``config_problems``
 * ``databases_older_than_a_week_warn``
@@ -375,7 +376,10 @@ emrac-core library (834)
 * ``the_ledger_watch_check_reports_each_state``
 * ``the_report_is_markdown_with_every_check_and_its_detail``
 * ``the_sandbox_check_reflects_bwrap_and_the_limits``
+* ``undo_is_said_to_work_when_the_last_transactions_can_be_undone``
+* ``undo_that_would_refuse_the_newest_transaction_is_a_warning_with_the_reason``
 * ``unmet_dependencies_are_a_problem_with_the_pairs_listed_and_capped``
+* ``with_no_transactions_there_is_no_undo_line``
 
 ``downgrade::tests`` (6)
 ~~~~~~~~~~~~~~~~~~~~~~~~
@@ -848,12 +852,20 @@ emrac-core library (834)
 * ``database_times_are_read_from_the_files``
 * ``marks_only_rise``
 
-``rollback::tests`` (27)
+``rollback::tests`` (36)
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
 * ``a_failed_rollback_does_not_count_as_rolled_back``
+* ``a_package_installed_from_a_file_is_never_looked_for_in_the_archive``
 * ``a_purge_is_undone_by_reinstalling_with_a_note_about_lost_config``
+* ``a_record_from_before_rollback_support_is_a_block_with_its_reason``
+* ``a_rehearsal_blocks_a_package_that_came_from_a_file_when_its_old_file_is_gone``
+* ``a_rehearsal_is_ready_when_the_old_files_are_here``
 * ``a_reversed_transaction_cannot_be_reversed_again``
+* ``a_transaction_already_reversed_is_not_rehearsed``
+* ``a_transaction_nothing_of_which_is_left_has_nothing_to_undo``
+* ``an_aur_package_whose_file_is_gone_blocks_the_undo``
+* ``an_official_package_whose_file_is_gone_needs_a_download``
 * ``archive_is_never_asked_about_aur_packages``
 * ``archive_is_used_only_for_files_missing_locally``
 * ``aur_versions_are_not_compared_since_rpc_metadata_can_differ_from_the_build``
@@ -865,6 +877,7 @@ emrac-core library (834)
 * ``nothing_applicable_gives_an_empty_plan_not_an_error``
 * ``nothing_from_the_archive_means_missing_and_an_unreachable_archive_is_an_error``
 * ``old_upgrade_records_without_previous_versions_are_refused``
+* ``only_the_newest_committed_candidates_are_tried_and_failed_ones_are_not``
 * ``package_file_matching_is_exact``
 * ``packages_no_longer_in_post_state_are_skipped_with_a_reason``
 * ``redoing_a_downgrade_upgrades_again_from_the_newer_file``

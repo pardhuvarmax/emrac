@@ -148,6 +148,8 @@ pub struct DoctorInputs {
     /// Parts of the local file policy that are not in effect, and why.
     pub policy_drift: Vec<String>,
     pub recent_failed_transactions: Vec<String>,
+    /// The newest committed transactions tried against `undo` (newest first), without the network.
+    pub undo_rehearsal: Vec<crate::rollback::Rehearsed>,
     /// AUR packages broken by a library or language update (u19), and the
     /// ones that may be.
     pub stale_broken: Vec<String>,
@@ -801,6 +803,80 @@ pub fn evaluate(i: &DoctorInputs) -> DoctorReport {
         );
     }
 
+    // Could the newest transactions still be undone? Said now, not when it is needed.
+    if let Some(newest) = i.undo_rehearsal.first() {
+        use crate::rollback::Rehearsal;
+        let word = |r: &crate::rollback::Rehearsed| {
+            let action = match r.action {
+                crate::plan::PlanAction::Install => "install",
+                crate::plan::PlanAction::Remove => "remove",
+                crate::plan::PlanAction::Purge => "purge",
+                crate::plan::PlanAction::Upgrade => "upgrade",
+                crate::plan::PlanAction::Downgrade => "downgrade",
+                crate::plan::PlanAction::Reinstall => "reinstall",
+            };
+            format!(
+                "{} ({action}, {})",
+                r.id,
+                plural(r.packages, "package", "packages")
+            )
+        };
+        let blocked: Vec<String> = i
+            .undo_rehearsal
+            .iter()
+            .filter_map(|r| match &r.verdict {
+                Rehearsal::Blocked(why) => Some(format!("{}: {why}", word(r))),
+                _ => None,
+            })
+            .collect();
+        let downloads = i
+            .undo_rehearsal
+            .iter()
+            .filter(|r| matches!(r.verdict, Rehearsal::NeedsDownload(_)))
+            .count();
+        let total = i.undo_rehearsal.len();
+        let newest_blocked = matches!(newest.verdict, Rehearsal::Blocked(_));
+        checks.push(if newest_blocked {
+            check(
+                "undo",
+                "Undo",
+                Status::Warning,
+                format!(
+                    "`emrac undo` would refuse the last transaction, {}",
+                    newest.id
+                ),
+            )
+            .detail(listed(&blocked))
+        } else if !blocked.is_empty() {
+            check(
+                "undo",
+                "Undo",
+                Status::Note,
+                format!(
+                    "{} of the last {} can no longer be undone",
+                    plural(blocked.len(), "transaction", "transactions"),
+                    total
+                ),
+            )
+            .detail(listed(&blocked))
+        } else {
+            let tail = if downloads > 0 {
+                format!(" ({downloads} would fetch package files first)")
+            } else {
+                String::new()
+            };
+            check(
+                "undo",
+                "Undo",
+                Status::Ok,
+                format!(
+                    "the last {} can still be undone from this machine{tail}",
+                    plural(total, "transaction", "transactions")
+                ),
+            )
+        });
+    }
+
     // The history's hash chain.
     if let Some(h) = &i.history {
         let mut c = match &h.problem {
@@ -1450,6 +1526,77 @@ mod tests {
         let checks = evaluate(&i);
         let c = one(&checks, "policy");
         assert_eq!(c.fix.as_deref(), Some("emrac policy apply"));
+    }
+
+    fn rehearsed(id: &str, verdict: crate::rollback::Rehearsal) -> crate::rollback::Rehearsed {
+        crate::rollback::Rehearsed {
+            id: id.into(),
+            action: crate::plan::PlanAction::Upgrade,
+            packages: 2,
+            verdict,
+        }
+    }
+
+    #[test]
+    fn undo_is_said_to_work_when_the_last_transactions_can_be_undone() {
+        use crate::rollback::Rehearsal::*;
+        let mut i = healthy();
+        i.undo_rehearsal = vec![
+            rehearsed("tx-3", Ready),
+            rehearsed("tx-2", NeedsDownload(vec!["foo 1".into()])),
+            rehearsed("tx-1", NothingLeft),
+        ];
+        let report = evaluate(&i);
+        let c = one(&report, "undo");
+        assert_eq!(c.status, Status::Ok);
+        assert!(c.summary.contains("last 3 transactions"), "{}", c.summary);
+        assert!(c.summary.contains("1 would fetch"), "{}", c.summary);
+    }
+
+    #[test]
+    fn undo_that_would_refuse_the_newest_transaction_is_a_warning_with_the_reason() {
+        use crate::rollback::Rehearsal::*;
+        let mut i = healthy();
+        i.undo_rehearsal = vec![
+            rehearsed(
+                "tx-5",
+                Blocked("package files that are no longer on this machine: emrac 0.3.0-1".into()),
+            ),
+            rehearsed("tx-4", Ready),
+        ];
+        let report = evaluate(&i);
+        let c = one(&report, "undo");
+        assert_eq!(c.status, Status::Warning);
+        assert!(c.summary.contains("tx-5"), "{}", c.summary);
+        assert!(
+            c.detail.iter().any(|l| l.contains("emrac 0.3.0-1")),
+            "{:?}",
+            c.detail
+        );
+    }
+
+    #[test]
+    fn an_older_transaction_that_cannot_be_undone_is_only_a_note() {
+        use crate::rollback::Rehearsal::*;
+        let mut i = healthy();
+        i.undo_rehearsal = vec![
+            rehearsed("tx-5", Ready),
+            rehearsed("tx-4", Blocked("it was recorded before rollback support, so the versions to go back to are unknown".into())),
+        ];
+        let report = evaluate(&i);
+        let c = one(&report, "undo");
+        assert_eq!(c.status, Status::Note);
+        assert!(
+            c.summary.contains("1 transaction of the last 2"),
+            "{}",
+            c.summary
+        );
+    }
+
+    #[test]
+    fn with_no_transactions_there_is_no_undo_line() {
+        let report = evaluate(&healthy());
+        assert!(report.checks.iter().all(|c| c.id != "undo"));
     }
 
     #[test]

@@ -2709,6 +2709,20 @@ impl Sources {
         })
     }
 
+    /// The newest `last` committed transactions, each tried against `undo`
+    /// without doing anything and without the network (see `rollback::rehearse`).
+    pub fn rehearse_undo(&self, last: usize) -> Vec<rollback::Rehearsed> {
+        let Ok(history) = History::all() else {
+            return Vec::new();
+        };
+        let Ok(cache_dirs) = self.pacman.cache_dirs() else {
+            return Vec::new();
+        };
+        let installed = |name: &str| self.alpm.installed_version(name);
+        let find_file = |name: &str, version: &str| self.locate_file(&cache_dirs, name, version);
+        rollback::rehearse(&history, last, &installed, &find_file)
+    }
+
     /// A package file for exactly `name`/`version` already on this machine:
     /// pacman's cache, the AUR build dir, or emrac's archive cache.
     fn locate_file(&self, cache_dirs: &[PathBuf], name: &str, version: &str) -> Option<PathBuf> {
@@ -3660,6 +3674,7 @@ impl Sources {
             stale_diversions,
             policy_drift,
             recent_failed_transactions,
+            undo_rehearsal: self.rehearse_undo(5),
             stale_broken,
             stale_binary,
             stale_maybe,

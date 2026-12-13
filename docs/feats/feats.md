@@ -19,9 +19,9 @@ State of the tree: release `r3` plus the update slices `u1` to `u33` after it. B
 
 | Section | Built | Partial | Specified | Idea | Research | Not planned | Total |
 |---|---|---|---|---|---|---|---|
-| 1. Built: what works today | 76 | 0 | 0 | 0 | 0 | 0 | 76 |
+| 1. Built: what works today | 77 | 0 | 0 | 0 | 0 | 0 | 77 |
 | 2. The specification (SPEC.md): catalogue and signature features | 5 | 34 | 17 | 0 | 0 | 0 | 56 |
-| 3. Ideas from additions.md (A, B, C) | 15 | 7 | 0 | 17 | 0 | 0 | 39 |
+| 3. Ideas from additions.md (A, B, C) | 16 | 7 | 0 | 16 | 0 | 0 | 39 |
 | 4. Ideas from ideas.md | 11 | 11 | 1 | 33 | 0 | 0 | 56 |
 | 5. Wandrover: cross-distribution package resolution | 0 | 0 | 0 | 9 | 0 | 0 | 9 |
 | 6. Self-management service (Emrac-SMS) | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
@@ -31,7 +31,7 @@ State of the tree: release `r3` plus the update slices `u1` to `u33` after it. B
 | 10. Research programme (REA, containers, other package managers) | 1 | 1 | 0 | 20 | 9 | 0 | 31 |
 | 11. Newer ideas (not yet in the other documents) | 4 | 2 | 0 | 25 | 0 | 0 | 31 |
 | 12. Decided against, or far future | 0 | 0 | 0 | 0 | 0 | 3 | 3 |
-| **All** | **118** | **61** | **19** | **132** | **9** | **3** | **342** |
+| **All** | **120** | **61** | **19** | **131** | **9** | **3** | **343** |
 
 Some features appear in more than one section (soak time, the offline bundle, Wandrover's migration mode); each section counts its own rows.
 
@@ -214,7 +214,7 @@ Numbers are the ones in `additions.md`. Part C items are the ones a package mana
 | A5 Update risk rating | Built | LOW/MEDIUM/HIGH by what the transaction touches and unread news. | r2 u20 |
 | A6 Staged upgrades | Idea | Split a big upgrade into ordered groups so a failure stops early. | `additions.md` |
 | A7 Restart and reboot advisor | Built | After a transaction: reboot needed, services to restart. | r2 u20 (`report`) |
-| A8 Rollback rehearsal | Idea | `doctor --rollback-test`: prove a restore would work before you need it. |  |
+| A8 Rollback rehearsal | Built | A line in `doctor`: the newest five committed transactions tried against the planner `undo` uses, without running it or using the network: ready, would fetch files, nothing left, or refused and why. | r3 u35; `docs/plan/r3/u35-undo-rehearsal.md` |
 | A9 Stray file scanner | Built | `emrac strays`: files under `/usr` and `/opt` that no package owns (pacman's own file lists), directories collapsed, each group with a clue to where it came from (pip, npm, gem, a package's directory, `/usr/local`), generated files left out. Read only. | r3 u25; `docs/plan/r3/u25-strays-linkcheck.md` |
 | A10 Config drift report | Partial | `.pacnew` handling and previews exist; a report of how `/etc` differs from package defaults does not. | u27, r3 u5 |
 | A11 Orphan lifecycle | Idea | Grace period, recorded reason and restore instead of immediate delete (`orphans` lists today). |  |
