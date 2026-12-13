@@ -6,12 +6,6 @@ A hybrid package management platform for Arch Linux that plans, audits and recor
 
 ---
 
-<p align="center"><img src="/assets/demo.gif" alt="emrac in a terminal: search, a dry-run install, an audit that refuses a bad PKGBUILD, an upgrade plan, and emracf" width="880"></p>
-
-<p align="center"><sub>A scripted typing demo; everything it prints is real emrac output (cropped where noted).</sub></p>
-
----
-
 Status: **Slice r3** (version 0.3.0, released 2026-10-15; the release notes are in [`docs/releases/r3.md`](./docs/releases/r3.md)). r3 is r2 plus twenty updates: a history you can check, a ledger of it that only root can change, plans that cannot change under you, checks before and a report after every upgrade, AUR trust signals and the Arch news, and emrac updating itself through pacman. `r2` is in [`docs/releases/r2.md`](./docs/releases/r2.md). The core loop (`search`, `info`, `install`, `remove`, `upgrade` against the official repos and the AUR) works, with a transaction preview and confirmation before every change, audited and sandboxed AUR builds, history with rollback, health checks, and tools for config files and caches (see Highlights). Since r3: `recommend` and `explain` say whether a source build is worth it here (advice only); `stats`, `benchmark` and `timeline` tell what was built, installed and measured; `export`/`import` and `bundle` move a machine's package set and its offline packages around; `mirrors` ranks your mirrors from a history; the Package Advisor speaks up under a big plan; `man`, `docs`, `bug-report` and friends; and on a terminal a redesigned look (marks, boxes, tables, themes, optional animations: `clui.animations active`, `emrac ui` shows it all). Still missing: the TUI, build profiles, and most of `SPEC.md` Part IV.
 
 | Area | Commands |
@@ -55,6 +49,10 @@ Every image is a real run of emrac, grouped; click one for the full size. The si
 **Know your system, and the look.** Left: `emrac perfmark` (how fast emrac itself is; read-only, offline), `emrac deps ripgrep`, `emrac cache` and `emrac news` (critical unread items stop an upgrade). Right: `emrac emracf` (a hidden easter egg, also `emracfetch`) and `emrac ui` (the marks, boxes, tables and colours emrac uses on your terminal).
 
 <a href="/assets/screenshots/group-more.png"><img src="/assets/screenshots/group-more.png" alt="emrac perfmark, deps, cache, news, emracf and ui" width="100%"></a>
+
+**In motion.** A scripted typing demo: `search`, a dry-run `install`, `audit` refusing a bad PKGBUILD, an `upgrade` plan and `emracf`. Only the typing is scripted; everything it prints is real emrac output (cropped where noted).
+
+<p align="center"><a href="/assets/demo.gif"><img src="/assets/demo.gif" alt="emrac in a terminal: search, a dry-run install, an audit that refuses a bad PKGBUILD, an upgrade plan, and emracf" width="100%"></a></p>
 
 ### Exit codes
 
