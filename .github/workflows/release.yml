@@ -32,6 +32,8 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git fetch --no-tags origin main
           tag=${GITHUB_REF_NAME}
+          # checkout turns an annotated tag into a lightweight one; fetch the tag object itself
+          git fetch --force origin "refs/tags/$tag:refs/tags/$tag"
           [ "$(git cat-file -t "refs/tags/$tag")" = tag ] || { echo "$tag is not an annotated tag"; exit 1; }
           git merge-base --is-ancestor "$tag" origin/main || { echo "$tag is not on main"; exit 1; }
           [ -f "docs/releases/$tag.md" ] || { echo "docs/releases/$tag.md is missing"; exit 1; }
