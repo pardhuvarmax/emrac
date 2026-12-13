@@ -947,21 +947,21 @@ Tests (44)
 - `doctor_report_is_markdown_without_the_users_identity()` :1628
 - `self_check_works_without_pacman_and_fails_on_a_broken_config()` :1671
 - `self_sync_and_news_use_the_configured_source_and_keep_the_last_good_index()` :1703
-- `self_diagnose_extends_check_hides_the_home_directory_and_refuses_online_offline()` :1788
-- `self_upgrade_plans_from_the_synced_index_and_refuses_a_copy_no_package_owns()` :1822
-- `config_refresh_restyles_an_old_plain_file_and_keeps_its_values()` :1864
-- `the_test_helper_does_not_pass_makepkgs_folders_on_to_emrac()` :1904
-- `explain_needs_a_package_and_is_in_the_help()` :1921
-- `recommend_needs_a_package_and_only_source_or_binary_may_precede_it()` :1929
-- `benchmark_against_official_needs_both_flags_and_a_plain_program_name()` :1940
-- `benchmark_against_official_refuses_a_package_that_was_not_built_here()` :1968
-- `ghost_needs_a_package_and_refuses_what_is_installed_or_unknown()` :1989
-- `capsule_create_writes_a_recipe_that_show_reads_and_bad_input_is_refused()` :2015
-- `confevolve_detects_rewrites_with_a_copy_and_reverts_and_leaves_removals_alone()` :2066
-- `linkcheck_symbols_runs_and_cannot_be_combined_with_upgrade()` :2112
-- `confevolve_shows_what_a_programs_own_check_says_about_a_file()` :2122
-- `confevolve_update_needs_a_trusted_key_and_the_network_and_conflicts_with_apply()` :2147
-- `confevolve_revert_refuses_when_the_file_was_edited_since_and_the_log_lists_changes()` :2174
+- `self_diagnose_extends_check_hides_the_home_directory_and_refuses_online_offline()` :1790
+- `self_upgrade_plans_from_the_synced_index_and_refuses_a_copy_no_package_owns()` :1824
+- `config_refresh_restyles_an_old_plain_file_and_keeps_its_values()` :1867
+- `the_test_helper_does_not_pass_makepkgs_folders_on_to_emrac()` :1907
+- `explain_needs_a_package_and_is_in_the_help()` :1924
+- `recommend_needs_a_package_and_only_source_or_binary_may_precede_it()` :1932
+- `benchmark_against_official_needs_both_flags_and_a_plain_program_name()` :1943
+- `benchmark_against_official_refuses_a_package_that_was_not_built_here()` :1971
+- `ghost_needs_a_package_and_refuses_what_is_installed_or_unknown()` :1992
+- `capsule_create_writes_a_recipe_that_show_reads_and_bad_input_is_refused()` :2018
+- `confevolve_detects_rewrites_with_a_copy_and_reverts_and_leaves_removals_alone()` :2069
+- `linkcheck_symbols_runs_and_cannot_be_combined_with_upgrade()` :2115
+- `confevolve_shows_what_a_programs_own_check_says_about_a_file()` :2125
+- `confevolve_update_needs_the_network_and_a_feed_and_conflicts_with_apply()` :2150
+- `confevolve_revert_refuses_when_the_file_was_edited_since_and_the_log_lists_changes()` :2185
 
 Test helpers (17)
 

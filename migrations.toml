@@ -1,0 +1,95 @@
+# The emrac migration-rules feed. Signed; emrac uses it only when the signature is by the key you trust.
+serial = 1
+
+# Settings that a package removed or renamed, checked against the project's own record.
+# `since` is the version that made the change; a rule applies at that version and above.
+
+[[rule]]
+package = "pacman"
+since = "4.1.0"
+files = ["/etc/pacman.conf"]
+key = "SyncFirst"
+kind = "removed"
+note = "pacman ignores SyncFirst; the line can be deleted."
+link = "https://lists.archlinux.org/archives/list/pacman-dev@lists.archlinux.org/thread/AGQEPTZF2LFEYQ3HYRX7RG25IAHKCWBE"
+
+[[rule]]
+package = "pacman"
+since = "6.0.0"
+files = ["/etc/pacman.conf"]
+key = "TotalDownload"
+kind = "removed"
+note = "the total download progress is always shown; the option does nothing and can be deleted."
+link = "https://lists.archlinux.org/pipermail/pacman-dev/2021-April/024990.html"
+
+# Hyprland. Source: the official v0.53.0 release notes, "Breaking Changes" (read in full).
+# The notes do not say whether the replacements behave the same, so these are findings for a
+# person, never rewrites. The config file path is the default one; it was not on the official
+# pages that were read.
+[[rule]]
+package = "hyprland"
+since = "0.53.0"
+files = ["~/.config/hypr/hyprland.conf"]
+key = "windowrulev2"
+kind = "judgement"
+note = "0.53.0 notes: 'Windowrule syntax has been completely overhauled'; the notes do not name windowrulev2, so check this rule against the wiki's Window Rules page."
+link = "https://github.com/hyprwm/Hyprland/releases/tag/v0.53.0"
+
+[[rule]]
+package = "hyprland"
+since = "0.53.0"
+files = ["~/.config/hypr/hyprland.conf", "~/.config/hypr/hyprland.lua"]
+key = "new_window_takes_over_fullscreen"
+kind = "judgement"
+note = "0.53.0 notes: misc:on_focus_under_fullscreen replaces misc:new_window_takes_over_fullscreen; whether the values mean the same is not stated."
+link = "https://github.com/hyprwm/Hyprland/releases/tag/v0.53.0"
+
+[[rule]]
+package = "hyprland"
+since = "0.53.0"
+files = ["~/.config/hypr/hyprland.conf", "~/.config/hypr/hyprland.lua"]
+key = "inherit_fullscreen"
+kind = "judgement"
+note = "0.53.0 notes: misc:on_focus_under_fullscreen replaces master:inherit_fullscreen (matched by name in any section; only the master one is meant); whether the values mean the same is not stated."
+link = "https://github.com/hyprwm/Hyprland/releases/tag/v0.53.0"
+
+# What the program itself says about a file. Seen run on a file with a removed and an unknown
+# option: pacman-conf warns "directive 'SyncFirst' ... not recognized" (and exits 0); sshd -t
+# prints "Deprecated option" and "Bad configuration option" with the line.
+[[verifier]]
+package = "pacman"
+files = ["/etc/pacman.conf"]
+command = ["pacman-conf", "--config", "{file}"]
+note = "pacman's own reading of the file"
+
+[[verifier]]
+package = "openssh"
+files = ["/etc/ssh/sshd_config"]
+command = ["sshd", "-t", "-f", "{file}"]
+note = "sshd's own test of the file"
+
+# Seen run through `emrac ghost` on Hyprland 0.57.2, Sway 1.12 and nginx 1.30.8, inside the same read-only,
+# no-network sandbox emrac uses. Hyprland 0.57 reads a Lua config (`hyprland.lua`); its checker said
+# "unknown config key 'misc.new_window_takes_over_fullscreen'" and Lua errors with file:line, and its
+# debug line "User-specified config location" names the file on every run. Sway prints "Error on line N
+# ... (FILE)". nginx names the file on success ("syntax is ok") and on any failure ("test failed"), so
+# those lines are ignored and only "[emerg] ... in FILE:LINE" lines count.
+[[verifier]]
+package = "hyprland"
+files = ["~/.config/hypr/hyprland.lua"]
+command = ["Hyprland", "--verify-config", "-c", "{file}"]
+ignore = ["User-specified config location"]
+note = "Hyprland's own check of its config"
+
+[[verifier]]
+package = "sway"
+files = ["~/.config/sway/config"]
+command = ["sway", "-C", "-c", "{file}"]
+note = "Sway's own check of its config"
+
+[[verifier]]
+package = "nginx"
+files = ["/etc/nginx/nginx.conf"]
+command = ["nginx", "-t", "-c", "{file}"]
+ignore = ["syntax is ok", "test failed", "test is successful"]
+note = "nginx's own test of its config (included files are not named in its messages about this one)"

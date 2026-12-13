@@ -55,7 +55,7 @@ Until that is done the environment exists without a reviewer and the run does no
 
 Releases are always signed once emrac has a release key built in. The index (`releases.json.asc`) and the rules feed (`migrations.toml.asc`) are signed by that key in the pipeline, after your approval, and emrac checks them against a copy of the public key inside the binary.
 
-One-time setup (the key never leaves your hands except as a GitHub secret):
+The key exists: fingerprint `694F740987F3AC93866B1C40051CEA2E7380B04A`, made on 2026-12-14, with its passphrase in `~/.local/share/emrac-release/` on the maintainer's machine and both as repository secrets. Back that directory and the key (`gpg --armor --export-secret-keys`) up somewhere safe: losing them means a new key and a new release that trusts it. The setup, as it was done (the key never leaves your hands except as a GitHub secret):
 
 ```sh
 gpg --quick-gen-key "emrac releases <you@example.org>" ed25519 sign never   # give it a passphrase

@@ -1500,7 +1500,7 @@ emrac command line, integration tests (44)
 * ``confevolve_detects_rewrites_with_a_copy_and_reverts_and_leaves_removals_alone``
 * ``confevolve_revert_refuses_when_the_file_was_edited_since_and_the_log_lists_changes``
 * ``confevolve_shows_what_a_programs_own_check_says_about_a_file``
-* ``confevolve_update_needs_a_trusted_key_and_the_network_and_conflicts_with_apply``
+* ``confevolve_update_needs_the_network_and_a_feed_and_conflicts_with_apply``
 * ``config_refresh_restyles_an_old_plain_file_and_keeps_its_values``
 * ``config_round_trip_and_errors``
 * ``doctor_report_is_markdown_without_the_users_identity``

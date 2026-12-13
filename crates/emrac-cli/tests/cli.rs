@@ -1702,6 +1702,8 @@ fn self_check_works_without_pacman_and_fails_on_a_broken_config() {
 #[test]
 fn self_sync_and_news_use_the_configured_source_and_keep_the_last_good_index() {
     let home = Home::new("selfsync");
+    // these indexes are not signed: releases are always signed unless you say otherwise
+    home.run(&["config", "set", "self.allow_unsigned", "true"]);
     let sha = "a20701e9d20b4a677c1dc1c6333682d09f7f5c65a3c0afad26396630bf1a6c40";
     let index = |extra: &str| {
         format!(
@@ -1821,6 +1823,7 @@ fn self_diagnose_extends_check_hides_the_home_directory_and_refuses_online_offli
 #[test]
 fn self_upgrade_plans_from_the_synced_index_and_refuses_a_copy_no_package_owns() {
     let home = Home::new("selfup");
+    home.run(&["config", "set", "self.allow_unsigned", "true"]);
     let sha = "a20701e9d20b4a677c1dc1c6333682d09f7f5c65a3c0afad26396630bf1a6c40";
     let src = home.0.join("releases.json");
     write(
@@ -2144,20 +2147,28 @@ fn confevolve_shows_what_a_programs_own_check_says_about_a_file() {
 }
 
 #[test]
-fn confevolve_update_needs_a_trusted_key_and_the_network_and_conflicts_with_apply() {
+fn confevolve_update_needs_the_network_and_a_feed_and_conflicts_with_apply() {
     let home = Home::new("conffeed");
-    // no key named: the feed is not fetched
-    let out = home.run(&["confevolve", "--update"]);
-    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
-    assert!(stderr(&out).contains("signing_key"), "{}", stderr(&out));
-    // offline with a key: nothing is fetched
+    // emrac has its own release key, so no key needs naming; where the feed is a file that does
+    // not exist, nothing is stored and the reason is said
     let dir = home.0.join(".config/emrac");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
         dir.join("config.toml"),
-        "[self]\nsigning_key = \"0123456789ABCDEF0123456789ABCDEF01234567\"\n",
+        format!(
+            "[self]\nsource = \"file://{}/nowhere/releases.json\"\n",
+            home.0.display()
+        ),
     )
     .unwrap();
+    let out = home.run(&["confevolve", "--update"]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(stderr(&out).contains("migrations.toml"), "{}", stderr(&out));
+    assert!(
+        !home.0.join(".local/share/emrac/migrations-feed").exists(),
+        "nothing stored"
+    );
+    // offline: nothing is fetched
     let out = home.run(&["confevolve", "--update", "--offline"]);
     assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
     assert!(stderr(&out).contains("offline"), "{}", stderr(&out));
