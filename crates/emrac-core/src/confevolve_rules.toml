@@ -35,7 +35,7 @@ link = "https://github.com/hyprwm/Hyprland/releases/tag/v0.53.0"
 [[rule]]
 package = "hyprland"
 since = "0.53.0"
-files = ["~/.config/hypr/hyprland.conf"]
+files = ["~/.config/hypr/hyprland.conf", "~/.config/hypr/hyprland.lua"]
 key = "new_window_takes_over_fullscreen"
 kind = "judgement"
 note = "0.53.0 notes: misc:on_focus_under_fullscreen replaces misc:new_window_takes_over_fullscreen; whether the values mean the same is not stated."
@@ -44,7 +44,7 @@ link = "https://github.com/hyprwm/Hyprland/releases/tag/v0.53.0"
 [[rule]]
 package = "hyprland"
 since = "0.53.0"
-files = ["~/.config/hypr/hyprland.conf"]
+files = ["~/.config/hypr/hyprland.conf", "~/.config/hypr/hyprland.lua"]
 key = "inherit_fullscreen"
 kind = "judgement"
 note = "0.53.0 notes: misc:on_focus_under_fullscreen replaces master:inherit_fullscreen (matched by name in any section; only the master one is meant); whether the values mean the same is not stated."
@@ -64,3 +64,29 @@ package = "openssh"
 files = ["/etc/ssh/sshd_config"]
 command = ["sshd", "-t", "-f", "{file}"]
 note = "sshd's own test of the file"
+
+# Seen run through `emrac ghost` on Hyprland 0.57.2, Sway 1.12 and nginx 1.30.8, inside the same read-only,
+# no-network sandbox emrac uses. Hyprland 0.57 reads a Lua config (`hyprland.lua`); its checker said
+# "unknown config key 'misc.new_window_takes_over_fullscreen'" and Lua errors with file:line, and its
+# debug line "User-specified config location" names the file on every run. Sway prints "Error on line N
+# ... (FILE)". nginx names the file on success ("syntax is ok") and on any failure ("test failed"), so
+# those lines are ignored and only "[emerg] ... in FILE:LINE" lines count.
+[[verifier]]
+package = "hyprland"
+files = ["~/.config/hypr/hyprland.lua"]
+command = ["Hyprland", "--verify-config", "-c", "{file}"]
+ignore = ["User-specified config location"]
+note = "Hyprland's own check of its config"
+
+[[verifier]]
+package = "sway"
+files = ["~/.config/sway/config"]
+command = ["sway", "-C", "-c", "{file}"]
+note = "Sway's own check of its config"
+
+[[verifier]]
+package = "nginx"
+files = ["/etc/nginx/nginx.conf"]
+command = ["nginx", "-t", "-c", "{file}"]
+ignore = ["syntax is ok", "test failed", "test is successful"]
+note = "nginx's own test of its config (included files are not named in its messages about this one)"

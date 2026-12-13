@@ -46,6 +46,10 @@ pub struct Verifier {
     pub command: Vec<String>,
     #[serde(default)]
     pub note: String,
+    /// Output lines that contain any of these are not findings (a checker that names the file
+    /// in a success line, or in a debug line).
+    #[serde(default)]
+    pub ignore: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -133,6 +137,13 @@ impl Verifier {
             if !ok {
                 return bad(format!("'{f}' is not an absolute path or one under ~/"));
             }
+        }
+        if self
+            .ignore
+            .iter()
+            .any(|i| i.is_empty() || i.len() > 80 || i.contains('\0'))
+        {
+            return bad("an ignore text must be 1 to 80 characters".into());
         }
         Ok(())
     }
@@ -356,11 +367,11 @@ pub fn sandbox_available() -> bool {
 
 /// The output lines that name `file`: a checker's unrelated complaints (a missing host key) are not
 /// about the file and are left out.
-pub fn lines_about(output: &str, file: &Path) -> Vec<String> {
+pub fn lines_about(output: &str, file: &Path, ignore: &[String]) -> Vec<String> {
     let f = file.display().to_string();
     output
         .lines()
-        .filter(|l| l.contains(&f))
+        .filter(|l| l.contains(&f) && !ignore.iter().any(|i| l.contains(i.as_str())))
         .map(|l| l.trim().to_string())
         .collect()
 }
@@ -416,7 +427,7 @@ pub fn run_verifier(
         out.join().unwrap_or_default(),
         err.join().unwrap_or_default()
     );
-    Some(lines_about(&text, file))
+    Some(lines_about(&text, file, &verifier.ignore))
 }
 
 /// All checks: for each verifier whose package is installed and each of its files that exists,
@@ -604,6 +615,7 @@ mod tests {
             files: vec!["/etc/foo.conf".into()],
             command: command.iter().map(|s| s.to_string()).collect(),
             note: String::new(),
+            ignore: Vec::new(),
         }
     }
 
@@ -650,10 +662,10 @@ mod tests {
     fn only_the_lines_that_name_the_file_are_kept() {
         let out = "pacman: warning: config file /etc/p.conf, line 2: directive 'SyncFirst' not recognized\nsshd: no hostkeys available\n  /etc/p.conf: line 9: Bad option  \n";
         assert_eq!(
-            lines_about(out, Path::new("/etc/p.conf")),
+            lines_about(out, Path::new("/etc/p.conf"), &[]),
             ["pacman: warning: config file /etc/p.conf, line 2: directive 'SyncFirst' not recognized", "/etc/p.conf: line 9: Bad option"]
         );
-        assert!(lines_about("", Path::new("/etc/p.conf")).is_empty());
+        assert!(lines_about("", Path::new("/etc/p.conf"), &[]).is_empty());
     }
 
     #[test]
@@ -793,5 +805,24 @@ mod tests {
             scan(&rules, Path::new("/h"), &|_: &str| None, &read).is_empty(),
             "not installed"
         );
+    }
+
+    #[test]
+    fn lines_a_verifier_says_to_ignore_are_not_findings() {
+        let out = "nginx: the configuration file /e/n.conf syntax is ok\n[emerg] unknown directive \"x\" in /e/n.conf:3\nnginx: configuration file /e/n.conf test failed\nDEBUG: User-specified config location: '/e/n.conf'\n";
+        let ignore: Vec<String> = [
+            "syntax is ok",
+            "test failed",
+            "User-specified config location",
+        ]
+        .map(String::from)
+        .to_vec();
+        assert_eq!(
+            lines_about(out, Path::new("/e/n.conf"), &ignore),
+            ["[emerg] unknown directive \"x\" in /e/n.conf:3"]
+        );
+        assert_eq!(lines_about(out, Path::new("/e/n.conf"), &[]).len(), 4);
+        let long = format!("[[verifier]]\npackage = \"foo\"\nfiles = [\"/etc/f\"]\ncommand = [\"foo\", \"{{file}}\"]\nignore = [\"{}\"]\n", "x".repeat(81));
+        assert!(parse_all(&long).is_err());
     }
 }

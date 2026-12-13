@@ -53,7 +53,7 @@ to follow upstream without guessing from release-note prose:
 
 1. **Verifiers** — the program's own check is upstream's statement of what this version no longer
    accepts. A declarative table maps a package to a check command and the config file it reads
-   (`Hyprland --verify-config`, `sway -C`, `nginx -t`, `sshd -t`, `pacman-conf`). `confevolve` runs
+   (`Hyprland --verify-config -c FILE` (Hyprland 0.57 reads `hyprland.lua`), `sway -C -c FILE`, `nginx -t -c FILE`, `sshd -t -f FILE`, `pacman-conf --config FILE`; each was seen run, the last three on files with a bad option; a verifier can list `ignore` texts for lines that name the file without being a finding). `confevolve` runs
    it only inside bubblewrap (`--ro-bind / /`, private `/dev`, `--unshare-net`; without `bwrap` the check is skipped and the output says so), with a clean environment, a timeout, output capped, the
    user's own file only, and shows the program's errors verbatim (defanged) with file and line.
    Nothing is rewritten from a verifier's output. A package with no checker (Waybar) uses rules.

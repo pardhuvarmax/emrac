@@ -22,7 +22,7 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 911
+     - 912
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 71
@@ -31,9 +31,9 @@ Totals
      - 43
    * - **Automated total**
      -
-     - **1025**
+     - **1026**
 
-emrac-core library (911)
+emrac-core library (912)
 ------------------------
 
 ``abi::tests`` (8)
@@ -335,7 +335,7 @@ emrac-core library (911)
 * ``the_serial_must_be_there_and_positive``
 * ``without_a_trusted_key_nothing_is_fetched_or_used``
 
-``confevolve::tests`` (16)
+``confevolve::tests`` (17)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 * ``a_checker_is_run_with_the_file_and_its_complaints_about_it_come_back``
@@ -348,6 +348,7 @@ emrac-core library (911)
 * ``checks_skip_packages_that_are_not_installed_and_files_that_are_missing``
 * ``findings_name_the_file_and_line_and_follow_the_installed_version``
 * ``inside_the_sandbox_a_checker_cannot_write_to_the_users_files``
+* ``lines_a_verifier_says_to_ignore_are_not_findings``
 * ``only_the_lines_that_name_the_file_are_kept``
 * ``the_command_names_the_file_and_the_sandbox_cuts_the_network``
 * ``the_shipped_hyprland_rules_find_the_options_the_053_notes_name``
