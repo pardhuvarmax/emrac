@@ -1190,6 +1190,10 @@ pub enum Commands {
         /// self.signing_key; `self sync` does this too)
         #[arg(long, conflicts_with_all = ["apply", "revert"])]
         update: bool,
+
+        /// List what emrac has rewritten and reverted
+        #[arg(long, conflicts_with_all = ["apply", "revert", "update"])]
+        log: bool,
     },
 
     /// An environment as a recipe of exact packages, rebuilt as a private root

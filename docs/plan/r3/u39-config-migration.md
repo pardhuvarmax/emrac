@@ -35,7 +35,7 @@ section; a rule that must be per-section is not expressible yet and is said so b
 **Detect, then propose.** The default run changes nothing. `--apply` shows, for each file, the
 lines that would change (old and new), asks, copies the file to `FILE.emrac-before-confevolve`,
 writes the new text beside the file and renames it into place keeping the mode, and records
-nothing else. `--revert FILE` restores that copy. A file the user cannot write (everything in
+nothing else. `--revert FILE` restores that copy, and only when the file is still exactly as the rewrite left it (its SHA-256 is in the log, `confevolve --log`); an edit made since is never discarded. A file the user cannot write (everything in
 `/etc`) is reported only, with the note that it needs root: emrac does not elevate for this.
 `removed` and `judgement` findings are never rewritten: deleting a setting is a decision.
 
@@ -66,19 +66,23 @@ to follow upstream without guessing from release-note prose:
    strictly as a shipped one, and nothing is stored unless all of it passes. The signature is checked
    again on **every load**, so a stored file changed on disk is not used. Feed rules only report or
    propose; a rewrite is still shown and confirmed. The maintainer builds it with `dev/feed.sh`
-   (`build`, `sign FINGERPRINT`): the shipped table plus a serial one higher. Drafting rules from
-   upstream releases by a scheduled job, with a human approving each one, is **not built**.
+   (`build`, `sign FINGERPRINT`): the shipped table plus a serial one higher. A weekly
+   workflow reads new upstream releases and opens an issue quoting their breaking-change lines
+   verbatim (`dev/upstream-watch.py`); it writes no rule.
 
 Rules and verifiers keep the earlier limits: declarative, validated strictly, no scripting.
 
 ## Not done
 
-- A parser per format beyond `key = value` lines (JSONC for Waybar, TOML, nginx blocks).
+- A parser per format beyond `key = value` lines (TOML, nginx blocks). A JSONC reader for Waybar is
+  left out on purpose: no Waybar breaking change has been confirmed from its own notes, so a reader
+  would have nothing to read. The upstream watcher is where one would show up first.
 - Section-aware rules, and value changes (`old = true` becoming `[new] enabled = true`).
-- Recording a rewrite in the transaction history so `undo` reverts it (the copy and `--revert` are
-  what exists); a signed feed of tables.
-- Hyprland, Sway and Waybar rules: not shipped, because their breaking changes could not be checked
-  against the projects' own notes in this slice. Anyone can add them as a user table.
+- Rewrites in the pacman transaction history for `undo`: they have their own log and a guarded
+  `--revert`, as `pacnew` does.
+- Publishing the signed feed: it needs the maintainer's signing key (`dev/feed.sh sign`).
+- Sway and Waybar rules, and Hyprland's replacement syntax (the wiki body could not be read); a
+  Sway checker is shipped, which needs no rule.
 
 ## Tests
 

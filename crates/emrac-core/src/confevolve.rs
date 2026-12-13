@@ -5,7 +5,8 @@ use std::cmp::Ordering;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 use crate::{Error, Result};
 
@@ -305,20 +306,126 @@ pub fn write_with_backup(file: &Path, new: &str) -> Result<()> {
     Ok(())
 }
 
-/// Puts the copy made before the last rewrite back.
-pub fn revert(file: &Path) -> Result<()> {
-    let backup = backup_path(file);
-    if !backup.is_file() {
+/// One rewrite or revert, as `~/.local/share/emrac/confevolve-log.jsonl` keeps it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Record {
+    /// `ce-N`.
+    pub id: String,
+    /// Unix seconds.
+    pub time: u64,
+    pub file: String,
+    /// `rewrite` or `revert`.
+    pub action: String,
+    /// SHA-256 of the file before and after this action.
+    pub before: String,
+    pub after: String,
+    /// The settings renamed (for a rewrite).
+    pub keys: Vec<String>,
+}
+
+pub fn log_path(home: &Path) -> PathBuf {
+    home.join(".local/share/emrac/confevolve-log.jsonl")
+}
+
+fn hash(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+pub fn read_log(path: &Path) -> Vec<Record> {
+    fs::read_to_string(path)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| serde_json::from_str(l).ok())
+        .collect()
+}
+
+fn append(path: &Path, record: &Record) -> Result<()> {
+    use std::io::Write;
+    let err = |e: std::io::Error| Error::Confevolve(format!("{}: {e}", path.display()));
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(err)?;
+    }
+    let mut f = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .map_err(err)?;
+    writeln!(f, "{}", serde_json::to_string(record).unwrap()).map_err(err)
+}
+
+fn next_id(records: &[Record]) -> String {
+    let n = records
+        .iter()
+        .filter_map(|r| r.id.strip_prefix("ce-")?.parse::<u64>().ok())
+        .max()
+        .unwrap_or(0);
+    format!("ce-{}", n + 1)
+}
+
+/// Writes `new` over `file` (a copy is kept beside it) and records the change in `log`.
+pub fn rewrite(file: &Path, new: &str, keys: &[String], log: &Path, now: u64) -> Result<Record> {
+    let before =
+        fs::read(file).map_err(|e| Error::Confevolve(format!("{}: {e}", file.display())))?;
+    write_with_backup(file, new)?;
+    let records = read_log(log);
+    let record = Record {
+        id: next_id(&records),
+        time: now,
+        file: file.display().to_string(),
+        action: "rewrite".into(),
+        before: hash(&before),
+        after: hash(new.as_bytes()),
+        keys: keys.to_vec(),
+    };
+    append(log, &record)?;
+    Ok(record)
+}
+
+/// Puts the copy made before the last rewrite of `file` back, only if the file is still exactly
+/// as that rewrite left it: edits made since are never silently discarded.
+pub fn revert(file: &Path, log: &Path, now: u64) -> Result<Record> {
+    let name = file.display().to_string();
+    let records = read_log(log);
+    let last = records.iter().rev().find(|r| r.file == name);
+    let Some(last) = last.filter(|r| r.action == "rewrite") else {
         return Err(Error::Confevolve(format!(
-            "there is no copy of {} from before a rewrite ({})",
-            file.display(),
+            "emrac has no rewrite of {name} to revert (the last action on it was {})",
+            last.map_or("none", |r| r.action.as_str())
+        )));
+    };
+    let now_bytes = fs::read(file).map_err(|e| Error::Confevolve(format!("{name}: {e}")))?;
+    if hash(&now_bytes) != last.after {
+        return Err(Error::Confevolve(format!(
+            "{name} has changed since emrac rewrote it ({}); reverting would discard those edits. The copy from before is {}",
+            last.id,
+            backup_path(file).display()
+        )));
+    }
+    let backup = backup_path(file);
+    let original = fs::read(&backup)
+        .map_err(|_| Error::Confevolve(format!("the copy {} is gone", backup.display())))?;
+    if hash(&original) != last.before {
+        return Err(Error::Confevolve(format!(
+            "the copy {} is not the file emrac rewrote; it is left alone",
             backup.display()
         )));
     }
-    fs::copy(&backup, file).map_err(|e| Error::Confevolve(format!("{}: {e}", file.display())))?;
-    fs::remove_file(&backup)
-        .map_err(|e| Error::Confevolve(format!("{}: {e}", backup.display())))?;
-    Ok(())
+    fs::copy(&backup, file).map_err(|e| Error::Confevolve(format!("{name}: {e}")))?;
+    let _ = fs::remove_file(&backup);
+    let record = Record {
+        id: next_id(&records),
+        time: now,
+        file: name,
+        action: "revert".into(),
+        before: last.after.clone(),
+        after: last.before.clone(),
+        keys: Vec::new(),
+    };
+    append(log, &record)?;
+    Ok(record)
 }
 
 /// What a verifier says about one file: the lines that name it.
@@ -576,7 +683,9 @@ mod tests {
         let f = d.join("c.conf");
         fs::write(&f, "old = 1\n").unwrap();
         fs::set_permissions(&f, fs::Permissions::from_mode(0o640)).unwrap();
-        write_with_backup(&f, "new = 1\n").unwrap();
+        let log = d.join("log.jsonl");
+        let rec = rewrite(&f, "new = 1\n", &["old".to_string()], &log, 10).unwrap();
+        assert_eq!((rec.id.as_str(), rec.action.as_str()), ("ce-1", "rewrite"));
         assert_eq!(fs::read_to_string(&f).unwrap(), "new = 1\n");
         assert_eq!(fs::read_to_string(backup_path(&f)).unwrap(), "old = 1\n");
         assert_eq!(
@@ -584,10 +693,26 @@ mod tests {
             0o640
         );
         assert!(!d.join("c.conf.emrac-new").exists());
-        revert(&f).unwrap();
+        let back = revert(&f, &log, 20).unwrap();
+        assert_eq!((back.id.as_str(), back.action.as_str()), ("ce-2", "revert"));
         assert_eq!(fs::read_to_string(&f).unwrap(), "old = 1\n");
         assert!(!backup_path(&f).exists());
-        assert!(revert(&f).is_err(), "nothing left to revert");
+        assert!(revert(&f, &log, 30).is_err(), "nothing left to revert");
+        assert_eq!(read_log(&log).len(), 2);
+
+        // an edit made after the rewrite is never discarded
+        rewrite(&f, "new = 1\n", &["old".to_string()], &log, 40).unwrap();
+        fs::write(&f, "new = 1\nmine = 2\n").unwrap();
+        let e = revert(&f, &log, 50).unwrap_err().to_string();
+        assert!(e.contains("changed since"), "{e}");
+        assert_eq!(fs::read_to_string(&f).unwrap(), "new = 1\nmine = 2\n");
+        // a file emrac never rewrote has nothing to revert
+        let other = d.join("other.conf");
+        fs::write(&other, "x\n").unwrap();
+        assert!(revert(&other, &log, 60)
+            .unwrap_err()
+            .to_string()
+            .contains("no rewrite"));
         let _ = fs::remove_dir_all(&d);
     }
 

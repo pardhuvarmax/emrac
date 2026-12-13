@@ -1,0 +1,23 @@
+{
+  "note": "Projects whose config changes emrac tracks. `last` is the release the watcher started from (2026-12-14): notes before it were not all read, only those named in the migration rules' own notes. `dev/upstream-watch.py --update-state` moves it after a person has read what is new.",
+  "projects": [
+    {
+      "name": "Hyprland",
+      "repo": "hyprwm/Hyprland",
+      "package": "hyprland",
+      "last": "v0.57.2"
+    },
+    {
+      "name": "Sway",
+      "repo": "swaywm/sway",
+      "package": "sway",
+      "last": "1.12"
+    },
+    {
+      "name": "Waybar",
+      "repo": "Alexays/Waybar",
+      "package": "waybar",
+      "last": "0.16.0"
+    }
+  ]
+}

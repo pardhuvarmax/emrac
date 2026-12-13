@@ -28,10 +28,10 @@ Totals
      - 71
    * - emrac command line, integration tests
      - ``crates/emrac-cli/tests``
-     - 43
+     - 44
    * - **Automated total**
      -
-     - **1026**
+     - **1027**
 
 emrac-core library (912)
 ------------------------
@@ -1470,10 +1470,10 @@ emrac command line, unit tests (71)
 * ``vulns_view_fixable_keeps_only_entries_with_a_fix_in_the_repositories``
 * ``vulns_view_hides_stale_entries_unless_asked``
 
-emrac command line, integration tests (43)
+emrac command line, integration tests (44)
 ------------------------------------------
 
-``(top level)`` (43)
+``(top level)`` (44)
 ~~~~~~~~~~~~~~~~~~~~
 
 * ``a_runaway_build_is_stopped_by_its_limits_and_the_reason_is_named``
@@ -1489,6 +1489,7 @@ emrac command line, integration tests (43)
 * ``closing_the_pipe_early_does_not_panic``
 * ``completion_prints_a_script_for_each_shell``
 * ``confevolve_detects_rewrites_with_a_copy_and_reverts_and_leaves_removals_alone``
+* ``confevolve_revert_refuses_when_the_file_was_edited_since_and_the_log_lists_changes``
 * ``confevolve_shows_what_a_programs_own_check_says_about_a_file``
 * ``confevolve_update_needs_a_trusted_key_and_the_network_and_conflicts_with_apply``
 * ``config_refresh_restyles_an_old_plain_file_and_keeps_its_values``

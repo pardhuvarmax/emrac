@@ -2169,3 +2169,47 @@ fn confevolve_update_needs_a_trusted_key_and_the_network_and_conflicts_with_appl
         Some(2)
     );
 }
+
+#[test]
+fn confevolve_revert_refuses_when_the_file_was_edited_since_and_the_log_lists_changes() {
+    let home = Home::new("confrevert");
+    let dir = home.0.join(".config/emrac/migrations");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("t.toml"),
+        "[[rule]]\npackage = \"pacman\"\nsince = \"6.0.0\"\nfiles = [\"~/r.conf\"]\nkey = \"oldname\"\nkind = \"renamed\"\nto = \"newname\"\nnote = \"n\"\n",
+    )
+    .unwrap();
+    let conf = home.0.join("r.conf");
+    std::fs::write(&conf, "oldname = 1\n").unwrap();
+    let c = conf.to_str().unwrap();
+    assert_eq!(
+        home.run(&["confevolve", "--apply", "--yes"]).status.code(),
+        Some(0)
+    );
+    let out = home.run(&["confevolve", "--log"]);
+    assert!(
+        stdout(&out).contains("ce-1")
+            && stdout(&out).contains("rewrite")
+            && stdout(&out).contains("oldname"),
+        "{}",
+        stdout(&out)
+    );
+    // an edit after the rewrite is not discarded
+    std::fs::write(&conf, "newname = 1\nmine = 2\n").unwrap();
+    let out = home.run(&["confevolve", "--revert", c]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(stderr(&out).contains("changed since"), "{}", stderr(&out));
+    assert_eq!(
+        std::fs::read_to_string(&conf).unwrap(),
+        "newname = 1\nmine = 2\n"
+    );
+    // once the file is as emrac left it, the revert works and is logged
+    std::fs::write(&conf, "newname = 1\n").unwrap();
+    assert_eq!(
+        home.run(&["confevolve", "--revert", c]).status.code(),
+        Some(0)
+    );
+    assert_eq!(std::fs::read_to_string(&conf).unwrap(), "oldname = 1\n");
+    assert!(stdout(&home.run(&["confevolve", "--log"])).contains("ce-2"));
+}

@@ -46,24 +46,62 @@ pub fn update_feed(offline: bool, json: bool) -> Result<()> {
     Ok(())
 }
 
-pub fn run(
-    sources: &Sources,
-    apply: bool,
-    revert: Option<&Path>,
-    update: bool,
-    offline: bool,
-    json: bool,
-    yes: bool,
-) -> Result<()> {
+pub struct Options<'a> {
+    pub apply: bool,
+    pub revert: Option<&'a Path>,
+    pub update: bool,
+    pub log: bool,
+    pub offline: bool,
+    pub json: bool,
+    pub yes: bool,
+}
+
+pub fn run(sources: &Sources, o: Options) -> Result<()> {
+    let Options {
+        apply,
+        revert,
+        update,
+        log: show_log,
+        offline,
+        json,
+        yes,
+    } = o;
     if update {
         return update_feed(offline, json);
     }
-    if let Some(file) = revert {
-        confevolve::revert(file)?;
-        println!("Put back {} as it was before the rewrite.", file.display());
+    let home = PathBuf::from(std::env::var("HOME").map_err(|_| Error::NoHomeDir)?);
+    let log = confevolve::log_path(&home);
+    if show_log {
+        let records = confevolve::read_log(&log);
+        if json {
+            println!("{}", serde_json::to_string_pretty(&records).unwrap());
+        } else if records.is_empty() {
+            println!("emrac has not rewritten any of your config files.");
+        }
+        for r in records.iter().filter(|_| !json) {
+            println!(
+                "{}  {}  {}{}",
+                r.id,
+                r.action,
+                r.file,
+                if r.keys.is_empty() {
+                    String::new()
+                } else {
+                    format!("  ({})", r.keys.join(", "))
+                }
+            );
+        }
         return Ok(());
     }
-    let home = PathBuf::from(std::env::var("HOME").map_err(|_| Error::NoHomeDir)?);
+    if let Some(file) = revert {
+        let rec = confevolve::revert(file, &log, unix_now())?;
+        println!(
+            "Put back {} as it was before the rewrite ({} in the log).",
+            file.display(),
+            rec.id
+        );
+        return Ok(());
+    }
     let (mut rules, mut verifiers) = confevolve::load_all(&home)?;
     // the signed feed, when a trusted key is set; a feed that does not verify is not used
     let cfg = emrac_core::Config::load()
@@ -183,10 +221,10 @@ pub fn run(
         );
         return Ok(());
     }
-    rewrite(&mechanical, yes)
+    rewrite(&mechanical, &log, yes)
 }
 
-fn rewrite(mechanical: &[&Finding], yes: bool) -> Result<()> {
+fn rewrite(mechanical: &[&Finding], log: &Path, yes: bool) -> Result<()> {
     if mechanical.is_empty() {
         println!(
             "\nNothing to rewrite: removals and changes that need judgement are never rewritten."
@@ -220,7 +258,8 @@ fn rewrite(mechanical: &[&Finding], yes: bool) -> Result<()> {
             println!("Left alone.");
             continue;
         }
-        confevolve::write_with_backup(file, &text)?;
+        let keys: Vec<String> = items.iter().map(|f| f.rule.key.clone()).collect();
+        confevolve::rewrite(file, &text, &keys, log, unix_now())?;
         println!(
             "Rewritten. The copy is {}; `emrac confevolve --revert {}` puts it back.",
             confevolve::backup_path(file).display(),

@@ -25,3 +25,4 @@ sh dev/gen-tests-doc.sh --check
 echo "==> the project page, README and status files are in step with the changelog, releases.json and the test list"
 python3 dev/site-sync.py --check
 python3 dev/site-sync.py --self-test
+python3 dev/upstream-watch.py --self-test

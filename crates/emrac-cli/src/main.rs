@@ -866,14 +866,18 @@ fn run(cli: &Cli) -> Result<()> {
             apply,
             revert,
             update,
+            log,
         } => commands::confevolve::run(
             &sources,
-            *apply,
-            revert.as_deref(),
-            *update,
-            offline,
-            json,
-            yes,
+            commands::confevolve::Options {
+                apply: *apply,
+                revert: revert.as_deref(),
+                update: *update,
+                log: *log,
+                offline,
+                json,
+                yes,
+            },
         ),
         Commands::Capsule { command } => match command {
             CapsuleCommand::Create { file, pkgs } => {

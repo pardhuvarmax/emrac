@@ -1,0 +1,28 @@
+name: upstream watch
+
+# Once a week: read the release notes of the projects whose config emrac tracks and open an issue
+# quoting the lines about breaking, removed, renamed or deprecated things. It writes no rule; a
+# person reads the project's own notes and edits crates/emrac-core/src/confevolve_rules.toml.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the new release notes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 dev/upstream-watch.py > report.md
+          if [ -s report.md ]; then
+            gh issue create --title "Upstream notes to read for migration rules ($(date +%F))" --body-file report.md
+          fi
+        shell: bash
