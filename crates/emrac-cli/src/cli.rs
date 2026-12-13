@@ -107,6 +107,7 @@ pub const GROUPS: &[(&str, &[&str])] = &[
             "reinstall",
             "downgrade",
             "build",
+            "ghost",
         ],
     ),
     (
@@ -1160,6 +1161,22 @@ pub enum Commands {
 
         #[command(flatten)]
         review: AurReviewFlags,
+    },
+
+    /// Try packages without installing them: a shell (or a command) in which
+    /// they and their missing dependencies appear installed, gone when it ends
+    ///
+    /// Official packages only. Nothing is installed or recorded: the packages
+    /// are laid over /usr, /etc and /opt with a bubblewrap overlay. Their hooks
+    /// are not run. `emrac ghost ripgrep -- rg --version` runs one command.
+    Ghost {
+        /// The packages to try
+        #[arg(required = true)]
+        pkgs: Vec<String>,
+
+        /// What to run instead of your shell, after `--`
+        #[arg(last = true)]
+        command: Vec<String>,
     },
 
     /// Go back to an older version of an installed package

@@ -862,6 +862,9 @@ fn run(cli: &Cli) -> Result<()> {
             };
             commands::reinstall::run(&sources, pkgs, dry_run, yes, offline, choice, json)
         }
+        Commands::Ghost { pkgs, command } => {
+            commands::ghost::run(&sources, pkgs, command, offline, dry_run, yes)
+        }
         Commands::Build { targets, review } => commands::build::run(
             &sources,
             targets,

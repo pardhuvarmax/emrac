@@ -16,6 +16,7 @@ pub mod eta;
 pub mod exchange;
 pub mod explain;
 pub mod from_source;
+pub mod ghost;
 pub mod helppages;
 pub mod history;
 pub mod info;

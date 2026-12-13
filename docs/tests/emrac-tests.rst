@@ -22,18 +22,18 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 864
+     - 873
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 71
    * - emrac command line, integration tests
      - ``crates/emrac-cli/tests``
-     - 37
+     - 38
    * - **Automated total**
      -
-     - **972**
+     - **982**
 
-emrac-core library (864)
+emrac-core library (873)
 ------------------------
 
 ``advisor::tests`` (9)
@@ -454,6 +454,19 @@ emrac-core library (864)
 * ``repositories_are_only_reported_and_pins_already_in_force_are_not_new``
 * ``the_file_round_trips``
 * ``the_scope_leaves_parts_out``
+
+``ghost::tests`` (9)
+~~~~~~~~~~~~~~~~~~~~
+
+* ``a_file_that_is_not_a_package_is_an_error_not_an_empty_unpack``
+* ``a_ghost_directory_is_removed_when_it_is_dropped``
+* ``a_program_hidden_by_an_earlier_path_entry_is_named_with_what_answers_instead``
+* ``a_program_the_ghost_brings_is_run_by_its_own_path_not_the_one_found_first_on_path``
+* ``a_wrong_or_missing_signature_does_not_verify``
+* ``only_the_directories_the_packages_have_are_overlaid_with_theirs_last``
+* ``the_command_goes_after_a_double_dash_and_the_host_is_bound_first``
+* ``unpacking_keeps_the_files_and_their_executable_bit_and_leaves_the_metadata_out``
+* ``without_a_command_the_shell_is_used_only_if_it_is_an_absolute_path``
 
 ``graph_render::tests`` (7)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1402,10 +1415,10 @@ emrac command line, unit tests (71)
 * ``vulns_view_fixable_keeps_only_entries_with_a_fix_in_the_repositories``
 * ``vulns_view_hides_stale_entries_unless_asked``
 
-emrac command line, integration tests (37)
+emrac command line, integration tests (38)
 ------------------------------------------
 
-``(top level)`` (37)
+``(top level)`` (38)
 ~~~~~~~~~~~~~~~~~~~~
 
 * ``a_runaway_build_is_stopped_by_its_limits_and_the_reason_is_named``
@@ -1426,6 +1439,7 @@ emrac command line, integration tests (37)
 * ``emracfetch_is_an_easter_egg_that_is_set_up_in_the_config``
 * ``every_help_screen_carries_the_credit``
 * ``explain_needs_a_package_and_is_in_the_help``
+* ``ghost_needs_a_package_and_refuses_what_is_installed_or_unknown``
 * ``history_archive_verify_and_ack``
 * ``history_is_empty_without_a_log_and_reads_one``
 * ``perfmark_measures_commands_that_read_and_refuses_the_rest``

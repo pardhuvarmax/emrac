@@ -23,6 +23,7 @@ mod error;
 pub mod eta;
 pub mod exchange;
 pub mod fault;
+pub mod ghost;
 pub mod graph_render;
 mod history;
 mod history_log;

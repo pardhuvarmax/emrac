@@ -185,6 +185,10 @@ pub enum Error {
     #[error("{0}")]
     Benchmark(String),
 
+    /// `emrac ghost` could not get, check, unpack or run what it was asked to.
+    #[error("{0}")]
+    Ghost(String),
+
     #[error("'{0}' isn't a date I understand — use YYYY-MM-DD, like 2026-10-11")]
     InvalidDate(String),
 
@@ -439,6 +443,7 @@ impl Error {
             | Error::News(_)
             | Error::PacmanDb(_)
             | Error::Benchmark(_)
+            | Error::Ghost(_)
             | Error::Graph(_)
             | Error::Exchange(_)
             | Error::Help(_)

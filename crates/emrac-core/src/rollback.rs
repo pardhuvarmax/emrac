@@ -339,7 +339,7 @@ pub fn rehearse(
 /// Packages that did not come from a repository (the AUR, a package file
 /// installed with `-U`): no mirror and no Archive has their files, so the copy on
 /// this machine is the only one.
-fn only_on_this_machine(repo: &str) -> bool {
+pub(crate) fn only_on_this_machine(repo: &str) -> bool {
     matches!(repo, "aur" | "local file" | "local")
 }
 

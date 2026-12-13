@@ -2446,6 +2446,106 @@ impl Sources {
         crate::benchmark::unpack_programs(&file, &version)
     }
 
+    /// What `emrac ghost` would unpack: the plan `install` makes for `pkgs` (the packages and the
+    /// dependencies that are missing), refused unless every package is an official one and there is
+    /// something to add (`docs/plan/r3/u37-ghost-install.md`).
+    pub fn ghost_plan(&self, pkgs: &[String], offline: bool) -> Result<Plan> {
+        let plan = self.plan_install(pkgs, offline)?;
+        // a package that is installed already makes a reinstall plan, not an empty one
+        let have: Vec<&str> = plan
+            .packages
+            .iter()
+            .filter(|p| p.explicit && self.alpm.installed_version(&p.name).is_some())
+            .map(|p| p.name.as_str())
+            .collect();
+        if !have.is_empty() {
+            return Err(Error::Ghost(format!(
+                "{} {} installed already, so there is nothing to try",
+                have.join(", "),
+                if have.len() == 1 { "is" } else { "are" }
+            )));
+        }
+        if plan.packages.is_empty() {
+            return Err(Error::Ghost(
+                "everything asked for is already installed, so there is nothing to try".into(),
+            ));
+        }
+        if let Some(p) = plan
+            .packages
+            .iter()
+            .find(|p| rollback::only_on_this_machine(&p.repo))
+        {
+            return Err(Error::Ghost(format!(
+                "{} comes from '{}': only official packages can be tried this way (`emrac build` builds the others without installing them)",
+                p.name, p.repo
+            )));
+        }
+        Ok(plan)
+    }
+
+    /// The package file of one planned package, ready to unpack and checked: from a pacman cache
+    /// or emrac's archive cache, else downloaded (no root) from the mirror or the Arch Linux Archive.
+    /// Its signature is checked with pacman's keyring; a downloaded file without one is refused, and
+    /// so is a file in the archive cache; a file in a pacman cache without one is accepted, because
+    /// pacman checked it when it fetched it. A file that fails the check is removed.
+    pub fn ghost_file(&self, pkg: &PlannedPackage, offline: bool) -> Result<PathBuf> {
+        let pacman_dirs = self.pacman.cache_dirs()?;
+        let mut dirs = pacman_dirs.clone();
+        dirs.push(self.archive.cache_dir(&pkg.name)?);
+        let sig_of = |p: &Path| PathBuf::from(format!("{}.sig", p.display()));
+        let check = |path: &Path| -> Result<()> {
+            let sig = sig_of(path);
+            if crate::ghost::verify_signature(path, &sig)? {
+                Ok(())
+            } else {
+                let _ = std::fs::remove_file(path);
+                let _ = std::fs::remove_file(&sig);
+                Err(Error::Ghost(format!(
+                    "the signature of {} {} does not verify against pacman's keyring; the file was removed",
+                    pkg.name, pkg.version
+                )))
+            }
+        };
+        if let Some(path) = rollback::find_package_file(&dirs, &pkg.name, &pkg.version) {
+            if sig_of(&path).exists() {
+                check(&path)?;
+            } else if !pacman_dirs.iter().any(|d| path.starts_with(d)) {
+                return Err(Error::Ghost(format!(
+                    "{} has no signature beside it, so it is not trusted",
+                    path.display()
+                )));
+            }
+            return Ok(path);
+        }
+        let remote = self
+            .locate_remote(offline, &pkg.name, &pkg.version)?
+            .ok_or_else(|| {
+                Error::Ghost(format!(
+                    "{} {} is not on this machine and the repositories and the Arch Linux Archive do not have it{}",
+                    pkg.name,
+                    pkg.version,
+                    if offline { " (offline: nothing was looked up)" } else { "" }
+                ))
+            })?;
+        if !remote.dest.exists() {
+            self.archive.download(&remote.url, &remote.dest)?;
+        }
+        let sig = sig_of(&remote.dest);
+        if !sig.exists() {
+            self.archive
+                .download(&format!("{}.sig", remote.url), &sig)
+                .map_err(|_| {
+                    let _ = std::fs::remove_file(&remote.dest);
+                    Error::Ghost(format!(
+                        "{} {} has no signature to check, so it is not used",
+                        pkg.name, pkg.version
+                    ))
+                })?;
+        }
+        check(&remote.dest)?;
+        Ok(remote.dest)
+    }
+
     /// The tools a build left behind: packages installed since `before` as
     /// dependencies that nothing else needs (`docs/plan/r3/u7-build-tools.md`).
     /// Nothing is proposed when `before` is empty, because then nothing is

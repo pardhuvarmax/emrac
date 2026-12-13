@@ -2,7 +2,7 @@
 
 One list of everything emrac has, is specified to have, or has been proposed: what is built, what is partly built, what is specified or only an idea, what is research, and what was decided against. It collects the other documents instead of replacing them; each row says where the detail lives.
 
-State of the tree: release `r3` plus the update slices `u1` to `u36` after it. Built things are checked against the code and `CHANGELOG.md`; the older status tags inside `ideas.md` and `additions.md` are out of date, so this file follows the code.
+State of the tree: release `r3` plus the update slices `u1` to `u37` after it. Built things are checked against the code and `CHANGELOG.md`; the older status tags inside `ideas.md` and `additions.md` are out of date, so this file follows the code.
 
 ## Status legend
 
@@ -21,7 +21,7 @@ State of the tree: release `r3` plus the update slices `u1` to `u36` after it. B
 |---|---|---|---|---|---|---|---|
 | 1. Built: what works today | 78 | 0 | 0 | 0 | 0 | 0 | 78 |
 | 2. The specification (SPEC.md): catalogue and signature features | 5 | 34 | 17 | 0 | 0 | 0 | 56 |
-| 3. Ideas from additions.md (A, B, C) | 16 | 7 | 0 | 16 | 0 | 0 | 39 |
+| 3. Ideas from additions.md (A, B, C) | 17 | 7 | 0 | 15 | 0 | 0 | 39 |
 | 4. Ideas from ideas.md | 11 | 11 | 1 | 33 | 0 | 0 | 56 |
 | 5. Wandrover: cross-distribution package resolution | 0 | 0 | 0 | 9 | 0 | 0 | 9 |
 | 6. Self-management service (Emrac-SMS) | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
@@ -31,7 +31,7 @@ State of the tree: release `r3` plus the update slices `u1` to `u36` after it. B
 | 10. Research programme (REA, containers, other package managers) | 1 | 1 | 0 | 20 | 9 | 0 | 31 |
 | 11. Newer ideas (not yet in the other documents) | 4 | 2 | 0 | 25 | 0 | 0 | 31 |
 | 12. Decided against, or far future | 0 | 0 | 0 | 0 | 0 | 3 | 3 |
-| **All** | **121** | **61** | **19** | **131** | **9** | **3** | **344** |
+| **All** | **122** | **61** | **19** | **130** | **9** | **3** | **344** |
 
 Some features appear in more than one section (soak time, the offline bundle, Wandrover's migration mode); each section counts its own rows.
 
@@ -231,7 +231,7 @@ Numbers are the ones in `additions.md`. Part C items are the ones a package mana
 | A21 Notifications | Idea | Desktop notifications or a webhook when a long build or scheduled update ends. |  |
 | A22 Foreign-package inventory | Idea | Flatpaks, pip/cargo/npm globals and AppImages beside system packages. |  |
 | B1 `emrac bisect` | Idea | Find which update broke something using the transaction log and cached packages. |  |
-| B2 `emrac try <pkg>` | Idea | Run a package in the sandbox overlay without installing it. |  |
+| B2 `emrac try <pkg>` (as `emrac ghost`) | Built | `emrac ghost PKG... [-- COMMAND]`: a shell where the package and its missing dependencies appear installed, through a bubblewrap overlay over `/usr`, `/etc` and `/opt`, gone when it ends; official, signature-checked packages only; nothing installed or recorded. | r3 u37; `docs/plan/r3/u37-ghost-install.md` |
 | B3 Pre-flight checks and kernel safety net | Built | Space, `/boot`, EFI, battery, mirrors, a second kernel and fallback initramfs. | r2 u17 |
 | B4 Conflict explainer | Partial | Conflict removals and providers in plans; AUR-build conflicts explained. The shortest chain and ranked ways out are not built. | u24-u26 |
 | B5 Driver and firmware doctor | Idea | Detected hardware against installed drivers, DKMS modules and firmware. |  |

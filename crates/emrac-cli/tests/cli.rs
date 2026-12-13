@@ -1984,3 +1984,29 @@ fn benchmark_against_official_refuses_a_package_that_was_not_built_here() {
         "a refused comparison records nothing"
     );
 }
+
+#[test]
+fn ghost_needs_a_package_and_refuses_what_is_installed_or_unknown() {
+    let home = Home::new("ghost");
+    // no package is a usage error
+    let out = home.run(&["ghost"]);
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    // a package that is installed already has nothing to try
+    let out = home.run(&["ghost", "pacman", "--yes"]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    let said = format!("{}{}", stdout(&out), stderr(&out));
+    assert!(said.contains("installed already"), "{said}");
+    // one that does not exist is refused by the plan, before anything is fetched
+    let out = home.run(&["ghost", "emrac-no-such-package-zz", "--yes"]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    let said = format!("{}{}", stdout(&out), stderr(&out));
+    assert!(said.contains("emrac-no-such-package-zz"), "{said}");
+    // and nothing was left behind
+    assert!(
+        !home.0.join(".cache/emrac/ghost").exists()
+            || std::fs::read_dir(home.0.join(".cache/emrac/ghost"))
+                .unwrap()
+                .next()
+                .is_none()
+    );
+}
