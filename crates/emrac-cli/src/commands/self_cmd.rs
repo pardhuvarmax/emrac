@@ -49,7 +49,7 @@ fn now() -> u64 {
 
 /// `emrac self sync`.
 pub fn sync(dry_run: bool, offline: bool, json: bool) -> Result<()> {
-    let cfg = Config::load()?.self_service;
+    let cfg = Config::load()?.self_service.effective();
     let stored = self_meta::load()?;
     let plan = self_meta::plan_sync(&cfg, &stored);
     if dry_run {
@@ -318,7 +318,7 @@ pub fn upgrade(
     skip_tests: bool,
     json: bool,
 ) -> Result<()> {
-    let cfg = Config::load()?.self_service;
+    let cfg = Config::load()?.self_service.effective();
     if !dry_run {
         refresh_if_old(&cfg, offline);
     }
@@ -338,7 +338,7 @@ pub fn downgrade(
     skip_tests: bool,
     json: bool,
 ) -> Result<()> {
-    let cfg = Config::load()?.self_service;
+    let cfg = Config::load()?.self_service.effective();
     if !dry_run {
         refresh_if_old(&cfg, offline);
     }

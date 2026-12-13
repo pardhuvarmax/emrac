@@ -63,6 +63,7 @@ pub mod recipe_digest;
 pub mod recommend;
 pub mod reconcile;
 mod reinstall;
+pub mod release_key;
 pub mod repo_trust;
 mod rollback;
 mod sandbox;

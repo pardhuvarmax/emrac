@@ -440,6 +440,10 @@ pub struct SelfConfig {
     /// Fingerprint of the key that signs `releases.json.asc`.
     #[serde(default)]
     pub signing_key: String,
+    /// Accept an unsigned release index and rules feed even though emrac has a release key
+    /// built in (releases are always signed; this is the explicit way out).
+    #[serde(default)]
+    pub allow_unsigned: bool,
 }
 
 pub const DEFAULT_SELF_SOURCE: &str = "https://pardhuvarmax.github.io/emrac/releases.json";
@@ -458,7 +462,30 @@ impl Default for SelfConfig {
             channel: default_self_channel(),
             require_signature: false,
             signing_key: String::new(),
+            allow_unsigned: false,
         }
+    }
+}
+
+impl SelfConfig {
+    /// What emrac acts on: with a release key built in, an empty `signing_key` means that key
+    /// and a signature is required unless `allow_unsigned` is set. Before the first signed
+    /// release the settings are used as they are. The saved file is never rewritten with this.
+    pub fn effective(&self) -> SelfConfig {
+        self.effective_with(&crate::release_key::fingerprint())
+    }
+
+    pub fn effective_with(&self, builtin: &str) -> SelfConfig {
+        let mut c = self.clone();
+        if !builtin.is_empty() {
+            if c.signing_key.trim().is_empty() {
+                c.signing_key = builtin.to_string();
+            }
+            if !c.allow_unsigned {
+                c.require_signature = true;
+            }
+        }
+        c
     }
 }
 
@@ -708,6 +735,7 @@ impl Config {
             "self.channel" => self.self_service.channel.clone(),
             "self.require_signature" => self.self_service.require_signature.to_string(),
             "self.signing_key" => self.self_service.signing_key.clone(),
+            "self.allow_unsigned" => self.self_service.allow_unsigned.to_string(),
             _ => return Err(Error::UnknownConfigKey(key.to_string())),
         })
     }
@@ -962,6 +990,9 @@ impl Config {
                 }
                 self.self_service.signing_key = fpr.to_ascii_uppercase();
             }
+            "self.allow_unsigned" => {
+                self.self_service.allow_unsigned = parse_bool(value).ok_or_else(invalid)?;
+            }
             _ => return Err(Error::UnknownConfigKey(key.to_string())),
         }
         Ok(())
@@ -1028,6 +1059,7 @@ impl Config {
             "self.channel" => self.self_service.channel = default_self_channel(),
             "self.require_signature" => self.self_service.require_signature = false,
             "self.signing_key" => self.self_service.signing_key.clear(),
+            "self.allow_unsigned" => self.self_service.allow_unsigned = false,
             _ => return Err(Error::UnknownConfigKey(key.to_string())),
         }
         Ok(())
@@ -1455,5 +1487,38 @@ mod tests {
         // a hand-edited number over the limit is held at the limit
         let hand: Config = toml::from_str("[score]\nsecurity = 99\n").unwrap();
         assert_eq!(hand.score.weights().security, crate::score::MAX_WEIGHT);
+    }
+
+    #[test]
+    fn with_a_release_key_built_in_releases_are_always_signed_unless_you_opt_out() {
+        let none = SelfConfig::default();
+        let key = "0123456789ABCDEF0123456789ABCDEF01234567";
+        // before the first signed release nothing changes
+        let same = none.effective_with("");
+        assert!(!same.require_signature && same.signing_key.is_empty() && !same.allow_unsigned);
+        // after it: the built-in key and a required signature
+        let e = none.effective_with(key);
+        assert!(e.require_signature && e.signing_key == key);
+        // an explicit require_signature = false in the file does not undo it
+        let off = SelfConfig {
+            require_signature: false,
+            ..SelfConfig::default()
+        };
+        assert!(off.effective_with(key).require_signature);
+        // another key you named stays yours, still required
+        let own = SelfConfig {
+            signing_key: "AAAAAAAAAAAAAAAAAAAA".into(),
+            ..SelfConfig::default()
+        };
+        let e = own.effective_with(key);
+        assert!(e.require_signature && e.signing_key == "AAAAAAAAAAAAAAAAAAAA");
+        // the opt-out is explicit
+        let open = SelfConfig {
+            allow_unsigned: true,
+            ..SelfConfig::default()
+        };
+        assert!(!open.effective_with(key).require_signature);
+        // the saved settings are not touched by looking at them
+        assert!(!none.require_signature && none.signing_key.is_empty());
     }
 }

@@ -4017,7 +4017,18 @@ impl Sources {
             }
             Err(_) => (Vec::new(), Vec::new()),
         };
+        let newer_release = crate::self_meta::load()
+            .ok()
+            .and_then(|stored| stored.index)
+            .and_then(|index| {
+                let channel = crate::Config::load()
+                    .map(|c| c.self_service.channel)
+                    .unwrap_or_else(|_| "stable".to_string());
+                crate::self_meta::newer_than(&index, &channel, env!("CARGO_PKG_VERSION"))
+                    .map(|r| format!("{} ({})", r.tag, r.version))
+            });
         DoctorInputs {
+            newer_release,
             unsatisfied: self.alpm.unsatisfied_dependencies(),
             lock_present: db_path.join("db.lck").exists(),
             pacman_running: Command::new("pgrep")

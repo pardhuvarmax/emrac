@@ -58,6 +58,8 @@ the automatic part.)
 
 ## After r4: the next cycle (u1 to u3)
 
+(Two small updates were made first and took u1 and u2: `doctor` says when a newer release is out, and releases are always signed. The three below are u3 to u5 now; their plans go in `docs/plan/r4/` under those numbers.)
+
 Numbers start again at u1 once r4 is tagged. These are smaller and arrive as ordinary updates on
 top of r4 (so they go into r5); their plans go in `docs/plan/r4/`.
 

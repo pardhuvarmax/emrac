@@ -25,7 +25,7 @@ pub fn update_feed(offline: bool, json: bool) -> Result<()> {
             "--offline is set and the rules feed is on the network; nothing was fetched".into(),
         ));
     }
-    let cfg = emrac_core::Config::load()?.self_service;
+    let cfg = emrac_core::Config::load()?.self_service.effective();
     let (stored, unchanged) = emrac_core::confeed::update(&cfg, unix_now())?;
     if json {
         println!(
@@ -105,7 +105,7 @@ pub fn run(sources: &Sources, o: Options) -> Result<()> {
     let (mut rules, mut verifiers) = confevolve::load_all(&home)?;
     // the signed feed, when a trusted key is set; a feed that does not verify is not used
     let cfg = emrac_core::Config::load()
-        .map(|c| c.self_service)
+        .map(|c| c.self_service.effective())
         .unwrap_or_default();
     let mut feed_note = None;
     if !cfg.signing_key.trim().is_empty() {

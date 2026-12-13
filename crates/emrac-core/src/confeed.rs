@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::confevolve::{self, Rule, Verifier};
 use crate::config::SelfConfig;
-use crate::self_meta::{fetch, verify_signature, write_atomic};
+use crate::self_meta::{fetch, verify_trusted, write_atomic};
 use crate::{Error, Result};
 
 pub const TABLE: &str = "migrations.toml";
@@ -85,7 +85,7 @@ pub fn update_in(
     let bytes = fetch(&url)?;
     let sig = fetch(&format!("{url}.asc"))
         .map_err(|e| err(format!("the feed has no signature, so it is not used: {e}")))?;
-    let who = verify_signature(&bytes, &sig, &cfg.signing_key, gnupg_home).map_err(|e| {
+    let who = verify_trusted(&bytes, &sig, &cfg.signing_key, gnupg_home).map_err(|e| {
         err(format!(
             "the feed was not used: {}",
             e.to_string().replace("the index", "the feed")
@@ -128,7 +128,7 @@ pub fn load_in(dir: &Path, cfg: &SelfConfig, gnupg_home: Option<&Path>) -> Resul
     };
     need_key(cfg)?;
     let sig = fs::read(dir.join(SIGNATURE)).map_err(|_| err("the stored feed has no signature"))?;
-    let who = verify_signature(&bytes, &sig, &cfg.signing_key, gnupg_home).map_err(|e| {
+    let who = verify_trusted(&bytes, &sig, &cfg.signing_key, gnupg_home).map_err(|e| {
         err(format!(
             "the stored feed is not used: {}",
             e.to_string().replace("the index", "the feed")

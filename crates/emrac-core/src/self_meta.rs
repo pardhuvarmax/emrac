@@ -468,6 +468,62 @@ pub(crate) fn verify_signature(
     result
 }
 
+/// Checks `sig` over `bytes` against `fingerprint`, importing `armored_key` into a private,
+/// temporary keyring first, so the key needs no place in anyone's own keyring.
+pub(crate) fn verify_with_public_key(
+    bytes: &[u8],
+    sig: &[u8],
+    fingerprint: &str,
+    armored_key: &str,
+) -> Result<String> {
+    use std::io::Write;
+    static HOMES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = HOMES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let home = std::env::temp_dir().join(format!("emrac-gnupg-{}-{n}", std::process::id()));
+    let _ = fs::remove_dir_all(&home);
+    fs::create_dir_all(&home).map_err(|e| io(&home, e))?;
+    let result = (|| {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&home, fs::Permissions::from_mode(0o700)).map_err(|e| io(&home, e))?;
+        let mut child = Command::new("gpg")
+            .arg("--homedir")
+            .arg(&home)
+            .args(["--batch", "--import"])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map_err(|e| err(format!("couldn't run gpg to check the signature: {e}")))?;
+        child
+            .stdin
+            .take()
+            .expect("piped")
+            .write_all(armored_key.as_bytes())
+            .map_err(|e| err(format!("couldn't give gpg the release key: {e}")))?;
+        let status = child.wait().map_err(|e| err(format!("gpg: {e}")))?;
+        if !status.success() {
+            return Err(err("gpg could not read emrac's built-in release key"));
+        }
+        verify_signature(bytes, sig, fingerprint, Some(&home))
+    })();
+    let _ = fs::remove_dir_all(&home);
+    result
+}
+
+/// Checks a signature by `fingerprint`: emrac's own release key is checked against the copy
+/// built into the binary; any other key must be in the user's gpg keyring (or `gnupg_home`).
+pub(crate) fn verify_trusted(
+    bytes: &[u8],
+    sig: &[u8],
+    fingerprint: &str,
+    gnupg_home: Option<&Path>,
+) -> Result<String> {
+    if gnupg_home.is_none() && crate::release_key::is_builtin(fingerprint) {
+        return verify_with_public_key(bytes, sig, fingerprint, crate::release_key::PUBLIC_KEY);
+    }
+    verify_signature(bytes, sig, fingerprint, gnupg_home)
+}
+
 // ------------------------------------------------------------------- sync
 
 /// What `sync --dry-run` would do, in words.
@@ -544,7 +600,7 @@ fn sync_in(dir: &Path, cfg: &SelfConfig, now: u64) -> Result<SyncOutcome> {
         let signature = if cfg.require_signature {
             let sig = fetch(&format!("{}.asc", cfg.source))
                 .map_err(|e| err(format!("the signature is required but: {e}")))?;
-            let who = verify_signature(&bytes, &sig, &cfg.signing_key, None)?;
+            let who = verify_trusted(&bytes, &sig, &cfg.signing_key, None)?;
             write_atomic(&dir.join("releases.json.asc"), &sig)?;
             format!("signed by {who}")
         } else {
@@ -1009,5 +1065,68 @@ mod tests {
         assert_eq!(items[0].title, "Fix");
         assert!(is_newer(items[0], "0.2.0") && !is_newer(items[0], "0.3.0"));
         assert_eq!(news_items(&i, None).len(), 2);
+    }
+
+    #[test]
+    fn a_signature_checks_against_a_public_key_given_to_a_fresh_keyring() {
+        let s = Scratch::new("pubkey");
+        let home = s.0.join("gnupg");
+        fs::create_dir_all(&home).unwrap();
+        let gpg = |args: &[&str]| {
+            Command::new("gpg")
+                .arg("--homedir")
+                .arg(&home)
+                .args([
+                    "--batch",
+                    "--yes",
+                    "--pinentry-mode",
+                    "loopback",
+                    "--passphrase",
+                    "",
+                ])
+                .args(args)
+                .current_dir(&s.0)
+                .output()
+        };
+        let Ok(made) = gpg(&[
+            "--quick-gen-key",
+            "t <t@example.org>",
+            "default",
+            "default",
+            "never",
+        ]) else {
+            return; // no gpg here
+        };
+        assert!(made.status.success());
+        let listing =
+            String::from_utf8(gpg(&["--list-keys", "--with-colons"]).unwrap().stdout).unwrap();
+        let fpr = listing
+            .lines()
+            .find(|l| l.starts_with("fpr:"))
+            .and_then(|l| l.split(':').nth(9))
+            .unwrap()
+            .to_string();
+        let public =
+            String::from_utf8(gpg(&["--armor", "--export", &fpr]).unwrap().stdout).unwrap();
+        fs::write(s.0.join("data"), b"the index").unwrap();
+        assert!(gpg(&["--armor", "--detach-sign", "-o", "data.asc", "data"])
+            .unwrap()
+            .status
+            .success());
+        let sig = fs::read(s.0.join("data.asc")).unwrap();
+        // the checking side has none of this in its keyring: only the public key it was given
+        assert_eq!(
+            verify_with_public_key(b"the index", &sig, &fpr, &public).unwrap(),
+            fpr
+        );
+        assert!(verify_with_public_key(b"the index, changed", &sig, &fpr, &public).is_err());
+        assert!(verify_with_public_key(
+            b"the index",
+            &sig,
+            "0123456789ABCDEF0123456789ABCDEF01234567",
+            &public
+        )
+        .is_err());
+        assert!(verify_with_public_key(b"the index", &sig, &fpr, "not a key").is_err());
     }
 }

@@ -26,6 +26,14 @@
 #                --gh            also run `gh release create` (needs gh login)
 #                --dry-run
 #
+#   dev/release.sh sign
+#       Signs releases.json (releases.json.asc) and builds and signs the rules feed
+#       (migrations.toml and .asc) with the key RELEASE_GPG_FPR; `publish` does this itself.
+#       Once emrac has a release key built in, `publish` refuses to run without it.
+#
+#   dev/release.sh set-key FINGERPRINT
+#       Writes the release key's fingerprint and public key into crates/emrac-core/data/.
+#
 #   dev/release.sh review <tag>
 #       What a person should look at before the tag goes out (the same text the
 #       pipeline shows before its approval step).
@@ -62,6 +70,37 @@ valid_tag() { [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$ ]]; }
 valid_version() { [[ $1 =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; }
 
 clean_tree() { [ -z "$(git status --porcelain)" ]; }
+
+# Releases are always signed once emrac has a release key built in (its fingerprint is in
+# crates/emrac-core/data/release-key.fpr; empty until the first signed release).
+key_file=crates/emrac-core/data/release-key.fpr
+builtin_fpr() { tr -d ' \n' < "$key_file" | tr 'a-f' 'A-F'; }
+
+# gpg options for a key that has a passphrase file (the pipeline writes one from a secret)
+gpg_pass() {
+    if [ -n "${RELEASE_GPG_PASSFILE:-}" ]; then
+        echo "--pinentry-mode loopback --passphrase-file $RELEASE_GPG_PASSFILE"
+    fi
+}
+
+# Signs releases.json (releases.json.asc) and builds and signs the rules feed (migrations.toml
+# and .asc) with the key RELEASE_GPG_FPR, then checks both signatures.
+sign_release() {
+    local fpr=${RELEASE_GPG_FPR:-}
+    [ -n "$fpr" ] || die "no key to sign with: set RELEASE_GPG_FPR to the release key's fingerprint"
+    local want
+    want=$(builtin_fpr)
+    if [ -n "$want" ] && [ "$(echo "$fpr" | tr 'a-f' 'A-F')" != "$want" ]; then
+        die "the key to sign with ($fpr) is not the release key emrac trusts ($want)"
+    fi
+    say "signing releases.json and the rules feed with $fpr"
+    rm -f releases.json.asc
+    # shellcheck disable=SC2046
+    gpg --batch --yes $(gpg_pass) --armor --detach-sign --local-user "$fpr" -o releases.json.asc releases.json
+    gpg --batch --verify releases.json.asc releases.json 2>/dev/null || die "releases.json.asc does not verify"
+    dev/feed.sh sign "$fpr"
+    gpg --batch --verify migrations.toml.asc migrations.toml 2>/dev/null || die "migrations.toml.asc does not verify"
+}
 
 previous_tag() { git describe --tags --abbrev=0 2>/dev/null || true; }
 
@@ -252,6 +291,15 @@ publish() {
     say "bringing the project page, README and status files in step (dev/site-sync.py)"
     python3 dev/site-sync.py
 
+    # the index is signed last: nothing may change releases.json after this
+    if [ -n "${RELEASE_GPG_FPR:-}" ]; then
+        sign_release
+    elif [ -n "$(builtin_fpr)" ]; then
+        die "releases are always signed and emrac has a release key built in, but RELEASE_GPG_FPR is not set: nothing was published"
+    else
+        say "NOT SIGNED: emrac has no release key built in yet (see docs/design/releasing.md, Signing)"
+    fi
+
     if clean_tree; then
         say "install.sh and releases.json already say this; nothing to commit"
     else
@@ -291,6 +339,20 @@ print(next(r['sha256'] for r in d['releases'] if r['tag'] == '$tag'))")
 
 # ----------------------------------------------------------------- status
 
+# Records the release key in the source, so that the next build of emrac trusts it: its
+# fingerprint and public key go into crates/emrac-core/data/. Commit them; from then on emrac
+# requires a signature on its release index and rules feed by default.
+set_key() {
+    local fpr=${1:-}
+    [ -n "$fpr" ] || die "usage: dev/release.sh set-key FINGERPRINT (the key must be in your gpg keyring)"
+    fpr=$(echo "$fpr" | tr -d ' ' | tr 'a-f' 'A-F')
+    gpg --armor --export "$fpr" > crates/emrac-core/data/release-key.asc.new
+    grep -q 'BEGIN PGP PUBLIC KEY BLOCK' crates/emrac-core/data/release-key.asc.new || die "gpg has no public key $fpr"
+    mv crates/emrac-core/data/release-key.asc.new crates/emrac-core/data/release-key.asc
+    printf '%s\n' "$fpr" > "$key_file"
+    say "wrote $key_file and crates/emrac-core/data/release-key.asc: commit them"
+}
+
 status() {
     local cur prev
     cur=$(current_version)
@@ -314,6 +376,8 @@ prepare) shift; prepare "$@" ;;
 publish) shift; publish "$@" ;;
 review) shift; dev/release-review.sh "$@" ;;
 status) status ;;
+sign) sign_release ;;
+set-key) shift; set_key "$@" ;;
 -h | --help | help | "") usage ;;
-*) die "unknown command '$1' (prepare, publish, review or status)" ;;
+*) die "unknown command '$1' (prepare, publish, sign, set-key, review or status)" ;;
 esac

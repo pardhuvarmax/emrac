@@ -176,6 +176,9 @@ pub struct DoctorInputs {
     /// Set when there is a ledger: what the audit watch saw.
     pub ledger_watch: Option<WatchFacts>,
     pub config: ConfigFacts,
+    /// A release of emrac newer than the one running, from the release index `self sync` stored
+    /// (no network is used here): `tag (version)`; `None` when there is none or nothing is stored.
+    pub newer_release: Option<String>,
     pub tools: Vec<ToolFact>,
     /// `Err` carries bubblewrap's reason.
     pub sandbox: Option<Result<(), String>>,
@@ -361,6 +364,22 @@ pub fn evaluate(i: &DoctorInputs) -> DoctorReport {
             format!("refreshed {} ago", plural(days as usize, "day", "days")),
         ),
     });
+
+    // A newer emrac release, from what `emrac self sync` last stored. Only said when there is one.
+    if let Some(newer) = &i.newer_release {
+        checks.push(
+            check(
+                "emrac-release",
+                "emrac release",
+                Status::Note,
+                format!(
+                    "a newer emrac release is out: {newer}; this one is {}",
+                    env!("CARGO_PKG_VERSION")
+                ),
+            )
+            .fix("emrac self upgrade"),
+        );
+    }
 
     // Pending upgrades. Only ever as good as the package list it was computed
     // from: against an old local list it is never reported as "up to date"
@@ -1953,5 +1972,26 @@ mod tests {
         });
         assert_eq!(c.status, Status::Ok);
         assert!(c.summary.contains("4 audit events"), "{}", c.summary);
+    }
+
+    #[test]
+    fn a_newer_emrac_release_gets_a_line_and_no_release_gets_none() {
+        let quiet = evaluate(&healthy());
+        assert!(
+            find(&quiet, "emrac-release").is_empty(),
+            "nothing newer: no line"
+        );
+        let mut i = healthy();
+        i.newer_release = Some("r9 (0.9.0)".into());
+        let r = evaluate(&i);
+        let c = one(&r, "emrac-release");
+        assert_eq!(c.status, Status::Note);
+        assert!(
+            c.summary.contains("r9 (0.9.0)") && c.summary.contains(env!("CARGO_PKG_VERSION")),
+            "{}",
+            c.summary
+        );
+        assert_eq!(c.fix.as_deref(), Some("emrac self upgrade"));
+        assert!(r.worst() <= Status::Note, "it is a note, not a warning");
     }
 }

@@ -34,7 +34,11 @@ sign)
     [ -n "${2:-}" ] || { echo "usage: dev/feed.sh sign FINGERPRINT" >&2; exit 2; }
     build
     rm -f "$out.asc"
-    gpg --armor --detach-sign --local-user "$2" -o "$out.asc" "$out"
+    if [ -n "${RELEASE_GPG_PASSFILE:-}" ]; then
+        gpg --batch --yes --pinentry-mode loopback --passphrase-file "$RELEASE_GPG_PASSFILE" --armor --detach-sign --local-user "$2" -o "$out.asc" "$out"
+    else
+        gpg --armor --detach-sign --local-user "$2" -o "$out.asc" "$out"
+    fi
     echo "wrote $out.asc"
     ;;
 *)

@@ -80,6 +80,25 @@ jobs:
           ref: main
           fetch-depth: 0
 
+      - name: Import the release signing key
+        env:
+          KEY: ${{ secrets.RELEASE_GPG_KEY }}
+          PASS: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
+        run: |
+          # Releases are always signed once emrac has a release key built in.
+          if [ -z "$KEY" ]; then
+            if [ -s crates/emrac-core/data/release-key.fpr ]; then
+              echo "releases are always signed: the RELEASE_GPG_KEY secret is not set"; exit 1
+            fi
+            echo "no release key is built in yet and no secret is set: this release will not be signed"; exit 0
+          fi
+          printf '%s' "$KEY" | gpg --batch --import
+          fpr=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/{print $10; exit}')
+          printf '%s' "$PASS" > "$RUNNER_TEMP/gpg-pass"
+          chmod 600 "$RUNNER_TEMP/gpg-pass"
+          echo "RELEASE_GPG_FPR=$fpr" >> "$GITHUB_ENV"
+          echo "RELEASE_GPG_PASSFILE=$RUNNER_TEMP/gpg-pass" >> "$GITHUB_ENV"
+
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

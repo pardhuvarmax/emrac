@@ -1023,7 +1023,7 @@ fn append_log(now: u64, op: Op, from: &str, r: &Release, result: &str) {
 
 pub fn gather_context() -> Context {
     let cfg = crate::Config::load()
-        .map(|c| c.self_service)
+        .map(|c| c.self_service.effective())
         .unwrap_or_default();
     let facts = crate::self_check::gather();
     let deep = crate::self_check::gather_deep(false);

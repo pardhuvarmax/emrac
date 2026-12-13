@@ -51,6 +51,21 @@ gh api -X PUT repos/pardhuvarmax/emrac/environments/release \
 
 Until that is done the environment exists without a reviewer and the run does not wait.
 
+## Signing
+
+Releases are always signed once emrac has a release key built in. The index (`releases.json.asc`) and the rules feed (`migrations.toml.asc`) are signed by that key in the pipeline, after your approval, and emrac checks them against a copy of the public key inside the binary.
+
+One-time setup (the key never leaves your hands except as a GitHub secret):
+
+```sh
+gpg --quick-gen-key "emrac releases <you@example.org>" ed25519 sign never   # give it a passphrase
+dev/release.sh set-key <FINGERPRINT>          # writes crates/emrac-core/data/release-key.fpr and .asc: commit them
+gpg --armor --export-secret-keys <FINGERPRINT> | gh secret set RELEASE_GPG_KEY
+gh secret set RELEASE_GPG_PASSPHRASE          # the passphrase
+```
+
+From then on `dev/release.sh publish` signs and refuses to run unsigned, and the workflow stops if the secrets are missing. The first release that contains the key (the next one built after `set-key`) is the first that requires signatures of its users; older installs keep accepting an unsigned index until they upgrade. Until `set-key` is done nothing changes and `publish` says "NOT SIGNED". `dev/release.sh sign` signs the current files by hand (set `RELEASE_GPG_FPR`). In this setup the private key is a GitHub secret: anyone who can run the `release` environment's jobs can use it, so keep that environment's reviewers as they are.
+
 ## Checking it from outside
 
 After the second push, from a clean home:

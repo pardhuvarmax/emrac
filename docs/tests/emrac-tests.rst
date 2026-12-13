@@ -22,7 +22,7 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 912
+     - 917
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 71
@@ -31,9 +31,9 @@ Totals
      - 44
    * - **Automated total**
      -
-     - **1027**
+     - **1032**
 
-emrac-core library (912)
+emrac-core library (917)
 ------------------------
 
 ``abi::tests`` (8)
@@ -356,7 +356,7 @@ emrac-core library (912)
 * ``the_shipped_verifiers_parse_and_a_bad_one_is_refused``
 * ``user_tables_are_read_in_name_order_and_a_broken_one_names_itself``
 
-``config::tests`` (21)
+``config::tests`` (22)
 ~~~~~~~~~~~~~~~~~~~~~~
 
 * ``a_partial_build_section_keeps_the_other_defaults``
@@ -380,6 +380,7 @@ emrac-core library (912)
 * ``toml_roundtrip_preserves_values``
 * ``unknown_keys_error_on_get_set_and_unset``
 * ``unset_then_save_resets_only_that_key_on_disk``
+* ``with_a_release_key_built_in_releases_are_always_signed_unless_you_opt_out``
 
 ``config_preview::tests`` (7)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -416,7 +417,7 @@ emrac-core library (912)
 * ``why_prefers_the_shortest_chain``
 * ``why_survives_cycles``
 
-``doctor::tests`` (32)
+``doctor::tests`` (33)
 ~~~~~~~~~~~~~~~~~~~~~~
 
 * ``a_cut_off_transaction_is_a_warning_with_the_recover_fix``
@@ -425,6 +426,7 @@ emrac-core library (912)
 * ``a_healthy_machine_has_nothing_above_a_note``
 * ``a_kernel_whose_modules_are_gone_says_reboot``
 * ``a_lock_is_only_stale_when_no_pacman_is_running``
+* ``a_newer_emrac_release_gets_a_line_and_no_release_gets_none``
 * ``a_rolled_back_repository_is_a_warning_and_the_db_backup_row_tells_none_from_some``
 * ``a_stale_list_with_upgrades_says_there_are_probably_more``
 * ``an_older_transaction_that_cannot_be_undone_is_only_a_note``
@@ -933,6 +935,12 @@ emrac-core library (912)
 * ``offline_never_consults_the_archive_and_says_so``
 * ``the_archive_is_not_consulted_when_not_needed``
 
+``release_key::tests`` (2)
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* ``an_empty_key_is_never_trusted_as_the_builtin``
+* ``the_files_agree_with_each_other``
+
 ``repo_trust::tests`` (4)
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -1102,13 +1110,14 @@ emrac-core library (912)
 * ``version_strings_are_validated``
 * ``where_the_binary_lives_decides_the_owner_and_unknown_stays_unknown``
 
-``self_meta::tests`` (12)
+``self_meta::tests`` (13)
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
 * ``a_bad_or_missing_index_leaves_the_active_one_alone_and_records_why``
 * ``a_file_index_may_list_file_tarballs_and_a_web_index_may_not``
 * ``a_good_index_parses_and_normalises``
 * ``a_real_gpg_signature_is_checked_against_the_trusted_fingerprint``
+* ``a_signature_checks_against_a_public_key_given_to_a_fresh_keyring``
 * ``an_index_synced_from_a_file_with_file_tarballs_reads_back``
 * ``each_bad_field_rejects_the_whole_index``
 * ``news_is_newest_first_limited_and_marked_when_about_a_newer_release``

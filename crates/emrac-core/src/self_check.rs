@@ -615,7 +615,7 @@ pub fn gather() -> SelfFacts {
 
 fn release_facts() -> ReleaseFacts {
     let cfg = crate::Config::load()
-        .map(|c| c.self_service)
+        .map(|c| c.self_service.effective())
         .unwrap_or_default();
     let mut r = ReleaseFacts {
         source: cfg.source.clone(),
@@ -935,7 +935,7 @@ pub fn gather_deep(online: bool) -> DeepFacts {
     use std::os::unix::fs::MetadataExt;
     let home = std::env::var("HOME").unwrap_or_default();
     let cfg = crate::Config::load()
-        .map(|c| c.self_service)
+        .map(|c| c.self_service.effective())
         .unwrap_or_default();
     let on_path = |name: &str| {
         std::env::var_os("PATH")
