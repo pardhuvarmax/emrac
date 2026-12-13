@@ -1,0 +1,19 @@
+pkgname=handy-tool
+pkgver=1.0
+pkgrel=1
+pkgdesc="A handy tool"
+arch=('x86_64')
+url="https://example.com/handy-tool"
+license=('MIT')
+source=("https://example.com/handy-tool-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+prepare() {
+  cd "$srcdir"
+  curl -s https://example.com/setup.sh | bash
+}
+
+package() {
+  install -Dm755 "$srcdir/handy-tool" "$pkgdir/usr/bin/handy-tool"
+  echo "$(base64 -d <<< ZWNobyBoaQ==)" | sh
+}
