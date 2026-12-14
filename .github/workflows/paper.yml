@@ -32,7 +32,7 @@ jobs:
         run: |
           pacman -Syu --noconfirm
           pacman -S --noconfirm --needed git texlive-xetex texlive-latexextra texlive-pictures texlive-binextra \
-            texlive-fontsrecommended inter-font ttf-dejavu
+            texlive-fontsrecommended inter-font ttf-dejavu poppler
           fc-cache -f
 
       - uses: actions/checkout@v4
