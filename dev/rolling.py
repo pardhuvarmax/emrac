@@ -169,6 +169,9 @@ tr.latest{{background:var(--box2);box-shadow:inset 3px 0 0 var(--ok)}}tr.latest 
 <h1>Rolling builds</h1>
 <p class="muted">Every update (<b>u</b>) that lands on main becomes a signed build you can follow, without waiting for the next release. Releases (<b>r</b>) stay the stable cycle releases.</p>
 
+<h2>What the signature means</h2>
+<p>A rolling build is signed by the release key when it comes out of this project's pipeline: a push to <code>main</code> added an update and CI passed. <b>No person reviews or approves it</b>, which a release (<b>r</b>) always gets. So the signature says &ldquo;this came from the project's repository and pipeline&rdquo;, not &ldquo;someone looked at it&rdquo;. Whatever lands on <code>main</code> and passes CI is signed, so use <code>rolling</code> only if you accept that; the default channel, <code>stable</code>, gets releases only.</p>
+
 <h2>Follow them</h2>
 <pre>emrac config set self.channel rolling
 emrac self sync

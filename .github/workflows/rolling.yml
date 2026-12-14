@@ -22,7 +22,8 @@ permissions:
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    # `gh variable set ROLLING_PAUSED --body true` stops all rolling builds (set it to anything else to resume)
+    if: vars.ROLLING_PAUSED != 'true' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,10 +36,10 @@ jobs:
         run: |
           sha="${{ github.event.workflow_run.head_sha || github.sha }}"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          python3 dev/rolling.py plan --sha "$sha" | tee due.txt
-          if [ -s due.txt ]; then
+          python3 dev/rolling.py plan --sha "$sha" | tee "$RUNNER_TEMP/due.txt"
+          if [ -s "$RUNNER_TEMP/due.txt" ]; then
             echo "due=yes" >> "$GITHUB_OUTPUT"
-            echo "tag=$(cut -d' ' -f1 due.txt)" >> "$GITHUB_OUTPUT"
+            echo "tag=$(cut -d' ' -f1 "$RUNNER_TEMP/due.txt")" >> "$GITHUB_OUTPUT"
           else
             echo "no rolling build is due"
           fi
@@ -64,7 +65,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           python3 dev/rolling.py build --sha "${{ steps.due.outputs.sha }}"
           bash dev/release.sh sign
-          git add -A
+          # only what this step made: never a scratch file
+          git add releases.json releases.json.asc migrations.toml migrations.toml.asc rolling rolling.html
           git commit -m "rolling build ${{ steps.due.outputs.tag }}"
           git pull --rebase origin main
           git push origin HEAD:main

@@ -36,6 +36,17 @@ lists the newest ten builds with the latest highlighted, the archive of each, an
 5. A bot commits it to `main`. That commit changes no changelog, so it starts nothing again. One group
    (`index-publish`) serialises this with the release pipeline, so the two never write the index at once.
 
+## What the signature means (and what it does not)
+
+A rolling build's signature says it came out of the repository's pipeline after CI passed on `main`.
+It does **not** say a person reviewed it: the approval step that guards a release is not in this path,
+and the release key is a repository secret, so whatever lands on `main` and passes CI is signed. A bad
+commit, a stolen token with push rights or a malicious dependency update would be signed and offered to
+everyone on `rolling`. That is why `rolling` is opt-in and `stable` the default, why the page says so,
+and why there is a switch: `gh variable set ROLLING_PAUSED --body true` stops all rolling builds at
+once. Branch protection on `main` (required reviews, or signed commits) is the stronger guard and is the
+maintainer's repository setting, not something the code can enforce.
+
 ## What it does not change
 
 The stable releases, their approval step and `releases.json`'s `stable` entries. `site-sync`,
