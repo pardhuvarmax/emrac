@@ -17,6 +17,14 @@ echo "==> clippy"
 cargo clippy --workspace --all-targets -- -D warnings
 echo "==> tests"
 cargo test --workspace
+# A person runs the tests (makepkg's check() during `emrac self upgrade`) with a terminal on stdout,
+# where emrac colours its output; the unit tests must hold there too. CI has no terminal, so give it one.
+if command -v script >/dev/null 2>&1; then
+    echo "==> unit tests with a terminal on stdout"
+    script -qec "cargo test -p emrac-cli --bin emrac" /dev/null | tr -d '\r' | tee /tmp/emrac-tty-tests.$$ | tail -n 3
+    ! grep -q "FAILED" /tmp/emrac-tty-tests.$$ || { rm -f /tmp/emrac-tty-tests.$$; echo "unit tests fail with a terminal on stdout"; exit 1; }
+    rm -f /tmp/emrac-tty-tests.$$
+fi
 echo "==> shell scripts parse"
 sh -n install.sh
 for f in dev/*.sh; do sh -n "$f"; done

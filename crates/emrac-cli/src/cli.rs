@@ -1956,8 +1956,10 @@ mod tests {
     fn the_rendered_page_fits_a_narrow_terminal_and_keeps_options() {
         let st = emrac_core::style::Style::stdout();
         let text = grouped_text(&Cli::command(), &st);
+        // width is what is seen: with a terminal on stdout the page carries colour codes
         for line in text.lines() {
-            assert!(line.chars().count() <= 90, "too wide: {line}");
+            let seen = emrac_core::style::strip_ansi(line);
+            assert!(seen.chars().count() <= 90, "too wide: {seen}");
         }
         let help = command_styled(&st).render_help().to_string();
         assert!(help.contains("Everyday:") && help.contains("Safety and recovery:"));
