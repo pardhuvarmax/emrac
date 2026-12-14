@@ -55,6 +55,17 @@
       "url": "https://github.com/pardhuvarmax/emrac/releases/tag/r4",
       "tarball": "https://github.com/pardhuvarmax/emrac/archive/refs/tags/r4.tar.gz",
       "sha256": "8da4d67cc584a45c886b9fcdbacb124f5d4707586e448f1d8d368d1978eb32d8"
+    },
+    {
+      "tag": "r4-u4",
+      "version": "0.4.4",
+      "date": "2026-12-14",
+      "channel": "rolling",
+      "state_schema": 1,
+      "summary": "updates are signed rolling builds, without a tag",
+      "url": "https://pardhuvarmax.github.io/emrac/rolling.html#r4-u4",
+      "tarball": "https://pardhuvarmax.github.io/emrac/rolling/emrac-r4-u4.tar.gz",
+      "sha256": "a35287eca007e650eb883464854069e0e7b1a5fd1adc27f1c2e9a11e4ce5ebff"
     }
   ],
   "news": [
