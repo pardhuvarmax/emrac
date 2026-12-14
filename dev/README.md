@@ -40,6 +40,10 @@ Keeps what follows from the changelog, `releases.json` and the test list in step
 
 The README's status line is derived too: `Status: **Slice rN** (version, date, the release notes' link)` and the pointer to the previous release's notes follow the newest stable release in `releases.json`; the sentences about what the release added stay by hand.
 
+## rolling.py
+
+The rolling builds (u4): `plan` says which build is due (a newer `Slice uN (after rK)` in the changelog than the rolling builds in `releases.json`), `build --sha SHA` makes its tarball (version `0.K.N`, deterministic, without pictures and research), adds it to the index, prunes to the newest ten and writes `rolling.html`; `page --check` keeps the page in step with the index (CI), `--self-test` is run by CI. `.github/workflows/rolling.yml` runs it after CI passes on `main`, then signs with `dev/release.sh sign`.
+
 ## aur-sync.py
 
 Writes `pkgver`, `pkgrel=1`, `_tag` and the tarball's SHA-256 of the newest stable release in `releases.json` into the AUR recipe (default `../aur-emrac/PKGBUILD`, or the path given): `python3 dev/aur-sync.py [PKGBUILD]`, `--check`, `--self-test` (run by CI). `dev/release.sh publish` runs it, so the values are not copied by hand. Nothing is pushed to the AUR.

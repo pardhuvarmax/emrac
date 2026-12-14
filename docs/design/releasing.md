@@ -51,6 +51,10 @@ gh api -X PUT repos/pardhuvarmax/emrac/environments/release \
 
 Until that is done the environment exists without a reviewer and the run does not wait.
 
+## Rolling builds (updates)
+
+Releases (r) are the stable cycle. Updates (u) are rolling: when one lands on `main` and CI passes, `.github/workflows/rolling.yml` builds a signed tarball of it (`rolling/emrac-rK-uN.tar.gz`, version `0.K.N`), adds it to `releases.json` with channel `rolling`, signs the index and the rules feed, and commits that as the bot, with no tag and no approval step. `emrac config set self.channel rolling` follows them; `stable` ignores them. The newest ten are kept and shown on [`rolling.html`](https://pardhuvarmax.github.io/emrac/rolling.html). The release pipeline and this one share the group `index-publish`, so one writes the index at a time. A release (`prepare`, tag, approval) is still how a new `r` is made, and the next one is higher than every rolling build of its cycle. See `docs/plan/r4/u4-rolling-builds.md`.
+
 ## Signing
 
 Releases are always signed once emrac has a release key built in. The index (`releases.json.asc`) and the rules feed (`migrations.toml.asc`) are signed by that key in the pipeline, after your approval, and emrac checks them against a copy of the public key inside the binary.

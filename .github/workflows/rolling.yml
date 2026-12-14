@@ -1,0 +1,70 @@
+name: rolling
+
+# Every update (u) that lands on main becomes a signed rolling build, without a tag: when CI has
+# passed on main and the changelog has a newer "Slice uN (after rK)" than the rolling builds in
+# releases.json, this builds the source tarball (version 0.K.N), adds it to the index, signs the
+# index and the rules feed with the release key, and commits them as the bot. Releases (r) stay a
+# separate, approved pipeline (release.yml). See docs/plan/r4/u4-rolling-builds.md.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+# the same group as the release pipeline: only one of them writes the index at a time
+concurrency:
+  group: index-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: What is due
+        id: due
+        run: |
+          sha="${{ github.event.workflow_run.head_sha || github.sha }}"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          python3 dev/rolling.py plan --sha "$sha" | tee due.txt
+          if [ -s due.txt ]; then
+            echo "due=yes" >> "$GITHUB_OUTPUT"
+            echo "tag=$(cut -d' ' -f1 due.txt)" >> "$GITHUB_OUTPUT"
+          else
+            echo "no rolling build is due"
+          fi
+
+      - name: Import the release signing key
+        if: steps.due.outputs.due == 'yes'
+        env:
+          KEY: ${{ secrets.RELEASE_GPG_KEY }}
+          PASS: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
+        run: |
+          [ -n "$KEY" ] || { echo "builds are always signed: the RELEASE_GPG_KEY secret is not set"; exit 1; }
+          printf '%s' "$KEY" | gpg --batch --import
+          fpr=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/{print $10; exit}')
+          printf '%s' "$PASS" > "$RUNNER_TEMP/gpg-pass"
+          chmod 600 "$RUNNER_TEMP/gpg-pass"
+          echo "RELEASE_GPG_FPR=$fpr" >> "$GITHUB_ENV"
+          echo "RELEASE_GPG_PASSFILE=$RUNNER_TEMP/gpg-pass" >> "$GITHUB_ENV"
+
+      - name: Build, sign and publish
+        if: steps.due.outputs.due == 'yes'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 dev/rolling.py build --sha "${{ steps.due.outputs.sha }}"
+          bash dev/release.sh sign
+          git add -A
+          git commit -m "rolling build ${{ steps.due.outputs.tag }}"
+          git pull --rebase origin main
+          git push origin HEAD:main

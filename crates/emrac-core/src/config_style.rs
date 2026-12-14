@@ -273,7 +273,7 @@ const SECTIONS: &[Section] = &[
         blurb: "how emrac learns about its own releases (`emrac self`)",
         keys: &[
             key("source", Kind::Text, "where the release index and news come from", "an https:// address or a file:// path"),
-            key("channel", Kind::Text, "which releases `emrac self upgrade` offers; prerelease also sees the stable ones", "\"stable\" | \"prerelease\""),
+            key("channel", Kind::Text, "which releases `emrac self upgrade` offers; prerelease also sees the stable ones, rolling also the signed build that follows each update", "\"stable\" | \"prerelease\" | \"rolling\""),
             key("require_signature", Kind::Bool, "refuse a release index without a valid gpg signature by signing_key", BOOL),
             key("signing_key", Kind::Text, "fingerprint of the gpg key that signs the release index (empty: emrac's own release key)", "a 16 to 64 digit hex fingerprint, or empty"),
             key("allow_unsigned", Kind::Bool, "accept an unsigned release index and rules feed although emrac has a release key built in", BOOL),

@@ -191,8 +191,8 @@ pub fn parse_index(text: &str, source_host: Option<&str>) -> std::result::Result
         if !date_ok(&r.date) {
             return Err(at("the date is not YYYY-MM-DD"));
         }
-        if !matches!(r.channel.as_str(), "stable" | "prerelease") {
-            return Err(at("the channel is not stable or prerelease"));
+        if !matches!(r.channel.as_str(), "stable" | "prerelease" | "rolling") {
+            return Err(at("the channel is not stable, prerelease or rolling"));
         }
         if r.state_schema == 0 {
             return Err(at("the state schema is 0"));
@@ -253,8 +253,15 @@ fn key(r: &Release) -> ((u64, u64, u64), &str, &str) {
 }
 
 /// Whether the channel setting lets `r` through.
+///
+/// `stable` sees the stable releases (the `r` releases); `prerelease` also sees prereleases;
+/// `rolling` sees everything, including the signed build that follows each update (`u`).
 pub fn eligible(r: &Release, channel: &str) -> bool {
-    channel == "prerelease" || r.channel == "stable"
+    match channel {
+        "rolling" => true,
+        "prerelease" => r.channel != "rolling",
+        _ => r.channel == "stable",
+    }
 }
 
 /// The newest release the channel allows, whatever is installed.
@@ -837,6 +844,56 @@ mod tests {
             .collect();
         assert_eq!(older, ["r2", "r1"]);
         assert!(older_than(&i, "stable", "0.1.0").is_empty());
+    }
+
+    #[test]
+    fn a_rolling_build_is_seen_only_by_the_rolling_channel() {
+        // r2 is stable (0.2.0), r3-rc a prerelease (0.3.0); the rolling builds follow the last r
+        let rolling = |tag: &str, version: &str| release(tag, version, "2026-12-14", "rolling");
+        let text = good().replacen(
+            r#""releases":["#,
+            &format!(
+                r#""releases":[{},{},"#,
+                rolling("r2-u1", "0.2.1"),
+                rolling("r2-u2", "0.2.2")
+            ),
+            1,
+        );
+        let i = parse_index(&text, None).unwrap();
+        assert_eq!(
+            latest(&i, "stable").unwrap().tag,
+            "r2",
+            "stable ignores rolling builds"
+        );
+        assert_eq!(
+            latest(&i, "prerelease").unwrap().tag,
+            "r3-rc",
+            "so does prerelease"
+        );
+        assert_eq!(
+            latest(&i, "rolling").unwrap().tag,
+            "r3-rc",
+            "rolling sees the highest version of all"
+        );
+        // from an installed r2 the rolling channel offers the newest build below the next r
+        assert_eq!(newer_than(&i, "rolling", "0.2.0").unwrap().version, "0.3.0");
+        let only: Vec<String> = i
+            .releases
+            .iter()
+            .filter(|r| r.channel == "rolling")
+            .map(|r| r.tag.clone())
+            .collect();
+        assert_eq!(only, ["r2-u1", "r2-u2"]);
+        assert!(!eligible(&i.releases[0], "stable") && eligible(&i.releases[0], "rolling"));
+        // a rolling build between two stable releases is chosen over the older stable one
+        let text2 = good().replacen(
+            r#""releases":["#,
+            &format!(r#""releases":[{},"#, rolling("r2-u9", "0.2.9")),
+            1,
+        );
+        let i2 = parse_index(&text2, None).unwrap();
+        assert_eq!(newer_than(&i2, "rolling", "0.2.0").unwrap().tag, "r3-rc");
+        assert_eq!(latest(&i2, "stable").unwrap().tag, "r2");
     }
 
     #[test]

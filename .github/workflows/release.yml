@@ -70,6 +70,10 @@ jobs:
 
   publish:
     needs: review
+    # one writer of the index at a time (rolling.yml uses the same group)
+    concurrency:
+      group: index-publish
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     # Waits here until a required reviewer approves (repository settings,
     # Environments, "release"). Reject the run to stop the release.

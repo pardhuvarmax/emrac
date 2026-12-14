@@ -431,7 +431,8 @@ pub struct SelfConfig {
     /// `https://` address or `file://` path of `releases.json`.
     #[serde(default = "default_self_source")]
     pub source: String,
-    /// `"stable"` or `"prerelease"` (which also sees stable ones).
+    /// `"stable"`, `"prerelease"` (which also sees stable ones) or `"rolling"` (everything,
+    /// including the signed build that follows each update).
     #[serde(default = "default_self_channel")]
     pub channel: String,
     /// Refuse an index without a valid signature by `signing_key`.
@@ -971,7 +972,7 @@ impl Config {
                 self.self_service.source = value.to_string();
             }
             "self.channel" => {
-                if !matches!(value, "stable" | "prerelease") {
+                if !matches!(value, "stable" | "prerelease" | "rolling") {
                     return Err(invalid());
                 }
                 self.self_service.channel = value.to_string();
