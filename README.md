@@ -154,6 +154,14 @@ sh install.sh          # asks before it does anything; --yes skips the questions
 
 Or in one step: `curl -fsSL https://pardhuvarmax.github.io/emrac/install.sh | sh`. `sh install.sh --dry-run` shows what it would do, and `sh install.sh --uninstall` removes the package. The AUR package is not published yet.
 
+### Releases and rolling builds
+
+- **Releases** (`r1`, `r2`, …) are the stable cycle: tagged, approved by the maintainer, and signed. The default channel, `stable`, follows only these.
+- **Updates** (`u1`, `u2`, …) are rolling. Each update that lands on `main` and passes CI becomes a signed build, with no tag, listed with the newest ten on the [rolling builds page](https://pardhuvarmax.github.io/emrac/rolling.html). To follow them: `emrac config set self.channel rolling`, then `emrac self sync` and `emrac self upgrade`. A rolling build is version `0.<release>.<update>` (for example `0.4.5`): newer than the release it follows and older than the next one, so a rolling user moves on to the next release when it comes. `emrac config set self.channel stable` goes back.
+- **What a rolling signature means:** the build came out of this project's pipeline after CI passed. No person reviews or approves it, as a release is. Use `rolling` only if you accept that.
+
+The release index and the rules feed are signed by one release key (fingerprint `694F740987F3AC93866B1C40051CEA2E7380B04A`). Builds from the rolling channel on, and the release after r4, have its public part built in and require a signature by default (`self.allow_unsigned` is the explicit way out); r4 itself does not, but can be told to with `self.signing_key` and `self.require_signature`.
+
 ## Building
 
 Requirements:

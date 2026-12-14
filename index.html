@@ -587,7 +587,7 @@ use_agent = true</pre>
   <p>Backgrounds are separate from themes: <code>peaks</code>, <code>grid</code>, <code>schematic</code>, <code>scan</code>, or <code>none</code>. Choose one from the Theme menu. There are a few more that are not listed.</p>
 
   <h2 id="changes">Changes</h2>
-  <p>Emrac numbers its work in slices, not semver: <b>i</b> for incubation before a release, <b>r</b> for releases, <b>u</b> for updates within one. Each release and the updates that led to it are in a drawer, newest first. 1034 automated tests run on every change, and each command that changes the system was also run against a real pacman in a container.</p>
+  <p>Emrac numbers its work in slices, not semver: <b>i</b> for incubation before a release, <b>r</b> for releases, <b>u</b> for updates within one. Releases are the stable cycle; every update is also published as a signed <a href="rolling.html">rolling build</a>. Each release and the updates that led to it are in a drawer, newest first. 1034 automated tests run on every change, and each command that changes the system was also run against a real pacman in a container.</p>
   <div class="cycles box">
     <details open><summary><span>After r4 <small>toward r5, in progress</small></span><em>5</em></summary>
       <table class="resp">
@@ -736,7 +736,7 @@ use_agent = true</pre>
 
   <h2 id="install">Download</h2>
   <p>Emrac is at release r4. The install script builds a pacman package from the release tarball (after checking its checksum) and installs it with pacman, so <code>pacman -Rns emrac</code> removes it. The AUR and a binary repository are not published yet, so those tabs show the intended commands. Read a script before you run it.</p>
-  <p>Between releases, every update is also built and signed: <a href="rolling.html">rolling builds</a> (<code>emrac config set self.channel rolling</code>); the default channel stays on the releases.</p>
+  <p><b>Releases and rolling builds.</b> Releases (r) are the stable cycle and the default channel follows only them. Between releases, every update (u) that passes CI is also built and signed as a <a href="rolling.html">rolling build</a>, without a tag: <code>emrac config set self.channel rolling</code>, then <code>emrac self sync</code> and <code>emrac self upgrade</code>; <code>emrac config set self.channel stable</code> goes back. A rolling signature means the build came out of the project's pipeline after CI passed; no person approves it, as one does a release. The release index and rules feed are signed by one key, <code>694F740987F3AC93866B1C40051CEA2E7380B04A</code>; rolling builds, and the release after r4, have a copy of it built in and require the signature by default.</p>
   <div class="tabs" role="tablist" aria-label="Installation method">
     <button type="button" role="tab" aria-selected="true" data-tab="script">Install script</button>
     <button type="button" role="tab" aria-selected="false" data-tab="aur">AUR</button>
