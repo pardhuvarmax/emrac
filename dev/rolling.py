@@ -38,7 +38,7 @@ SLICE = re.compile(r"^## Slice u(\d+) \(after (r\d+)\) " + DASH + r" (\d{4}-\d{2
 # docs, the changelog and the site are not needed to compile or to pass the tests (checked: all of
 # them pass without), and every build stays in git's history for good, so a build is kept small
 EXCLUDE_DIRS = ("assets/", "research/", "rolling/", "docs/", "paper/")
-EXCLUDE_FILES = ("CHANGELOG.md", "FEATURE_STATUS.rst", "index.html", "rolling.html")
+EXCLUDE_FILES = ("CHANGELOG.md", "FEATURE_STATUS.rst", "index.html", "rolling.html", "paper.html")
 EXCLUDE_PREFIXES = ("releases.json", "migrations.toml")
 EXCLUDE_EXT = (".png", ".gif", ".mp4", ".webm", ".jpg", ".jpeg")
 
@@ -296,7 +296,7 @@ def self_test():
         repo = Path(tmp)
         for rel, body in {"Cargo.toml": '[workspace.package]\nversion = "0.4.0"\n', "Cargo.lock": 'name = "emrac-cli"\nversion = "0.4.0"\n\nname = "emrac-core"\nversion = "0.4.0"\n',
                           "crates/a.rs": "fn main(){}\n", "assets/big.png": "x", "research/n.md": "x", "rolling/old.tar.gz": "x", "docs/p.gif": "x", "docs/ok.md": "ok",
-                          "CHANGELOG.md": "x", "paper/emrac.tex": "x", "paper/Emrac-Technical-Document.pdf": "x", "index.html": "x", "releases.json": "{}", "releases.json.asc": "x", "migrations.toml": "x", "README.md": "keep", "LICENSE": "keep"}.items():
+                          "CHANGELOG.md": "x", "paper.html": "x", "paper/emrac.tex": "x", "paper/Emrac-Technical-Document.pdf": "x", "index.html": "x", "releases.json": "{}", "releases.json.asc": "x", "migrations.toml": "x", "README.md": "keep", "LICENSE": "keep"}.items():
             (repo / rel).parent.mkdir(parents=True, exist_ok=True)
             (repo / rel).write_text(body)
         (repo / "crates/run.sh").write_text("#!/bin/sh\n")
@@ -312,7 +312,7 @@ def self_test():
         assert names[0] == "emrac-r4-u7" and all(n.startswith("emrac-r4-u7") for n in names), names
         assert "emrac-r4-u7/crates/a.rs" in names and "emrac-r4-u7/README.md" in names and "emrac-r4-u7/LICENSE" in names
         assert not any(("assets" in n or "research" in n or "rolling" in n or "docs" in n or "paper" in n or n.endswith((".png", ".gif", ".pdf"))) for n in names), names
-        assert not any(n.endswith(("CHANGELOG.md", "index.html", "releases.json", "releases.json.asc", "migrations.toml")) for n in names), names
+        assert not any(n.endswith(("CHANGELOG.md", "index.html", "paper.html", "releases.json", "releases.json.asc", "migrations.toml")) for n in names), names
         assert b'version = "0.4.7"' in t.extractfile("emrac-r4-u7/Cargo.toml").read()
         assert t.getmember("emrac-r4-u7/crates/run.sh").mode & 0o111 and not t.getmember("emrac-r4-u7/crates/a.rs").mode & 0o111
         assert all(m.uid == 0 and m.mtime == 1700000000 for m in t.getmembers())

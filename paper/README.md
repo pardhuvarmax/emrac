@@ -1,13 +1,15 @@
 # Emrac Technical Document (LaTeX)
 
-The source of the technical paper, published at
+The source of the technical paper, published as a page at <https://pardhuvarmax.github.io/emrac/paper.html>, with the PDF at
 <https://pardhuvarmax.github.io/emrac/paper/Emrac-Technical-Document.pdf>.
 
 **To change the paper, edit the `.tex` files and push.** The workflow `.github/workflows/paper.yml`
-compiles it and commits the new PDF; nothing else is needed. To build it yourself:
+compiles it (dark and light), rewrites the page (`paper.html`, from the abstract, chapter titles and
+title-page details in the `.tex` files) and the cover image, and commits what changed; nothing else is needed. To build it yourself:
 
     dev/paper.sh                      # dark, Arch-blue (the website theme) -> paper/Emrac-Technical-Document.pdf
-    dev/paper.sh --light              # light, for printing -> paper/emrac-light.pdf (not published)
+    dev/paper.sh --light              # light, for printing -> paper/Emrac-Technical-Document-light.pdf (also published)
+    python3 dev/paper-page.py         # the page, paper.html, written from the .tex files and the PDF
 
 It needs XeLaTeX (TeX Live: `texlive-xetex`, `texlive-latexextra`, `texlive-pictures`,
 `texlive-binextra`) and the fonts Inter and Inter Display (`inter-font` on Arch) and DejaVu Sans Mono.

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emrac: Technical Document</title>
+<meta name="description" content="Design, implementation, safety model and verification of a hybrid package management platform for Arch Linux">
+<style>
+:root{color-scheme:dark;--bg:#101317;--box:#171b21;--box2:#1c2128;--line:#2a313a;--head:#e8ebf0;--text:#c6ccd4;--muted:#8a929d;--link:#1793D1;--linkh:#52b6ec;--onlink:#04121A;
+--sans:Verdana,"DejaVu Sans",Tahoma,"Segoe UI",system-ui,sans-serif;--mono:"DejaVu Sans Mono","Liberation Mono",Menlo,Consolas,monospace}
+@media (prefers-color-scheme:light){:root{color-scheme:light;--bg:#f3f6f9;--box:#fff;--box2:#eef2f6;--line:#d5dce4;--head:#11161c;--text:#2a323b;--muted:#5d6672;--link:#0b6fa8;--linkh:#084f78;--onlink:#fff}}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.65 var(--sans)}
+a{color:var(--link);text-decoration:none}a:hover{color:var(--linkh);text-decoration:underline}
+main{max-width:1000px;margin:0 auto;padding:28px clamp(16px,3vw,40px) 64px}
+h1{color:var(--head);font-size:28px;margin:.2em 0 .15em}h2{color:var(--head);font-size:17px;margin:1.8em 0 .5em}
+code{font-family:var(--mono);background:var(--box2);border:1px solid var(--line);padding:1px 5px;font-size:12.5px;color:var(--head)}
+.muted{color:var(--muted)}.sub{font-size:15px;color:var(--text);margin:.2em 0 1em}
+.top{display:grid;grid-template-columns:minmax(0,230px) 1fr;gap:28px;align-items:start;margin-top:14px}
+.cover{display:block;width:100%;height:auto;border:1px solid var(--line);background:var(--box)}
+dl{margin:.6em 0 1.2em;display:grid;grid-template-columns:max-content 1fr;gap:3px 16px}dt{color:var(--muted)}dd{margin:0;color:var(--head)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0}
+.btn{display:inline-block;padding:8px 16px;border:1px solid var(--link);color:var(--link);font-weight:600}
+.btn.primary{background:var(--link);color:var(--onlink)}.btn:hover{text-decoration:none;border-color:var(--linkh);color:var(--linkh)}.btn.primary:hover{background:var(--linkh);color:var(--onlink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:.4em 0}.chips span{border:1px solid var(--line);background:var(--box);padding:1px 9px;font-size:12.5px}
+ol.toc{padding-left:0;list-style:none;columns:2;column-gap:32px;margin:.4em 0}ol.toc li{break-inside:avoid;padding:2px 0}ol.toc b{display:inline-block;width:1.9em;color:var(--muted);font-weight:600}
+.abs p{max-width:78ch}
+@media (max-width:760px){.top{grid-template-columns:1fr}.cover{max-width:230px}ol.toc{columns:1}}
+</style>
+</head>
+<body>
+<main>
+<p><a href="./">&larr; Emrac</a></p>
+<h1>Emrac: Technical Document</h1>
+<p class="sub">Design, implementation, safety model and verification of a hybrid package management platform for Arch Linux</p>
+<div class="top">
+<img class="cover" src="paper/cover.png" alt="The cover of the technical document">
+<div>
+<dl><dt>Describes</dt><dd>r4 · version 0.4.0 (2026-12-14)</dd><dt>Author</dt><dd>Pardhu Varma</dd><dt>Affiliation</dt><dd>Malla Reddy University, Hyderabad · December 2026</dd><dt>Length</dt><dd>54 pages, A4</dd></dl>
+<div class="btns"><a class="btn primary" href="paper/Emrac-Technical-Document.pdf">Download the PDF, 1.3 MiB</a><a class="btn" href="paper/Emrac-Technical-Document-light.pdf">Print version (light), 1.3 MiB</a><a class="btn" href="https://github.com/pardhuvarmax/emrac/tree/main/paper">LaTeX source</a></div>
+</div>
+</div>
+
+<h2>Abstract</h2>
+<div class="abs">
+<p>Community package repositories have become a prime target of software supply-chain attacks. In July 2025, look-alike packages in the Arch User Repository (AUR) installed the CHAOS remote access trojan; in June 2026, attackers adopted orphaned AUR packages and rewrote their build recipes to deploy a credential stealer, with more than 1 500 packages reportedly affected. Both attacks exploited the same gap: build recipes written by unvetted contributors run on the user's machine, guarded only by manual review, while <code>pacman</code> keeps no audit trail of its own and offers no rollback.</p>
+<p>This document describes <b>Emrac</b>, a package management platform for Arch Linux that <i>plans, audits, confines and records</i> every change. Emrac is an orchestration layer over <code>pacman</code>, <code>libalpm</code>, <code>makepkg</code>, PKGBUILD and the AUR rather than a replacement for them. Every mutating command first shows a plan, fingerprinted by a SHA-256 plan id, built from freshly synced databases and checked again just before the commit. AUR build recipes are read by a conservative, stage-aware static analyser that never executes them, then built in a bubblewrap sandbox with no network and no home directory, and the built package is inspected again before it is installed. Every transaction is journalled while it runs and recorded afterwards in a hash-chained history mirrored to a root-owned, append-only ledger; transactions can be verified, reconciled after a crash, rolled back and replayed.</p>
+<p>The implementation is about 90 000 lines of Rust in two crates, with 1 032 unit tests and 27 end-to-end scripts that run the release binary against a real <code>pacman</code> in a disposable Arch container, including fault injection at the boundaries of a transaction. The document covers the threat model, architecture, the command surface, each safety mechanism and its limits, the reverse-engineering studies of <code>pacman</code> behind them, the verification campaign, and a plan for evaluating the defenses against the attacks that motivated them.</p>
+</div>
+<div class="chips"><span>software supply chain</span><span>package management</span><span>Arch Linux</span><span>AUR</span><span>static analysis</span><span>sandboxing</span><span>transactional recovery</span><span>tamper-evident logs</span><span>Rust</span></div>
+
+<h2>Contents</h2>
+<ol class="toc">
+<li><b>1</b>Introduction</li>
+<li><b>2</b>Background</li>
+<li><b>3</b>Threat Model and Design Principles</li>
+<li><b>4</b>Architecture</li>
+<li><b>5</b>The Command Surface</li>
+<li><b>6</b>Planning a Transaction</li>
+<li><b>7</b>Defending the AUR Path</li>
+<li><b>8</b>The Confined Build</li>
+<li><b>9</b>Recording and Undoing Change</li>
+<li><b>10</b>Source or Binary</li>
+<li><b>11</b>Beyond Packages</li>
+<li><b>12</b>Emrac Managing Itself</li>
+<li><b>13</b>Research Behind the Design</li>
+<li><b>14</b>Verification</li>
+<li><b>15</b>Evaluation Plan</li>
+<li><b>16</b>Limitations, Roadmap and Conclusion</li>
+<li><b></b>References</li>
+</ol>
+
+<h2>About this document</h2>
+<p class="muted">The paper is written in LaTeX and kept in the project's repository (<a href="https://github.com/pardhuvarmax/emrac/tree/main/paper">paper/</a>). A workflow compiles it with XeLaTeX whenever its source changes and publishes the PDF, and this page is written from the same source, so the abstract, the contents and the numbers here are those of the file you download. What it says about the software is as of the release named above; the <a href="./#changes">change list</a> on the project page is current.</p>
+</main>
+</body>
+</html>

@@ -10,8 +10,10 @@ on:
     branches: [main]
     paths:
       - "paper/**"
-      - "!paper/Emrac-Technical-Document.pdf"
+      - "!paper/*.pdf"
+      - "!paper/cover.png"
       - "dev/paper.sh"
+      - "dev/paper-page.py"
       - ".github/workflows/paper.yml"
   workflow_dispatch:
 
@@ -32,7 +34,7 @@ jobs:
         run: |
           pacman -Syu --noconfirm
           pacman -S --noconfirm --needed git texlive-xetex texlive-latexextra texlive-pictures texlive-binextra \
-            texlive-fontsrecommended inter-font ttf-dejavu poppler
+            texlive-fontsrecommended inter-font ttf-dejavu poppler python
           fc-cache -f
 
       - uses: actions/checkout@v4
@@ -44,17 +46,19 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           sh dev/paper.sh
+          sh dev/paper.sh --light
           pdfinfo paper/Emrac-Technical-Document.pdf | grep -E "Title|Pages"
+          python3 dev/paper-page.py
 
       - name: Commit the PDF if it changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add paper/Emrac-Technical-Document.pdf
+          git add paper/Emrac-Technical-Document.pdf paper/Emrac-Technical-Document-light.pdf paper/cover.png paper.html
           if git diff --cached --quiet; then
             echo "the PDF is unchanged: nothing to commit"
           else
-            git commit -m "paper: compile the technical document"
+            git commit -m "paper: compile the technical document and its page"
             git pull --rebase origin main
             git push origin HEAD:main
           fi

@@ -36,4 +36,5 @@ python3 dev/site-sync.py --self-test
 python3 dev/upstream-watch.py --self-test
 python3 dev/aur-sync.py --self-test
 python3 dev/rolling.py --self-test
+python3 dev/paper-page.py --self-test
 python3 dev/rolling.py page --check

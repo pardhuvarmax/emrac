@@ -9,4 +9,3 @@ emrac-perf/
 
 # The technical paper: LaTeX build files (the PDF in paper/ is committed by the workflow)
 /paper/build/
-/paper/emrac-light.pdf

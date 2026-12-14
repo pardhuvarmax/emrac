@@ -46,7 +46,7 @@ The rolling builds (u4): `plan` says which build is due (a newer `Slice uN (afte
 
 ## paper.sh
 
-Builds the technical paper (`paper/emrac.tex`, LaTeX) with XeLaTeX into `paper/Emrac-Technical-Document.pdf`, the file the project page serves; `--light` makes a print version (`paper/emrac-light.pdf`, not published). The date is fixed to the last source commit, so the same sources give the same PDF. `.github/workflows/paper.yml` runs it when `paper/` changes and commits the PDF. Needs XeLaTeX, latexmk and the fonts Inter, Inter Display and DejaVu Sans Mono. See `paper/README.md`.
+Builds the technical paper (`paper/emrac.tex`, LaTeX) with XeLaTeX into `paper/Emrac-Technical-Document.pdf`, the file the project page serves; `--light` makes the print version (`paper/Emrac-Technical-Document-light.pdf`, also published). `dev/paper-page.py` writes the page `paper.html` and `paper/cover.png` from the `.tex` files and the PDF (its `--self-test` is run by CI). The date is fixed to the last source commit, so the same sources give the same PDF. `.github/workflows/paper.yml` runs it when `paper/` changes and commits the PDF. Needs XeLaTeX, latexmk and the fonts Inter, Inter Display and DejaVu Sans Mono. See `paper/README.md`.
 
 ## hooks/
 
