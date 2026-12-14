@@ -77,6 +77,17 @@
       "url": "https://pardhuvarmax.github.io/emrac/rolling.html#r4-u5",
       "tarball": "https://pardhuvarmax.github.io/emrac/rolling/emrac-r4-u5.tar.gz",
       "sha256": "0c326f1d7e4cc754b8adccc076a00c5ae868be324560b5139c76efaecf105f71"
+    },
+    {
+      "tag": "r4-u6",
+      "version": "0.4.6",
+      "date": "2026-12-14",
+      "channel": "rolling",
+      "state_schema": 1,
+      "summary": "ghost explains why it cannot run, in colour",
+      "url": "https://pardhuvarmax.github.io/emrac/rolling.html#r4-u6",
+      "tarball": "https://pardhuvarmax.github.io/emrac/rolling/emrac-r4-u6.tar.gz",
+      "sha256": "641592737d07956c34b15b737adbd9f2400b8ba9c72d05854fbfd3dfbd894b27"
     }
   ],
   "news": [
