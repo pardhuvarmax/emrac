@@ -1,0 +1,70 @@
+\chapter{Limitations, Roadmap and Conclusion}
+\label{ch:conclusion}
+
+\section{Limitations}
+
+\begin{itemize}
+\item \textbf{Static reading is evadable.} The audit does not execute bash and does not look inside
+  fetched dependencies. It is a reading aid, layered with the sandbox, not a guarantee.
+\item \textbf{The sandbox covers the build only.} What a package does once installed as root is covered
+  only by the scriptlet audit and the manifest inspection. Builds that legitimately need the network in
+  \code{build()} weaken the sandbox when the user allows it.
+\item \textbf{Not a clean room.} The sandbox sees the host's installed packages; build dependencies must
+  be installed on the host; artifact and source hashes are not yet stored.
+\item \textbf{Root can defeat any local record.} The ledger and watch make tampering detectable, not
+  impossible; only an off-machine anchor survives a determined root attacker.
+\item \textbf{Snapshots are package-level.} Configuration and user data are not part of a snapshot or a
+  rollback; filesystem snapshots remain complementary.
+\item \textbf{pacman is still the executor.} Emrac inherits \code{pacman}'s non-atomic extraction and
+  absence of \code{fsync}; it detects and reports the consequences rather than preventing them.
+\item \textbf{Single developer.} The code, the tests and the reviews come from one author so far, which
+  limits independent scrutiny; the evaluation plan asks for an outside evasion study for this reason.
+\end{itemize}
+
+\section{Roadmap}
+
+\begin{table}[htbp]
+\centering
+\caption{Planned work}
+\label{tab:roadmap}
+\small
+\begin{tabularx}{\linewidth}{@{}p{3.6cm} L@{}}
+\toprule
+\tablehead \thead{Item} & \thead{Status and intent}\\
+\midrule
+AUR defense, change risk & Planned: score each update by combined signals (maintainer change, new domain, new hook, new dependency), matching adoption attacks\\
+Dependency-aware audit & Idea: read npm, pip and Cargo lockfiles and check them against malicious-package feeds\\
+Egress allowlist & Idea: when the network is allowed, permit only the hosts in \code{source=()} and the registries, and log the rest\\
+Attestations, build witnesses & Ideas recorded 2026-12-13: signed, chained maintainer attestations per release; signed build witnesses compared across independent builders\\
+\code{emrac maintain} & Planned: pipelines for maintainers to check and publish a package\\
+Wandrover & Future: deterministic cross-distribution package discovery and resolution\\
+Build profiles, build queue & Specified in \file{SPEC.md}, not started\\
+TUI & Specified, not started; a separate crate over \code{emrac-core}\\
+WASM plugins & Future: compiled modules with host-enforced capabilities; never scripts\\
+\code{libalpm} commit & Far future, not planned: a root helper executing only a validated plan\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Conclusion}
+
+The AUR's model of trust rests on a user reading a bash script before running it, and the campaigns of
+2025 and 2026 showed how thin that layer is. Emrac does not replace the user's judgement and does not
+claim to make untrusted code safe. It gives that judgement better material and better odds: a plan that
+matches what \code{pacman} will do and is bound to what runs; signals about who changed a package and
+what changed; a review that shows what is there; a static reading that names risky lines; a build that
+cannot see the user's secrets or the network; an inspection of what the package will do as root; and a
+record that can be checked, reconciled and undone.
+
+Its design is consistent in a way that matters for a safety tool. It orchestrates \code{pacman} rather
+than replacing it; it states invariants and tests them under failure; it separates what it knows from
+what it suspects, and what it prevents from what it only detects; and it says plainly where each layer
+stops. The next step is to measure those layers against the attacks that motivated them, as
+Chapter~\ref{ch:evaluation} sets out.
+
+\vspace{8mm}
+\begin{note}[Availability]
+Source: \href{https://github.com/pardhuvarmax/emrac}{github.com/pardhuvarmax/emrac} (GPL-3.0-or-later).
+Website and releases: \href{https://pardhuvarmax.github.io/emrac/}{pardhuvarmax.github.io/emrac}. This
+document describes release r4 (0.4.0) and the repository as of 14 December 2026.
+\end{note}

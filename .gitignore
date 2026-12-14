@@ -6,3 +6,7 @@ emrac.md
 
 # Saved `emrac perfmark` runs (emrac keeps them in an emrac-perf/ folder; a checkout that is run from can have one)
 emrac-perf/
+
+# The technical paper: LaTeX build files (the PDF in paper/ is committed by the workflow)
+/paper/build/
+/paper/emrac-light.pdf

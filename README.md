@@ -131,7 +131,7 @@ Errors go to stderr as `emrac found: …` (something you can fix) or `emrac says
 - Architecture and process flowcharts (Mermaid)
 - Implementation notes (language, integration strategy, milestone scope)
 
-The automated tests that pass are listed in [`docs/tests/emrac-tests.rst`](./docs/tests/emrac-tests.rst), generated and kept current by `dev/gen-tests-doc.sh`. Release notes are in [`docs/releases/`](./docs/releases).
+The technical paper (design, safety model, implementation and verification; 54 pages) is [`Emrac-Technical-Document.pdf`](https://pardhuvarmax.github.io/emrac/paper/Emrac-Technical-Document.pdf); its LaTeX source is in [`paper/`](./paper/) and a workflow compiles and publishes it when the source changes. The automated tests that pass are listed in [`docs/tests/emrac-tests.rst`](./docs/tests/emrac-tests.rst), generated and kept current by `dev/gen-tests-doc.sh`. Release notes are in [`docs/releases/`](./docs/releases).
 
 ## Architecture (planned)
 

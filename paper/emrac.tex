@@ -1,0 +1,118 @@
+% Emrac: Technical Document
+% Author: Pardhu Varma
+% Build: xelatex emrac.tex (twice), or latexmk -xelatex emrac.tex
+% For a light page (printing): xelatex "\def\emraclight{}\input{emrac.tex}"
+\documentclass[11pt,a4paper,oneside]{report}
+\usepackage{emrac-style}
+
+\begin{document}
+
+% ============================================================================
+% Title page
+% ============================================================================
+\begin{titlepage}
+\newgeometry{margin=0mm}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[tpbg] (current page.north west) rectangle (current page.south east);
+  % faint grid, as the website's "Grid" background
+  \begin{scope}[draw=tpgrid,line width=0.25pt,opacity=0.55]
+    \foreach \x in {0,8,...,210} \draw ([xshift=\x mm]current page.north west) -- ([xshift=\x mm]current page.south west);
+    \foreach \y in {0,8,...,297} \draw ([yshift=-\y mm]current page.north west) -- ([yshift=-\y mm]current page.north east);
+  \end{scope}
+  % the Arch peak, faint, as on the site header
+  \fill[archblue,opacity=0.07] ([xshift=-55mm,yshift=-150mm]current page.north east)
+     -- ([xshift=-10mm,yshift=-250mm]current page.north east)
+     -- ([xshift=-100mm,yshift=-250mm]current page.north east) -- cycle;
+  \fill[archblue] ([yshift=-5mm]current page.north west) rectangle ([yshift=-7mm]current page.north east);
+  \node[anchor=north] at ([yshift=-48mm]current page.north)
+    {\includegraphics[width=150mm]{figs/logo.png}};
+  \node[anchor=north,text width=160mm,align=center] at ([yshift=-140mm]current page.north)
+    {{\displayfont\bfseries\fontsize{30}{36}\selectfont\color{tphead} Technical Document}\\[5mm]
+     {\fontsize{13}{18}\selectfont\color{tptext} Design, implementation, safety model and verification of a
+      hybrid package management platform for Arch Linux}};
+  \node[anchor=north,text width=150mm,align=center] at ([yshift=-182mm]current page.north)
+    {\color{tpmuted}\small
+     \begin{tabular}{@{}r@{\hspace{4mm}}l@{}}
+     \color{archblue}\bfseries Release & r4 \textperiodcentered{} version 0.4.0 (2026-12-14)\\
+     \color{archblue}\bfseries Source & github.com/pardhuvarmax/emrac\\
+     \color{archblue}\bfseries Website & pardhuvarmax.github.io/emrac\\
+     \color{archblue}\bfseries Language & Rust (two crates, about 90\,000 lines)\\
+     \color{archblue}\bfseries License & GPL-3.0-or-later
+     \end{tabular}};
+  \node[anchor=south,text width=150mm,align=center] at ([yshift=30mm]current page.south)
+    {{\displayfont\bfseries\Large\color{tphead} Pardhu Varma}\\[2mm]
+     {\small\color{tpmuted} Malla Reddy University, Hyderabad \textperiodcentered{} December 2026}};
+  \fill[archblue] ([yshift=5mm]current page.south west) rectangle ([yshift=7mm]current page.south east);
+\end{tikzpicture}
+\restoregeometry
+\end{titlepage}
+
+% ============================================================================
+% Abstract
+% ============================================================================
+\pagenumbering{roman}
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+\markboth{Abstract}{}
+
+Community package repositories have become a prime target of software supply-chain attacks. In
+July 2025, look-alike packages in the Arch User Repository (AUR) installed the CHAOS remote access
+trojan; in June 2026, attackers adopted orphaned AUR packages and rewrote their build recipes to
+deploy a credential stealer, with more than 1\,500 packages reportedly affected. Both attacks
+exploited the same gap: build recipes written by unvetted contributors run on the user's machine,
+guarded only by manual review, while \code{pacman} keeps no audit trail of its own and offers no
+rollback.
+
+This document describes \textbf{Emrac}, a package management platform for Arch Linux that
+\emph{plans, audits, confines and records} every change. Emrac is an orchestration layer over
+\code{pacman}, \code{libalpm}, \code{makepkg}, PKGBUILD and the AUR rather than a replacement for
+them. Every mutating command first shows a plan, fingerprinted by a SHA-256 plan id, built from
+freshly synced databases and checked again just before the commit. AUR build recipes are read by a
+conservative, stage-aware static analyser that never executes them, then built in a bubblewrap
+sandbox with no network and no home directory, and the built package is inspected again before it
+is installed. Every transaction is journalled while it runs and recorded afterwards in a
+hash-chained history mirrored to a root-owned, append-only ledger; transactions can be verified,
+reconciled after a crash, rolled back and replayed.
+
+The implementation is about 90\,000 lines of Rust in two crates, with 1\,032 unit tests and 27
+end-to-end scripts that run the release binary against a real \code{pacman} in a disposable Arch
+container, including fault injection at the boundaries of a transaction. The document covers the
+threat model, architecture, the command surface, each safety mechanism and its limits, the
+reverse-engineering studies of \code{pacman} behind them, the verification campaign, and a plan for
+evaluating the defenses against the attacks that motivated them.
+
+\vspace{6mm}
+\begin{keybox}[Keywords]
+software supply chain \textperiodcentered{} package management \textperiodcentered{} Arch Linux
+\textperiodcentered{} AUR \textperiodcentered{} static analysis \textperiodcentered{} sandboxing
+\textperiodcentered{} transactional recovery \textperiodcentered{} tamper-evident logs
+\textperiodcentered{} Rust
+\end{keybox}
+
+\clearpage
+\setcounter{tocdepth}{1}
+\tableofcontents
+
+\clearpage
+\pagenumbering{arabic}
+
+\input{ch01-introduction}
+\input{ch02-background}
+\input{ch03-threat-model}
+\input{ch04-architecture}
+\input{ch05-commands}
+\input{ch06-planning}
+\input{ch07-aur-defense}
+\input{ch08-sandbox}
+\input{ch09-history}
+\input{ch10-source-binary}
+\input{ch11-beyond}
+\input{ch12-self}
+\input{ch13-research}
+\input{ch14-verification}
+\input{ch15-evaluation}
+\input{ch16-conclusion}
+\input{references}
+
+\end{document}

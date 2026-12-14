@@ -1,0 +1,124 @@
+\chapter{The Command Surface}
+\label{ch:commands}
+
+Emrac is used through one binary, \code{emrac}, with subcommands grouped by what the user is trying to
+do. This chapter is a map; the mechanisms behind the commands are in the chapters that follow.
+
+\section{The core loop}
+
+The five commands of the original milestone work against both the official repositories (through
+\code{libalpm} and \code{pacman}) and the AUR (through the RPC, \code{git} and \code{makepkg}), and
+have been complete since r1.
+
+\begin{table}[htbp]
+\centering
+\caption{The core loop}
+\label{tab:core-loop}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\leavevmode\ttfamily\color{archbluelight}}l L@{}}
+\toprule
+\tablehead \thead{Command} & \thead{Behaviour}\\
+\midrule
+search & Official repositories and the AUR together; \code{--official} or \code{--aur} to scope; \code{--offline}; \code{--json}\\
+info & Official first, then the AUR; for an AUR package, the trust signals\\
+install & Official and AUR; package files too. The plan, then confirmation; for the AUR the PKGBUILD and diff are shown, audited, built in the sandbox and inspected\\
+remove & \code{--cascade} and \code{--recursive} passed to pacman; the removal simulated and shown\\
+upgrade & Full (\code{pacman -Syu} plus a scan of foreign packages against the AUR) or targeted; the same review for AUR packages\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\shot[0.8]{search.png}{\cmd{search} over the official repositories and the AUR at once (real output)}
+
+\section{Commands by area}
+
+\begin{table}[htbp]
+\centering
+\caption{Commands of Emrac r4, by area}
+\label{tab:commands}
+\small
+\begin{tabularx}{\linewidth}{@{}p{2.6cm} L@{}}
+\toprule
+\tablehead \thead{Area} & \thead{Commands}\\
+\midrule
+Find and inspect & \code{status} (what needs attention; \code{--short} for a shell prompt), \code{search}, \code{info}, \code{deps}, \code{rdeps}, \code{why}, \code{orphans}, \code{tree}, \code{graph} (text, Graphviz or JSON), \code{impact}, \code{cycles}, \code{news}, \code{recommend}, \code{explain}, \code{score}, \code{vulns}, \code{perfmark}\\
+Change & \code{install}, \code{remove}, \code{purge}, \code{upgrade}, \code{reinstall}, \code{rebuild} (\code{--check}, \code{--stale}), \code{downgrade}, \code{build} (sandboxed, no install), \code{from-source}\\
+Undo & \code{history} (\code{archive}, \code{verify}, \code{ack}, \code{sync}, \code{anchor}, \code{recover}), \code{report}, \code{ledger} (\code{events}, \code{watch install}), \code{rollback}, \code{undo}, \code{redo}, \code{snapshot}, \code{restore}, \code{bisect}\\
+Protect & \code{doctor}, \code{audit}, \code{pin}, \code{unpin}, \code{verify}, \code{cache} (\code{clean}, \code{trim}, \code{purge}), \code{pacnew}, \code{override}, \code{divert}, \code{policy}, \code{strays}, \code{linkcheck} (\code{--symbols})\\
+Try and move & \code{ghost}, \code{capsule} (\code{create}, \code{show}, \code{enter}, \code{rm}), \code{bundle}, \code{export}, \code{import}, \code{mirrors}\\
+Measure & \code{benchmark} (\code{--against-official}), \code{stats}, \code{timeline}, \code{eta}\\
+Configs & \code{confevolve} (\code{--apply}, \code{--revert}, \code{--update})\\
+Setup & \code{config} (\code{show}, \code{get}, \code{set}, \code{unset}, \code{edit}, \code{refresh}), \code{completion bash|zsh|fish}, \code{self} (\code{check}, \code{diagnose}, \code{sync}, \code{news}, \code{upgrade}, \code{downgrade})\\
+About & \code{man}, \code{docs}, \code{credits}, \code{support}, \code{feedback}, \code{bug-report}, \code{ui}, \code{emracfetch}, \code{--version}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Conventions shared by every command}
+
+\paragraph{Plan before change.} Every mutating command supports \code{--dry-run}, and the first thing
+it does, with or without it, is show the plan. Without \code{--dry-run} it then asks.
+
+\paragraph{Machine-readable output.} \code{--json} prints a stable JSON document in place of the
+terminal view. Text from outside Emrac is defanged in JSON too, so a script that prints a field cannot
+be made to write control sequences.
+
+\paragraph{Offline.} \code{--offline} uses cached data (package lists, the Arch news, the release
+index) and says how old it is; a plan made offline is labelled stale.
+
+\paragraph{The last line.} On a terminal every command ends with one line, for example
+\code{\textcolor{okgreen}{\ding{51}} status in 0.26 s \textperiodcentered{} cpu 0.21 s \textperiodcentered{} 14 MiB}:
+how long Emrac itself took, its CPU time and its peak memory, \emph{excluding} the time spent waiting
+for \code{pacman}, a build, the network or the user. \code{clui.timing never} turns it off. This keeps
+the tool's own overhead visible in daily use; \cmd{perfmark} measures it systematically.
+
+\paragraph{Exit codes.} A command that did not do everything that was asked exits non-zero, even if it
+reported the rest. For example, an upgrade whose source rebuild failed exits with a distinct code
+(\code{SourceRebuildPending}) after the binary upgrade succeeded, while \code{--skip-source-builds}
+(a request) exits 0.
+
+\section{A quick session}
+
+\begin{shcode}[Quickstart, from the project README]
+emrac search ripgrep            # official repos + AUR
+emrac install ripgrep           # preview, confirm, install
+emrac snapshot                  # save the installed set as a restore point
+emrac upgrade                   # full upgrade (snapshot first if snapshot.before_upgrade)
+emrac undo                      # reverse the last transaction
+emrac news                      # Arch news; critical unread news stops an upgrade
+emrac rebuild --check           # AUR packages a library update has left behind
+emrac report                    # what the last upgrade left to do (reboot, restarts)
+emrac verify ripgrep            # are its files still intact?
+\end{shcode}
+
+\shot[0.78]{info.png}{\cmd{info} for a package (real output)}
+
+\section{Configuration}
+
+\file{\textasciitilde/.config/emrac/config.toml} has sections \code{flags}, \code{review},
+\code{search}, \code{snapshot}, \code{build}, \code{cache}, \code{safety}, \code{self}, \code{clui} and
+\code{emracf}. \cmd{config set} validates a value before writing, and the file is written framed and
+commented so a person can edit it by hand. A selection of the settings that change safety behaviour:
+
+\begin{table}[htbp]
+\centering
+\caption{Settings that change safety behaviour}
+\label{tab:settings}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\leavevmode\ttfamily\color{archbluelight}}p{4.6cm} L@{}}
+\toprule
+\tablehead \thead{Setting} & \thead{Effect}\\
+\midrule
+safety.arch\_news = gate|warn|off & whether critical unread Arch news stops an upgrade\\
+safety.db\_backup = on|off & back up pacman's local database before each transaction\\
+snapshot.before\_upgrade & take a named snapshot before every full upgrade\\
+safety.preflight, safety.partial\_upgrade & how pre-flight findings and partial upgrades are treated\\
+safety.signatures, safety.vulnerabilities & the signature-policy and known-vulnerability checks\\
+build.timeout\_minutes, build.memory\_percent, build.max\_tasks, build.tmpfs\_gib & resource limits of the build sandbox\\
+install.prefer = recommend & let the recommendation choose source or binary on install\\
+self.channel = stable|prerelease & which of Emrac's own releases are offered\\
+self.signing\_key, self.require\_signature & accept the release index only with a good signature by that key\\
+clui.timing, clui.animations & the last line and terminal animations\\
+\bottomrule
+\end{tabularx}
+\end{table}

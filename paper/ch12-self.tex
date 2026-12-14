@@ -1,0 +1,71 @@
+\chapter{Emrac Managing Itself}
+\label{ch:self}
+
+A tool that guards upgrades must be at least as careful with its own. Emrac learns about its releases
+from a signed index, updates itself through \code{pacman} when \code{pacman} owns it, and never
+overwrites a file a package owns.
+
+\section{The release index}
+
+One JSON file, \file{releases.json}, is published at the root of the project page. Before Emrac keeps a
+copy it checks that the schema is known; every field is present and well formed (tag characters,
+\code{x.y.z} versions, dates, 64 hex digits for SHA-256, a known channel); no tag is listed twice;
+tarballs and links are \code{https://} addresses on github.com or on the index's own host; no text has
+control characters; and the file is under 2\,MiB. Any failure rejects the whole index and leaves the
+existing copy alone. A new copy is written beside the old one and renamed over it only when everything
+has passed.
+
+By default the guarantee is the address (HTTPS to the project page). To go further the publisher signs
+the index and the user names the key:
+
+\begin{shcode}[a signed release index]
+gpg --armor --detach-sign --local-user <fingerprint> releases.json   # publisher
+emrac config set self.signing_key <fingerprint>                       # user
+emrac config set self.require_signature true
+\end{shcode}
+
+Since the commit of 14 December 2026 the project's release key is built into Emrac, releases are always
+signed, and the current index and the first rules feed are signed.
+
+\section{Who owns the binary decides the method}
+
+\begin{table}[htbp]
+\centering
+\caption{How \cmd{self upgrade} replaces Emrac}
+\label{tab:selfupgrade}
+\small
+\begin{tabularx}{\linewidth}{@{}p{4.2cm} L@{}}
+\toprule
+\tablehead \thead{Who owns \file{emrac}} & \thead{Method}\\
+\midrule
+the \code{emrac} package & build a package from the release with \code{makepkg} and install it with \code{sudo pacman -U}\\
+nobody, and the folder is writable (\code{cargo install}, \file{\textasciitilde/.local/bin}) & update in place: \code{cargo} build in a cache folder, run the new binary, copy it beside the old, keep the old in \file{self/previous/}, and rename over it in one atomic step\\
+anything else (another package's file, a link, an unwritable folder) & refused, with what to do instead; Emrac never guesses and never asks for root to replace a file\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The packaged path takes a lock and writes a journal phase by phase; backs up the configuration and
+Emrac's data; downloads the tarball and checks its SHA-256 against the index; checks that the top folder
+is \code{emrac-<tag>} and that its \file{Cargo.toml} declares the promised version; builds from the same
+recipe that \file{install.sh} and the AUR package use (a test keeps the three equal); installs it; and
+checks that \code{emrac --version} reports the new version and that \cmd{self check} passes. A failure
+before the install changes nothing. In the in-place path, a new file that does not report the target
+version is \emph{put back automatically}. \cmd{self downgrade} reverses either.
+
+\section{Self checks}
+
+\cmd{self check} (fast) and \cmd{self diagnose} (deep) are one engine with two sets of checks: the
+binary and its owner, required tools (\code{pacman}, \code{git}, \code{sudo}, \code{bsdtar},
+\code{fakeroot}, \code{bwrap}), optional ones (\code{gpg}, the \code{audit} package), the state files,
+and what a self-upgrade would need (\code{makepkg}, \code{cargo}, a C compiler, about 2\,GiB free).
+
+\section{Release engineering}
+
+Releases are made by scripts in \file{dev/}: \file{release-build.sh} builds the binary,
+\file{release-index.sh} computes the tarball checksum and adds the release to the index,
+\file{release-review.sh} checks a release before it is published, \file{aur-sync.py} keeps the AUR
+package in step, and \file{upstream-watch.py}, run by a GitHub workflow, watches upstream projects whose
+changes the \code{confevolve} rules depend on and opens issues for a person to read; it writes no rules.
+Continuous integration runs the tests, \code{clippy -D warnings} and \code{cargo fmt --check} in an Arch
+container as an ordinary user on every change.

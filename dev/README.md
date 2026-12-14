@@ -44,6 +44,14 @@ The README's status line is derived too: `Status: **Slice rN** (version, date, t
 
 The rolling builds (u4): `plan` says which build is due (a newer `Slice uN (after rK)` in the changelog than the rolling builds in `releases.json`), `build --sha SHA` makes its tarball (version `0.K.N`, deterministic, without pictures and research), adds it to the index, prunes to the newest ten and writes `rolling.html`; `page --check` keeps the page in step with the index (CI), `--self-test` is run by CI. `.github/workflows/rolling.yml` runs it after CI passes on `main`, then signs with `dev/release.sh sign`.
 
+## paper.sh
+
+Builds the technical paper (`paper/emrac.tex`, LaTeX) with XeLaTeX into `paper/Emrac-Technical-Document.pdf`, the file the project page serves; `--light` makes a print version (`paper/emrac-light.pdf`, not published). The date is fixed to the last source commit, so the same sources give the same PDF. `.github/workflows/paper.yml` runs it when `paper/` changes and commits the PDF. Needs XeLaTeX, latexmk and the fonts Inter, Inter Display and DejaVu Sans Mono. See `paper/README.md`.
+
+## push.sh
+
+`git push` that first takes in what the bots committed to `main` meanwhile (the rolling builds, the paper's PDF), putting your commits on top: `dev/push.sh`, or `dev/push.sh --dry-run`. `REMOTE=<url>` pushes elsewhere, for example over HTTPS when SSH stalls. A plain `git push` is rejected when a bot has committed since you last pulled.
+
 ## aur-sync.py
 
 Writes `pkgver`, `pkgrel=1`, `_tag` and the tarball's SHA-256 of the newest stable release in `releases.json` into the AUR recipe (default `../aur-emrac/PKGBUILD`, or the path given): `python3 dev/aur-sync.py [PKGBUILD]`, `--check`, `--self-test` (run by CI). `dev/release.sh publish` runs it, so the values are not copied by hand. Nothing is pushed to the AUR.

@@ -1,0 +1,225 @@
+% emrac-style.sty -- the Emrac document style, after the project website's
+% "Arch blue" theme (pardhuvarmax.github.io/emrac). Compile with XeLaTeX.
+% \darkmodetrue (default) gives the website's dark page; \darkmodefalse a
+% light page for printing, with the same accent colours.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{emrac-style}[2026/12/14 Emrac document style]
+
+\RequirePackage{iftex}
+\RequireXeTeX
+\newif\ifdarkmode
+\darkmodetrue
+\@ifundefined{emraclight}{}{\darkmodefalse}
+
+\RequirePackage[a4paper,top=21mm,bottom=21mm,left=21mm,right=21mm,headheight=14pt]{geometry}
+\RequirePackage{fontspec}
+\setmainfont{Inter}[
+  UprightFont=* ,BoldFont=* SemiBold, ItalicFont=* Italic, BoldItalicFont=* SemiBold Italic,
+  Scale=0.89]
+\setsansfont{Inter}[BoldFont=* SemiBold, Scale=0.89]
+\setmonofont{DejaVu Sans Mono}[Scale=0.78]
+\newfontfamily\displayfont{Inter Display}[BoldFont=* Bold]
+\newfontfamily\displaylight{Inter Display Light}
+
+\RequirePackage[table]{xcolor}
+% ---- the website's Arch-blue palette ---------------------------------------
+\definecolor{archblue}{HTML}{1793D1}
+\definecolor{archbluelight}{HTML}{52B6EC}
+\definecolor{okgreen}{HTML}{3DDC84}
+\definecolor{badred}{HTML}{E0605B}
+\definecolor{amber}{HTML}{E6A23C}
+\definecolor{violet}{HTML}{B794F6}
+\ifdarkmode
+  \definecolor{pagebg}{HTML}{101317}
+  \definecolor{boxbg}{HTML}{171B21}
+  \definecolor{boxbgtwo}{HTML}{1C2128}
+  \definecolor{navbg}{HTML}{14181D}
+  \definecolor{hdrbg}{HTML}{0B0D10}
+  \definecolor{termbg}{HTML}{0C0E11}
+  \definecolor{rule}{HTML}{2A313A}
+  \definecolor{ruletwo}{HTML}{39424D}
+  \definecolor{headfg}{HTML}{E8EBF0}
+  \definecolor{textfg}{HTML}{C6CCD4}
+  \definecolor{muted}{HTML}{8A929D}
+  \definecolor{link}{HTML}{1793D1}
+\else
+  \definecolor{pagebg}{HTML}{FFFFFF}
+  \definecolor{boxbg}{HTML}{F3F6F9}
+  \definecolor{boxbgtwo}{HTML}{EEF2F6}
+  \definecolor{navbg}{HTML}{E9EEF3}
+  \definecolor{hdrbg}{HTML}{101317}
+  \definecolor{termbg}{HTML}{101317}
+  \definecolor{rule}{HTML}{D5DCE4}
+  \definecolor{ruletwo}{HTML}{BCC6D1}
+  \definecolor{headfg}{HTML}{11161C}
+  \definecolor{textfg}{HTML}{2B3138}
+  \definecolor{muted}{HTML}{5D6773}
+  \definecolor{link}{HTML}{0F6FA3}
+  \definecolor{okgreen}{HTML}{1A8F4D}
+  \definecolor{badred}{HTML}{C23B36}
+  \definecolor{amber}{HTML}{B07415}
+  \definecolor{violet}{HTML}{6B46C1}
+  \definecolor{archbluelight}{HTML}{0F6FA3}
+\fi
+\definecolor{termfg}{HTML}{C6CCD4}
+\definecolor{termkey}{HTML}{52B6EC}
+\definecolor{termok}{HTML}{3DDC84}
+% the title page is always the website's dark header
+\definecolor{tpbg}{HTML}{0B0D10}
+\definecolor{tpgrid}{HTML}{2A313A}
+\definecolor{tphead}{HTML}{E8EBF0}
+\definecolor{tptext}{HTML}{C6CCD4}
+\definecolor{tpmuted}{HTML}{8A929D}
+\definecolor{termmuted}{HTML}{8A929D}
+\pagecolor{pagebg}
+\color{textfg}
+
+% ---- packages ----------------------------------------------------------------
+\RequirePackage{graphicx}
+\RequirePackage{booktabs,tabularx,array,longtable,multirow}
+\RequirePackage{enumitem}
+\RequirePackage{microtype}
+\RequirePackage{titlesec}
+\RequirePackage{fancyhdr}
+\RequirePackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,backgrounds,calc}
+\RequirePackage[most]{tcolorbox}
+\RequirePackage{listings}
+\RequirePackage{caption}
+\RequirePackage{float}
+\RequirePackage{etoolbox}
+\RequirePackage{needspace}
+\RequirePackage[hidelinks]{hyperref}
+\hypersetup{colorlinks=true,linkcolor=archblue,urlcolor=archblue,citecolor=archblue,
+  pdfauthor={Pardhu Varma},pdftitle={Emrac: Technical Document},pdfsubject={Emrac r4 (0.4.0)}}
+\RequirePackage{bookmark}
+
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+\setlength{\parskip}{5pt plus 1pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}\setlength{\floatsep}{8pt plus 2pt}\setlength{\intextsep}{8pt plus 2pt}
+\renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.8}\renewcommand{\textfraction}{0.07}\renewcommand{\floatpagefraction}{0.8}
+\linespread{1.08}
+\setlist{itemsep=2pt,topsep=4pt,parsep=1pt,leftmargin=*}
+\setlist[itemize]{label={\color{archblue}\small\textbullet}}
+\setlist[enumerate]{label={\color{archblue}\bfseries\arabic*.}}
+
+% ---- tables ------------------------------------------------------------------
+\arrayrulecolor{ruletwo}
+\setlength{\aboverulesep}{2pt}\setlength{\belowrulesep}{3pt}
+\renewcommand{\arraystretch}{1.18}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\thead}[1]{\leavevmode{\color{headfg}\bfseries #1}}
+\newcommand{\tablehead}{\rowcolor{navbg}}
+\captionsetup{font={small,color=muted},labelfont={bf,color=archblue},labelsep=period,skip=6pt}
+\captionsetup[table]{position=top}
+
+% ---- headings ------------------------------------------------------------------
+\titleformat{\chapter}[display]
+  {\displayfont\color{headfg}}
+  {\color{archblue}\fontsize{13}{15}\selectfont\bfseries CHAPTER \thechapter}
+  {4pt}
+  {\fontsize{26}{30}\selectfont\bfseries}
+  [{\color{archblue}\titlerule[1.2pt]}]
+\titlespacing*{\chapter}{0pt}{0pt}{18pt}
+\titleformat{\section}{\displayfont\color{headfg}\Large\bfseries}{\color{archblue}\thesection}{0.7em}{}
+\titleformat{\subsection}{\displayfont\color{headfg}\large\bfseries}{\color{archblue}\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\color{archbluelight}\normalsize\bfseries}{}{0em}{}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
+\titlespacing*{\subsubsection}{0pt}{8pt}{2pt}
+
+% ---- header and footer -------------------------------------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhead[L]{\small\color{muted}\textbf{\color{archblue}EMRAC}\quad Technical Document}
+\fancyhead[R]{\small\color{muted}\nouppercase{\leftmark}}
+\fancyfoot[L]{\small\color{muted}r4 \textperiodcentered{} 0.4.0}
+\fancyfoot[R]{\small\color{archblue}\bfseries\thepage}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[R]{\small\color{archblue}\bfseries\thepage}}
+\renewcommand{\chaptermark}[1]{\markboth{#1}{}}
+
+% ---- inline code, commands, paths ----------------------------------------------
+\newcommand{\code}[1]{\colorbox{boxbgtwo}{\strut\ttfamily\color{archbluelight}#1}}
+\newXeTeXintercharclass\emracbrk
+\XeTeXcharclass`\/=\emracbrk \XeTeXcharclass`\.=\emracbrk \XeTeXcharclass`\_=\emracbrk
+\XeTeXcharclass`\-=\emracbrk \XeTeXcharclass`\==\emracbrk \XeTeXcharclass`\,=\emracbrk
+\XeTeXinterchartoks\emracbrk 0={\allowbreak}
+\XeTeXinterchartoks\emracbrk\emracbrk={\allowbreak}
+\newcommand{\brkon}{\XeTeXinterchartokenstate=1 }
+\renewcommand{\code}[1]{\leavevmode{\brkon\ttfamily\color{archbluelight}#1}}
+\newcommand{\cmd}[1]{\leavevmode{\brkon\ttfamily\color{archbluelight}emrac #1}}
+\newcommand{\file}[1]{\leavevmode{\brkon\ttfamily\color{violet}#1}}
+\newcommand{\term}[1]{\leavevmode{\color{headfg}\bfseries #1}}
+\newcommand{\ok}{{\color{okgreen}\bfseries kept}}
+\newcommand{\partly}{{\color{amber}\bfseries partly}}
+\newcommand{\gap}{{\color{badred}\bfseries gap}}
+
+% ---- boxes -------------------------------------------------------------------
+\tcbset{emracbase/.style={enhanced,breakable,colback=boxbg,colframe=rule,boxrule=0.6pt,arc=3pt,
+  left=9pt,right=9pt,top=7pt,bottom=7pt,fontupper=\color{textfg}}}
+\newtcolorbox{note}[1][Note]{emracbase,borderline west={2.5pt}{0pt}{archblue},
+  title={\color{archblue}\bfseries #1},attach title to upper={\par\smallskip}}
+\newtcolorbox{warnbox}[1][Limit]{emracbase,borderline west={2.5pt}{0pt}{amber},
+  title={\color{amber}\bfseries #1},attach title to upper={\par\smallskip}}
+\newtcolorbox{keybox}[1][Key point]{emracbase,borderline west={2.5pt}{0pt}{okgreen},
+  title={\color{okgreen}\bfseries #1},attach title to upper={\par\smallskip}}
+\newtcolorbox{threatbox}[1][Threat]{emracbase,borderline west={2.5pt}{0pt}{badred},
+  title={\color{badred}\bfseries #1},attach title to upper={\par\smallskip}}
+
+% A terminal block, as on the website ("real output").
+\newtcblisting{terminal}[1][]{enhanced,breakable,colback=termbg,colframe=rule,boxrule=0.6pt,arc=4pt,
+  left=8pt,right=8pt,top=4pt,bottom=4pt,
+  title={\ttfamily\small\color{termmuted}#1},coltitle=termmuted,colbacktitle=navbg,
+  colupper=termfg,listing only,listing options={style=termstyle}}
+
+% ---- code listings -----------------------------------------------------------
+\lstdefinelanguage{Rust}{
+  morekeywords={as,break,const,continue,crate,else,enum,extern,false,fn,for,if,impl,in,let,loop,
+    match,mod,move,mut,pub,ref,return,self,Self,static,struct,super,trait,true,type,unsafe,use,
+    where,while,Some,None,Ok,Err,Option,Result,Vec,String},
+  sensitive=true, morecomment=[l]{//}, morecomment=[s]{/*}{*/}, morestring=[b]",
+}
+\lstdefinestyle{codestyle}{basicstyle=\ttfamily\small\color{termfg},
+  keywordstyle=\color{termkey}\bfseries, commentstyle=\color{termmuted}\itshape,
+  stringstyle=\color{termok}, numberstyle=\tiny\color{termmuted}, numbers=left,
+  numbersep=8pt, breaklines=true, columns=fullflexible, keepspaces=true, showstringspaces=false,
+  tabsize=4, upquote=true, extendedchars=true,
+  literate={—}{{---}}1 {’}{{'}}1 {→}{{$\rightarrow$}}1}
+\lstdefinestyle{termstyle}{basicstyle=\ttfamily\small\color{termfg},breaklines=true,
+  columns=fullflexible,keepspaces=true,showstringspaces=false,upquote=true,
+  literate={—}{{---}}1 {’}{{'}}1 {✔}{{\textcolor{termok}{\ding{51}}}}1 {·}{{\textperiodcentered}}1}
+\RequirePackage{pifont}
+\newtcblisting{rustcode}[1][]{enhanced,breakable,colback=termbg,colframe=rule,boxrule=0.6pt,arc=4pt,
+  left=14pt,right=6pt,top=3pt,bottom=3pt,
+  title={\ttfamily\small\color{termmuted}#1},colbacktitle=navbg,coltitle=termmuted,
+  colupper=termfg,listing only,listing options={style=codestyle,language=Rust}}
+\newtcblisting{shcode}[1][]{enhanced,breakable,colback=termbg,colframe=rule,boxrule=0.6pt,arc=4pt,
+  left=14pt,right=6pt,top=3pt,bottom=3pt,
+  title={\ttfamily\small\color{termmuted}#1},colbacktitle=navbg,coltitle=termmuted,
+  colupper=termfg,listing only,listing options={style=codestyle,language=bash}}
+
+% ---- screenshots ---------------------------------------------------------------
+\newcommand{\shot}[3][0.95]{%
+  \begin{figure}[htbp]\centering
+  \includegraphics[width=#1\linewidth]{figs/#2}
+  \caption{#3}\end{figure}}
+
+% ---- TikZ styles -------------------------------------------------------------
+\tikzset{
+  blk/.style={draw=ruletwo,fill=boxbg,rounded corners=3pt,text=textfg,align=center,
+    font=\small,inner sep=6pt,minimum height=9mm},
+  hot/.style={draw=archblue,fill=boxbgtwo,rounded corners=3pt,text=headfg,align=center,
+    font=\small\bfseries,inner sep=6pt,minimum height=9mm,line width=0.9pt},
+  ext/.style={draw=ruletwo,dashed,fill=navbg,rounded corners=3pt,text=muted,align=center,
+    font=\small,inner sep=6pt,minimum height=9mm},
+  arr/.style={-{Stealth[length=2.2mm]},draw=archblue,line width=0.7pt},
+  arrm/.style={-{Stealth[length=2mm]},draw=muted,line width=0.5pt},
+  lbl/.style={font=\scriptsize,text=muted},
+}
+% Chapters continue on the same page when there is room (keeps the document compact).
+\makeatletter
+\patchcmd{\chapter}{\if@openright\cleardoublepage\else\clearpage\fi}{\par\needspace{0.45\textheight}\vspace{14pt}}{}{}
+\makeatother
+\endinput

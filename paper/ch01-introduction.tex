@@ -1,0 +1,138 @@
+\chapter{Introduction}
+\label{ch:intro}
+
+\section{The problem}
+
+Arch Linux is a rolling-release distribution. Its users install software from two very different
+places through tools that look much the same. The \term{official repositories} hold binary packages
+built by Arch's packagers and signed with keys that \code{pacman} verifies. The \term{Arch User
+Repository} (AUR) holds something else entirely: \emph{build recipes}. A PKGBUILD is a bash script,
+written by any registered user, that downloads sources, compiles them and assembles a package.
+\code{makepkg} runs that script on the user's machine, as the user, with the network and with full
+read access to the home directory: SSH keys, browser profiles, cloud tokens. Then \code{pacman -U}
+installs the result as root, and the package's install scriptlet runs as root too.
+
+The AUR's model of safety is the user's own review. Arch's guidance after every incident is the same:
+read every PKGBUILD and every install-script change before building. In practice that review is the
+weakest layer. A long PKGBUILD, a dependency fetched by \code{npm} or \code{pip} inside
+\code{build()}, an obfuscated one-liner, an escape sequence that redraws the terminal, or a commit
+whose metadata imitates a long-standing maintainer can each defeat a careful reader.
+
+Two recent campaigns showed what this means at scale.
+
+\begin{threatbox}[July 2025: look-alike packages carrying a remote access trojan]
+Packages named \code{firefox-patch-bin}, \code{librewolf-fix-bin} and \code{zen-browser-patched-bin}
+were uploaded on 16 July 2025. Their names imitated real packages; their PKGBUILDs fetched a script
+from a GitHub repository that installed the CHAOS remote access trojan. They were online for about
+two days before community reports led to their removal.
+\end{threatbox}
+
+\begin{threatbox}[June 2026: package adoption at scale]
+Attackers did not need to break into any account. They \emph{adopted} orphaned AUR packages, which
+any account may do, and changed only the build recipe. The changed recipes pulled in an npm package
+whose install hook ran a hidden credential stealer during the build, targeting browser cookies, SSH
+material, Vault, GitHub and npm tokens. Reports put the number of affected packages between about
+400 and more than 1\,500. Arch's advisory of 12 June 2026 froze account registration and asked users
+to ``review \emph{all} PKGBUILD and install script changes when updating''.
+\end{threatbox}
+
+Neither attack needed a vulnerability in \code{pacman}. Both used the ordinary path from a recipe to
+a running process. And \code{pacman} itself, while robust at what it does, gives the user little to
+work with afterwards: no preview of what hooks a transaction will run, no record of who changed what
+beyond a text log, no journal for an interrupted transaction, and no rollback.
+
+\section{What Emrac is}
+
+Emrac is a hybrid package management platform for Arch Linux. It is an \emph{orchestration and
+safety layer} over \code{pacman}, \code{makepkg}, \code{libalpm}, PKGBUILD and the AUR: it reads
+through \code{libalpm}, changes the system through \code{pacman}, builds through \code{makepkg}, and
+adds what those tools leave out. The project's own summary is four words, and the rest of this
+document unpacks them:
+
+\begin{description}[leftmargin=2.2cm,style=nextline,font=\color{archblue}\bfseries]
+\item[Plan] Every change is shown before it is made: the packages, sizes, disk cost, time estimate,
+  hooks \code{pacman} will run, config files that will become \code{.pacnew}, update risk, Arch news
+  and pre-flight checks. The plan carries a SHA-256 id and is checked again immediately before the
+  commit.
+\item[Audit] AUR recipes and install scripts are read by a static analyser that never executes them;
+  the built package's file list is read again before it is installed; AUR trust signals (look-alike
+  names, a changed maintainer, sources changed under the same version) are shown in the review.
+\item[Confine] AUR builds run in bubblewrap with a read-only root, an empty home, a cleared
+  environment and no network unless allowed.
+\item[Record] Every transaction is journalled while it runs, recorded in a hash-chained history,
+  mirrored to a root-owned append-only ledger, and can be verified, reconciled, rolled back and
+  replayed.
+\end{description}
+
+Emrac also does things that are not about security at all: it recommends whether a package is worth
+building from source on \emph{this} machine, keeps a source build as a policy across upgrades, sorts
+out \code{.pacnew} files, keeps local changes to packaged files, finds the transaction that broke
+something, tries a package without installing it, and updates itself through \code{pacman}.
+
+\section{Status}
+
+Release \textbf{r4} (version 0.4.0) was published on 14 December 2026. It is the fourth stable release
+after an initial read-only slice (i1). Development proceeds in small \emph{update slices} (u1, u2, \ldots)
+between releases; each slice is planned in \file{docs/plan/}, built, tested and recorded in
+\file{CHANGELOG.md} with what a real run showed. Table~\ref{tab:releases} lists the releases.
+
+\begin{table}[htbp]
+\centering
+\caption{Emrac releases}
+\label{tab:releases}
+\begin{tabularx}{\linewidth}{@{}l l l L@{}}
+\toprule
+\tablehead \thead{Tag} & \thead{Version} & \thead{Date} & \thead{Theme}\\
+\midrule
+i1 & --- & before r1 & Read-only \cmd{search} and \cmd{info} against the official repositories\\
+r1 & 0.1.0 & 2026-10-13 & The core loop: search, info, install, remove, upgrade over the official repositories and the AUR; history and rollback (u1--u14)\\
+r2 & 0.2.0 & 2026-10-14 & Made safe for a real machine: plans that match pacman, audit and sandbox, \code{.pacnew}, cache, doctor (u15--u30)\\
+r2-aur & 0.2.0 & 2026-10-14 & Source release for the first AUR package; GPL-3.0-or-later\\
+r3 & 0.3.0 & 2026-10-15 & Trust: checkable history and ledger, journal, AUR trust signals, the Arch news gate, self-upgrade (u1--u20)\\
+r4 & 0.4.0 & 2026-12-14 & Forty slices: ghost, capsule, confevolve, bisect, recommend, score, linkcheck, defanged outside text (u1--u40)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Contributions}
+
+This document presents the following, each backed by code in the repository and by tests:
+
+\begin{enumerate}
+\item \textbf{A threat-modelled split of the AUR install path} into stages by privilege, with the
+  defense that can and cannot help at each stage stated plainly (Chapter~\ref{ch:threat}).
+\item \textbf{A context-aware static analyser for PKGBUILDs} that parses bash conservatively by
+  build stage, refuses to guess dynamic values, applies 25 named rules with four severities, and
+  correlates credential access with network upload across files (Chapter~\ref{ch:aur}).
+\item \textbf{A confined build} in bubblewrap, a digest that ties what was reviewed to what is
+  built, and a second inspection of the built package (Chapter~\ref{ch:sandbox}).
+\item \textbf{Plans that match what pacman will do}, including hook and config-file previews checked
+  against real \code{pacman} runs, with a content-addressed plan id (Chapter~\ref{ch:planning}).
+\item \textbf{A layered, tamper-evident record}: journal, hash-chained history, append-only ledger,
+  kernel audit watch and off-machine anchors, with reconciliation of half-applied transactions
+  (Chapter~\ref{ch:history}).
+\item \textbf{First-hand studies of pacman} (version comparison, commit order, hook semantics) by
+  binary analysis and \code{strace}, every claim re-checked against the real tool
+  (Chapter~\ref{ch:research}).
+\item \textbf{A verification campaign} of unit tests, container end-to-end tests and compile-time
+  fault injection, organised around a register of safety invariants (Chapter~\ref{ch:verification}).
+\end{enumerate}
+
+\section{How this document is organised}
+
+Chapter~\ref{ch:background} gives the background on \code{pacman}, \code{libalpm}, \code{makepkg} and
+the AUR. Chapter~\ref{ch:threat} states the threat model and the design principles.
+Chapter~\ref{ch:architecture} describes the architecture, and Chapter~\ref{ch:commands} the command
+surface. Chapters~\ref{ch:planning} to \ref{ch:history} cover the four pillars: planning, the AUR
+defenses, the sandbox and the record. Chapters~\ref{ch:source} to \ref{ch:self} cover source builds,
+the tools beyond packages and Emrac's management of itself. Chapter~\ref{ch:research} presents the
+research behind the design, Chapter~\ref{ch:verification} the verification, and
+Chapter~\ref{ch:evaluation} the planned evaluation. Chapter~\ref{ch:conclusion} lists limitations and
+the roadmap.
+
+\begin{note}[Conventions]
+Commands are set as \cmd{install ripgrep}; files as \file{\textasciitilde/.local/share/emrac/history.jsonl};
+code identifiers as \code{verify\_before\_commit}. Terminal output shown in figures is real output of
+Emrac r4, captured by the project. Statements about what Emrac does are taken from its code and design
+documents; where a feature is planned and not built, the text says so.
+\end{note}

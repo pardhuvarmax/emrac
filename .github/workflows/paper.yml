@@ -1,0 +1,60 @@
+name: paper
+
+# The technical paper is written in LaTeX (paper/). When its sources change on main, this compiles it
+# with XeLaTeX and commits the PDF, which the project page serves at
+# https://pardhuvarmax.github.io/emrac/paper/Emrac-Technical-Document.pdf . The build is reproducible
+# (dev/paper.sh fixes the date to that of the last source commit), so a push that does not change the
+# PDF commits nothing.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "paper/**"
+      - "!paper/Emrac-Technical-Document.pdf"
+      - "dev/paper.sh"
+      - ".github/workflows/paper.yml"
+  workflow_dispatch:
+
+# only one workflow writes to main at a time (the rolling and release workflows share this group)
+concurrency:
+  group: index-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install LaTeX and the fonts
+        run: |
+          pacman -Syu --noconfirm
+          pacman -S --noconfirm --needed git texlive-xetex texlive-latexextra texlive-pictures texlive-binextra \
+            texlive-fontsrecommended inter-font ttf-dejavu
+          fc-cache -f
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Compile
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          sh dev/paper.sh
+          pdfinfo paper/Emrac-Technical-Document.pdf | grep -E "Title|Pages"
+
+      - name: Commit the PDF if it changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add paper/Emrac-Technical-Document.pdf
+          if git diff --cached --quiet; then
+            echo "the PDF is unchanged: nothing to commit"
+          else
+            git commit -m "paper: compile the technical document"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi

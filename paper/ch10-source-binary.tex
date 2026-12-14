@@ -1,0 +1,137 @@
+\chapter{Source or Binary}
+\label{ch:source}
+
+Emrac began as a ``source-first'' idea: on a rolling-release system with a fast machine, building some
+packages locally with \code{-march=native} can be worth it. The mature design is more careful. It asks,
+for each package, whether a local build \emph{pays off on this machine}, answers with stated rules, and
+then treats a source build as a policy that survives upgrades rather than as an accident that the next
+\code{-Syu} silently undoes.
+
+\section{\texttt{emrac recommend}}
+
+\cmd{recommend <pkg>} answers one question: \emph{is it worth building this package from source on this
+machine, or should the binary be installed?} It only advises, changes nothing and needs no root.
+``There is no learning and no hidden weight: every number comes from a named input, every point from a
+rule, and the output says which.''
+
+\subsection{Inputs}
+
+\begin{table}[htbp]
+\centering
+\caption{Inputs to the recommendation}
+\label{tab:rec-inputs}
+\small
+\begin{tabularx}{\linewidth}{@{}p{3.2cm} L@{}}
+\toprule
+\tablehead \thead{Input} & \thead{Source}\\
+\midrule
+makepkg flags & \code{CFLAGS} and \code{MAKEFLAGS} from \file{/etc/makepkg.conf}, then the user's files (the last assignment wins)\\
+Tuned repository & a \file{pacman.conf} section whose name contains \code{-v3}, \code{-v4} or \code{x86-64-v}\\
+CPU level & \file{/proc/cpuinfo} flags: v2 (\code{cx16 popcnt ssse3 sse4\_1 sse4\_2}), v3 (\code{avx avx2 bmi1 bmi2 fma movbe f16c abm}), v4 (\code{avx512f/bw/cd/dq/vl})\\
+Size and dependencies & the sync database (installed and download size, \code{any}, dependency list)\\
+Toolchain & AUR \code{MakeDepends} (\code{rust}/\code{cargo}, \code{go}, \code{jdk*}, \code{cmake}/\code{meson}/\code{clang}/\code{qt*}, \code{make}/\code{gcc}); for official packages, the architecture and the dependencies\\
+Build time & \file{build-times.jsonl}: successful builds Emrac ran on a machine with this many cores; otherwise an estimate\\
+Churn & committed installs and upgrades of the package in the last 90 days\\
+This machine & cores, \code{MemTotal}, free space under \file{\textasciitilde/.cache}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{The Source Suitability Score}
+
+The score runs from 0 to 100 and starts at 50.
+
+\begin{table}[htbp]
+\centering
+\caption{Rules of the Source Suitability Score}
+\label{tab:ssscore}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\leavevmode\ttfamily\color{archbluelight}}p{3cm} L p{3.3cm}@{}}
+\toprule
+\tablehead \thead{Rule} & \thead{Condition} & \thead{Points}\\
+\midrule
+nothing-to-compile & architecture \code{any}, or a \code{-bin} package & verdict binary, score 0\\
+gain-tuned & \code{-march=} is \code{native} or a CPU name, or an x86-64 level above v1 that the CPU supports and no repository already ships & +25\\
+gain-none & otherwise: the flags are the repository's & 0, score capped at 30\\
+gain-unsupported & \code{-march=} asks for a level the CPU does not run & 0, capped at 30\\
+gain-opt & \code{-O3} (the repository uses \code{-O2}) & +5\\
+cost & build time: $<$2 min; to 10; to 30; to 60; $>$60 & 0; $-$10; $-$20; $-$30; $-$40\\
+churn & updates in 90 days: 0--2; 3--5; 6+ & 0; $-$8; $-$15\\
+trust & an official signed binary exists & $-$5\\
+fit & memory below the toolchain's peak, or under 2 GiB of disk & $-$20\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The verdict is \textbf{source} at 65 or more, \textbf{binary} at 35 or less, and \textbf{either} in
+between. \cmd{explain <pkg>} shows every rule with its points, its cap, the source of its input, the total
+before and after the cap, and \emph{what would change the verdict}.
+
+\shot[0.8]{recommend.png}{\cmd{recommend}: both sides, the verdict, and the rules that produced it (real output)}
+
+\subsection{Estimated build time}
+
+Without a measured build, the estimate is
+$\text{installed size} \times \text{seconds per MiB for the toolchain} \div \text{usable cores}$,
+never below a floor, and shown as a range from half to double. Usable cores are
+$1 + 0.5\,(n-1)$ for $n$ cores, or \code{-j} from \code{MAKEFLAGS} if smaller.
+
+\begin{table}[htbp]
+\centering
+\caption{Build-time constants by toolchain (one core)}
+\label{tab:buildtime}
+\small
+\begin{tabular}{@{}l r r@{}}
+\toprule
+\tablehead \thead{Toolchain} & \thead{s per MiB} & \thead{Floor}\\
+\midrule
+nothing to compile & 0.05 & 1 s\\
+C & 5 & 20 s\\
+C++ & 60 & 60 s\\
+Rust & 25 & 90 s\\
+Go & 6 & 40 s\\
+Java & 8 & 60 s\\
+unknown & 12 & 45 s\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The constants are rough, so confidence starts low; one measured build makes it medium and three make it
+high.
+
+\section{Measuring instead of assuming}
+
+The \code{gain-tuned} rule is a possibility, not a measurement. \cmd{benchmark PKG --cmd '\ldots'
+--against-official} measures it: the user's installed build and the repository's binary are run
+alternately on a command the user gives, with a noise margin, and \cmd{recommend} then uses the measured
+result in place of the assumption. The project's notes record that the first version of this called an
+identical binary 19\% faster, which is why alternation and a noise margin were added.
+
+\section{A source build is a policy}
+
+When a user installs a package with \code{--source}, Emrac records the intent in
+\file{source-built.json}. On every later upgrade, the repository's binary is installed in the
+\code{-Syu} transaction as usual (invariant 4: one \code{pacman} transaction), and then the package is
+rebuilt from source as a separate, recorded step. The register of invariants governs this lifecycle:
+
+\begin{itemize}
+\item A failed rebuild after a successful upgrade leaves the repository binary installed and the
+  preference pending (invariant 2); \cmd{upgrade} exits non-zero to say so.
+\item A source preference never silently becomes a pin or a repository policy (invariant 3); only
+  \code{drop} and \code{install --binary} end it, explicitly.
+\item Intended policy and actual installed origin are different facts (invariant 6): origin is checked
+  against the package database (build date, packager) and reported as \emph{source verified},
+  \emph{repository file detected}, \emph{origin unverified}, \emph{pending} or \emph{mismatch}.
+\item A pending rebuild never blocks unrelated upgrades or causes a downgrade (invariant 9), and every
+  upgrade plan and \cmd{doctor} list pending rebuilds.
+\end{itemize}
+
+\section{The package report card}
+
+\cmd{score <pkg>} gives six dimensions, each a number from 0 to 100 from a stated rule on a stated
+input, or \emph{unknown}: performance (stored benchmark results), build time, maintenance (how recently
+it was rebuilt), security (signatures, the Arch security tracker), popularity, and source suitability.
+Reproducibility and provenance data from Arch's rebuilders and upstream health are reported with them.
+An overall number is shown only as a weighted mean of the \emph{known} dimensions, always with what it
+is made of (``from 4 of 6 dimensions, 67\% of the weight''); an unknown dimension is never counted as
+zero. Weights are the user's (\code{--weights}, \code{--care}).

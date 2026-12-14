@@ -1,0 +1,120 @@
+\chapter{Research Behind the Design}
+\label{ch:research}
+
+Emrac's safety claims about \code{pacman} rest on first-hand studies of the real tools, kept in
+\file{research/}. Each note states the subject (exact version), the method, and how sure each statement
+is: \code{[bin]} read from the binary, \code{[man]} from the manual only, \code{[?]} not confirmed. The
+notes describe behaviour in prose; no decompiled code is reproduced. The rule the project set for this
+work: \emph{read first, reverse engineer second; findings are hypotheses until a test confirms them;
+implement from behaviour, not from code; reverse-engineering output informs a design note and never
+decides anything at run time.}
+
+\begin{table}[htbp]
+\centering
+\caption{Studies of pacman and of other package managers}
+\label{tab:studies}
+\small
+\begin{tabularx}{\linewidth}{@{}p{3.6cm} L p{4.2cm}@{}}
+\toprule
+\tablehead \thead{Note} & \thead{Question} & \thead{Method}\\
+\midrule
+\file{vercmp.md} & How \code{pacman} compares versions & Ghidra on \code{libalpm.so.16.0.1}; every row re-run on \code{vercmp}\\
+\file{dpkg-versions.md} & How \code{dpkg} compares versions & \code{dpkg} 1.23.11 in a container\\
+\file{rpm-versions.md} & How RPM compares versions & \code{librpmio.so.10.7.0}, \code{rpm --eval}\\
+\file{pacman-commit-order.md} & What \code{pacman} locks, writes and syncs, in what order & \code{strace -f} of \code{-S} and \code{-R} in a container\\
+\file{alpm-hooks.md} & How \code{libalpm} finds, orders, runs and fails hooks & Ghidra, cross-read with \code{alpm-hooks(5)}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Version comparison}
+\label{sec:research-versions}
+
+\code{pacman}'s rule, recovered from the binary and confirmed on \code{vercmp}: byte-identical strings
+are equal; otherwise each string is split into \code{epoch:version-release} (epoch from a leading run of
+digits followed by \code{:}, default 0; release after the \emph{last} \code{-}). Epoch, version and
+release are compared in turn, and the release only when \emph{both} sides have one, so \code{1.0} equals
+\code{1.0-1}. Within a segment, separators are skipped and carry no weight; runs of digits are compared
+numerically (leading zeros dropped, longer is larger); runs of letters bytewise; a numeric run beats an
+alphabetic one. When one side runs out, a remaining letter makes that side \emph{older} (\code{1.0a} $<$
+\code{1.0}, so \code{alpha} and \code{rc} sort before the release) and a remaining digit makes it newer.
+
+The comparison with \code{dpkg} and RPM shows why a cross-distribution feature cannot borrow rules:
+
+\begin{table}[htbp]
+\centering
+\caption{The same version pairs in three package managers (selected rows, each measured on the real tool; 1 means left is newer)}
+\label{tab:versions}
+\small\ttfamily
+\begin{tabular}{@{}l l c c c@{}}
+\toprule
+\tablehead \thead{left} & \thead{right} & \thead{pacman} & \thead{dpkg} & \thead{rpm}\\
+\midrule
+1.0\textasciitilde rc1 & 1.0 & \color{amber}1 & $-$1 & $-$1\\
+1.0. & 1.0 & 1 & 1 & 0\\
+1.0+1 & 1.0.1 & 0 & $-$1 & 0\\
+1.0\_1 & 1.0.1 & 0 & 1 & 0\\
+1.0a & 1.0 & $-$1 & 1 & 1\\
+1.0 & 1.0-1 & 0 & $-$1 & $-$1\\
+a & 1 & $-$1 & 1 & $-$1\\
+1.01 & 1.1 & 0 & 0 & 0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\normalfont In \code{pacman}, \code{\textasciitilde} and \code{\textasciicircum} are ordinary separators:
+\code{1.0\textasciitilde rc1} is \emph{newer} than \code{1.0}, the opposite of \code{dpkg} and RPM. The
+note ends with a rule for the port: do not carry \code{dpkg} or newer-RPM rules into the \code{pacman}
+path.
+
+\section{What pacman does during a commit}
+\label{sec:research-commit}
+
+\code{strace -f} of \code{pacman -S cowsay} (three packages) and \code{pacman -R cowsay} in a fresh
+container, \code{pacman} 7.1 and \code{libalpm} 16.0.1, showed:
+
+\begin{itemize}
+\item The log is opened \emph{before} the lock. The lock is a plain file, \file{db.lck}, created with
+  \code{O\_CREAT|O\_EXCL}, mode 000; no \code{flock} or \code{fcntl}. If \code{pacman} dies, the stale
+  file stays and the next run fails; nothing removes it.
+\item Signatures are verified by spawning \code{gpg} before anything is extracted.
+\item Each payload file is unlinked and opened with \code{O\_EXCL} at its \emph{final path}: no
+  temporary file and no rename, so an interrupted extraction leaves a truncated file in place. Only
+  \code{backup=} files are renamed (\code{.pacnew}, \code{.pacsave}).
+\item The local database entry is written \emph{after} the payload on install and deleted after it on
+  removal; on removal \file{desc} goes first, so a crash in that window leaves a directory without
+  \file{desc}.
+\item \code{pacman} made \textbf{no} \code{fsync}, \code{fdatasync} or \code{sync} call in any run. The
+  only ones came from the \code{ldconfig} hook. Package data and the local database rely on kernel
+  writeback and the filesystem's journal alone.
+\end{itemize}
+
+A further experiment injected \code{ENOSPC} into one file's extraction. \code{pacman} printed
+\code{could not extract}, still ran the package's \code{post\_install}, reported that no packages were
+upgraded and exited 1, but left the package recorded as installed with a missing file. These findings
+are why Emrac keeps a journal, backs up the local database, detects a stale lock in pre-flight, and
+reconciles named packages after any failure (Chapter~\ref{ch:history}). They are also why Emrac's own
+state files are written with \code{fsync} and rename: a deliberate divergence from \code{pacman}, not a
+port.
+
+\section{How hooks are found and run}
+\label{sec:research-hooks}
+
+From the binary: files not ending in \code{.hook} and subdirectories are skipped; a hook missing its
+trigger targets, operation, type, \code{Exec} or \code{When}, or with \code{AbortOnFail} on a
+\code{PostTransaction} hook, is dropped with an error while other hooks still load; triggers are
+\code{Path} or \code{Package} by \code{Install}, \code{Upgrade} or \code{Remove}, with glob targets and
+\code{!} negation. Points the binary reading left as \code{[?]}, such as which hook directory wins on a
+name collision, were settled by \emph{probe hooks} placed next to the system ones in a container and
+compared with what \code{pacman} printed. The hook preview (Section~\ref{sec:hook-preview}) implements
+the confirmed behaviour and is itself tested against \code{pacman} in \file{preview.sh}.
+
+\section{Reading about the ecosystem}
+
+On 13 December 2026 the project collected outside sources on the June 2026 campaign, AUR helpers'
+review practices, reproducible builds and \code{rebuilderd}, \code{pacman} 7 and \code{libalpm}, and
+transaction history in other package managers. Every statement in those notes carries a label saying
+whether the page was \textbf{read} in full, seen only in a \textbf{snippet}, or \textbf{blocked}, and the
+notes record where sources disagree (for instance, 400 versus more than 1\,500 affected packages, and
+whether those were new or taken over). That discipline is carried into this document: the figures given
+for the campaigns in Chapter~\ref{ch:intro} are reported, not measured.
