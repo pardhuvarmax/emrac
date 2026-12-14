@@ -1,20 +1,47 @@
 #!/usr/bin/env bash
-# Git pre-push hook: pushing a release tag (r*) first shows dev/release-review.sh
-# and asks whether to go on. Other pushes pass untouched.
+# Git pre-push hook.
+#
+# 1. Pushing the branch you are on when the remote has commits you lack (the bots commit rolling
+#    builds and the paper's PDF to main): the hook fetches them and puts your commits on top, then
+#    stops this push, because git has already decided what to send. Run `git push` again.
+# 2. Pushing a release tag (r*) first shows dev/release-review.sh and asks whether to go on.
+# Other pushes pass untouched.
 #
 # Turn it on once per clone:   git config core.hooksPath dev/hooks
 # Skip the question:           RELEASE_YES=1 git push origin <tag>
+# Skip the rebase:             EMRAC_NO_AUTOREBASE=1 git push
 set -u
 zero=0000000000000000000000000000000000000000
 root=$(git rev-parse --show-toplevel)
+remote_url=${2:-${1:-origin}}
 
 tags=()
-while read -r local_ref local_sha _remote_ref _remote_sha; do
+behind=""
+current=$(git symbolic-ref -q --short HEAD || true)
+while read -r local_ref local_sha remote_ref remote_sha; do
     [ "$local_sha" = "$zero" ] && continue
     case $local_ref in
     refs/tags/r*) tags+=("${local_ref#refs/tags/}") ;;
+    refs/heads/*)
+        # the remote's tip is a commit we do not have, or one that is not an ancestor of ours
+        if [ "$remote_sha" != "$zero" ] && [ "$local_ref" = "refs/heads/$current" ] &&
+            ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+            behind=${remote_ref#refs/heads/}
+        fi
+        ;;
     esac
 done
+
+if [ -n "$behind" ] && [ -z "${EMRAC_NO_AUTOREBASE:-}" ]; then
+    echo "pre-push: the remote has commits you do not have (a bot's, usually): putting yours on top" >&2
+    if timeout 60 git fetch -q "$remote_url" "$behind" && git rebase --autostash FETCH_HEAD >&2; then
+        echo "pre-push: done. Nothing was pushed; run git push again." >&2
+    else
+        git rebase --abort 2>/dev/null
+        echo "pre-push: could not do it (see above); nothing was pushed, and your branch is as it was" >&2
+    fi
+    exit 1
+fi
 [ ${#tags[@]} -gt 0 ] || exit 0
 [ -z "${RELEASE_YES:-}" ] || exit 0
 

@@ -56,6 +56,14 @@ pub fn run(
         return Ok(());
     }
 
+    // before anything is downloaded: can this kernel do what ghost needs?
+    if let Some(problem) = ghost::diagnose(&ghost::kernel_facts()) {
+        explain(&problem);
+        return Err(Error::Ghost(
+            "nothing was downloaded, installed or changed; run it again once that is fixed".into(),
+        ));
+    }
+
     let ghost = Ghost::new()?;
     let activity = Activity::progress("getting the packages", plan.packages.len());
     for (i, p) in plan.packages.iter().enumerate() {
@@ -108,4 +116,94 @@ pub fn run(
         std::process::exit(status.code().unwrap_or(1));
     }
     Ok(())
+}
+
+/// Words wrapped to `width`, every line after the first indented by `hang`.
+fn wrap(text: &str, width: usize, hang: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    for word in text.split_whitespace() {
+        let room = if lines.is_empty() {
+            width
+        } else {
+            width.saturating_sub(hang)
+        };
+        if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > room {
+            lines.push(std::mem::take(&mut line));
+        }
+        if !line.is_empty() {
+            line.push(' ');
+        }
+        line.push_str(word);
+    }
+    if !line.is_empty() {
+        lines.push(line);
+    }
+    lines
+}
+
+/// The colored explanation of why ghost cannot run here, on standard error.
+fn explain(p: &ghost::Problem) {
+    let st = Style::stderr();
+    emrac_core::say_err!(emrac_core::Voice::Found, "{}.", p.headline);
+    let label_w = p
+        .facts
+        .iter()
+        .map(|(l, _)| l.chars().count())
+        .max()
+        .unwrap_or(0)
+        .max("What to do".len());
+    let text_w = 78usize.saturating_sub(label_w + 4);
+    eprintln!();
+    for (label, text) in &p.facts {
+        let value_role = if *label == "Why" {
+            Role::Plain
+        } else {
+            Role::Version
+        };
+        for (i, l) in wrap(text, text_w, 0).iter().enumerate() {
+            let head = if i == 0 {
+                st.paint(Role::Heading, &format!("{label:<label_w$}"))
+            } else {
+                " ".repeat(label_w)
+            };
+            eprintln!("  {head}  {}", st.paint(value_role, l));
+        }
+    }
+    eprintln!();
+    eprintln!("  {}", st.paint(Role::Heading, "What to do"));
+    for (n, fix) in p.fixes.iter().enumerate() {
+        let lines = wrap(fix, 78usize.saturating_sub(6), 0);
+        for (i, l) in lines.iter().enumerate() {
+            let num = if i == 0 {
+                format!("{}.", n + 1)
+            } else {
+                "  ".to_string()
+            };
+            eprintln!(
+                "    {} {}",
+                st.paint(Role::Ok, &num),
+                st.paint(Role::Command, l)
+            );
+        }
+    }
+    eprintln!();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn text_is_wrapped_at_the_width_and_keeps_every_word() {
+        let t = "the overlay filesystem is a kernel module and its modules were removed when the package was updated";
+        let lines = wrap(t, 30, 0);
+        assert!(lines.iter().all(|l| l.chars().count() <= 30), "{lines:?}");
+        assert_eq!(lines.join(" "), t);
+        assert_eq!(wrap("", 30, 0), Vec::<String>::new());
+        assert_eq!(
+            wrap("averyveryverylongwordthatdoesnotfitanywhere ok", 10, 0).len(),
+            2
+        );
+    }
 }

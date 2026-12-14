@@ -48,6 +48,10 @@ The rolling builds (u4): `plan` says which build is due (a newer `Slice uN (afte
 
 Builds the technical paper (`paper/emrac.tex`, LaTeX) with XeLaTeX into `paper/Emrac-Technical-Document.pdf`, the file the project page serves; `--light` makes a print version (`paper/emrac-light.pdf`, not published). The date is fixed to the last source commit, so the same sources give the same PDF. `.github/workflows/paper.yml` runs it when `paper/` changes and commits the PDF. Needs XeLaTeX, latexmk and the fonts Inter, Inter Display and DejaVu Sans Mono. See `paper/README.md`.
 
+## hooks/
+
+`git config core.hooksPath dev/hooks` turns them on. `pre-commit` keeps the site in step with the changelog. `pre-push` does two things: when the remote has commits you lack (the bots commit rolling builds and the paper's PDF to `main`), it fetches them, puts your commits on top and stops that push, so you run `git push` again (`EMRAC_NO_AUTOREBASE=1` skips this); and pushing a release tag shows the release review and asks first.
+
 ## push.sh
 
 `git push` that first takes in what the bots committed to `main` meanwhile (the rolling builds, the paper's PDF), putting your commits on top: `dev/push.sh`, or `dev/push.sh --dry-run`. `REMOTE=<url>` pushes elsewhere, for example over HTTPS when SSH stalls. A plain `git push` is rejected when a bot has committed since you last pulled.

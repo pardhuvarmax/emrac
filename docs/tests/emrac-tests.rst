@@ -22,18 +22,18 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 919
+     - 925
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
-     - 71
+     - 72
    * - emrac command line, integration tests
      - ``crates/emrac-cli/tests``
      - 44
    * - **Automated total**
      -
-     - **1034**
+     - **1041**
 
-emrac-core library (919)
+emrac-core library (925)
 ------------------------
 
 ``abi::tests`` (8)
@@ -512,16 +512,22 @@ emrac-core library (919)
 * ``the_file_round_trips``
 * ``the_scope_leaves_parts_out``
 
-``ghost::tests`` (9)
-~~~~~~~~~~~~~~~~~~~~
+``ghost::tests`` (15)
+~~~~~~~~~~~~~~~~~~~~~
 
 * ``a_file_that_is_not_a_package_is_an_error_not_an_empty_unpack``
 * ``a_ghost_directory_is_removed_when_it_is_dropped``
+* ``a_kernel_updated_since_boot_is_named_as_the_cause``
+* ``a_kernel_with_overlay_loaded_has_no_problem``
+* ``a_module_on_disk_that_is_not_loaded_is_fixed_with_modprobe``
 * ``a_program_hidden_by_an_earlier_path_entry_is_named_with_what_answers_instead``
 * ``a_program_the_ghost_brings_is_run_by_its_own_path_not_the_one_found_first_on_path``
 * ``a_wrong_or_missing_signature_does_not_verify``
+* ``no_overlay_module_anywhere_is_said_differently``
 * ``only_the_directories_the_packages_have_are_overlaid_with_theirs_last``
+* ``switched_off_user_namespaces_come_first_and_name_the_setting``
 * ``the_command_goes_after_a_double_dash_and_the_host_is_bound_first``
+* ``the_facts_of_this_machine_can_be_read``
 * ``unpacking_keeps_the_files_and_their_executable_bit_and_leaves_the_metadata_out``
 * ``without_a_command_the_shell_is_used_only_if_it_is_an_absolute_path``
 
@@ -1351,7 +1357,7 @@ emrac-core library (919)
 * ``only_the_verb_is_coloured_and_only_when_asked``
 * ``problems_and_doubts_go_to_stderr_and_results_to_stdout``
 
-emrac command line, unit tests (71)
+emrac command line, unit tests (72)
 -----------------------------------
 
 ``cli::tests`` (5)
@@ -1380,6 +1386,11 @@ emrac command line, unit tests (71)
 * ``an_alternative_names_only_what_changes``
 * ``points_say_the_cap_instead_of_zero_and_signs_otherwise``
 * ``the_thresholds_are_the_engines``
+
+``commands::ghost::tests`` (1)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* ``text_is_wrapped_at_the_width_and_keeps_every_word``
 
 ``commands::helppages::tests`` (9)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

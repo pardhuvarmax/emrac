@@ -332,4 +332,266 @@ mod tests {
         assert!(!verify_signature(&f, &s).unwrap_or(false));
         let _ = fs::remove_dir_all(&d);
     }
+
+    fn facts(
+        running: &str,
+        kernels: &[&str],
+        overlay_loaded: bool,
+        module_on_disk: bool,
+        userns: Option<u64>,
+    ) -> KernelFacts {
+        KernelFacts {
+            filesystems: format!(
+                "nodev\tsysfs\nnodev\ttmpfs\n\text4\n{}",
+                if overlay_loaded {
+                    "nodev\toverlay\n"
+                } else {
+                    ""
+                }
+            ),
+            running: running.into(),
+            kernels_with_modules: kernels.iter().map(|s| s.to_string()).collect(),
+            overlay_module_on_disk: module_on_disk,
+            max_user_namespaces: userns,
+        }
+    }
+
+    #[test]
+    fn a_kernel_with_overlay_loaded_has_no_problem() {
+        assert_eq!(
+            diagnose(&facts("7.3.8", &["7.3.8"], true, true, Some(15000))),
+            None
+        );
+        assert_eq!(
+            diagnose(&facts("7.3.8", &[], true, false, None)),
+            None,
+            "builtin or loaded is enough"
+        );
+    }
+
+    #[test]
+    fn a_kernel_updated_since_boot_is_named_as_the_cause() {
+        let p = diagnose(&facts(
+            "7.3.7-zen1",
+            &["7.3.7-zen1", "7.3.8-zen1"],
+            false,
+            false,
+            Some(15000),
+        ))
+        .unwrap();
+        assert!(p.headline.contains("overlay"), "{p:?}");
+        let text: String = p
+            .facts
+            .iter()
+            .map(|(_, t)| t.as_str())
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(
+            text.contains("7.3.8-zen1") && text.contains("updated after you started"),
+            "{text}"
+        );
+        assert!(p.fixes[0].contains("reboot into 7.3.8-zen1"), "{p:?}");
+        // another flavour on disk is not offered as the update of this one
+        let q = diagnose(&facts(
+            "7.3.7-zen1-1-zen",
+            &["6.18.1-lts", "7.3.7-zen1-1-zen", "7.3.8-arch1-1"],
+            false,
+            false,
+            None,
+        ))
+        .unwrap();
+        assert!(
+            q.fixes[0].contains("one of the kernels that are installed"),
+            "{q:?}"
+        );
+        // the running kernel is not offered as the other one
+        assert!(
+            !p.facts
+                .iter()
+                .any(|(l, t)| *l == "On disk" && t.contains("modules for 7.3.7-zen1,")),
+            "{p:?}"
+        );
+    }
+
+    #[test]
+    fn no_overlay_module_anywhere_is_said_differently() {
+        let p = diagnose(&facts("6.1.0", &["6.1.0"], false, false, None)).unwrap();
+        assert!(
+            p.facts.iter().any(|(_, t)| t.contains("not on disk")),
+            "{p:?}"
+        );
+        assert!(p.fixes[0].contains("boot a kernel"), "{p:?}");
+    }
+
+    #[test]
+    fn a_module_on_disk_that_is_not_loaded_is_fixed_with_modprobe() {
+        let p = diagnose(&facts("7.3.8", &["7.3.8"], false, true, Some(15000))).unwrap();
+        assert!(p.fixes[0].contains("modprobe overlay"), "{p:?}");
+    }
+
+    #[test]
+    fn switched_off_user_namespaces_come_first_and_name_the_setting() {
+        let p = diagnose(&facts("7.3.8", &["7.3.8"], false, false, Some(0))).unwrap();
+        assert!(p.headline.contains("user namespaces"), "{p:?}");
+        assert!(p.fixes[0].contains("sysctl"), "{p:?}");
+    }
+
+    #[test]
+    fn the_facts_of_this_machine_can_be_read() {
+        let k = kernel_facts();
+        assert!(!k.running.is_empty());
+        // whatever the answer, diagnosing it must not panic
+        let _ = diagnose(&k);
+    }
+}
+
+// ------------------------------------------------------------ can this machine do it?
+
+/// What the machine says about the two things `ghost` needs from the kernel: the overlay
+/// filesystem and unprivileged user namespaces.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct KernelFacts {
+    /// `/proc/filesystems`.
+    pub filesystems: String,
+    /// `uname -r`: the kernel that is running.
+    pub running: String,
+    /// The kernel directories under `/lib/modules` that have modules in them, newest last.
+    pub kernels_with_modules: Vec<String>,
+    /// Whether the overlay module is on disk for the running kernel.
+    pub overlay_module_on_disk: bool,
+    /// `/proc/sys/user/max_user_namespaces`, when readable.
+    pub max_user_namespaces: Option<u64>,
+}
+
+/// Why `ghost` cannot work here, in words a person can act on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Problem {
+    /// One line: what is wrong.
+    pub headline: String,
+    /// `(label, text)` rows: what was seen and why it matters.
+    pub facts: Vec<(&'static str, String)>,
+    /// What to do, most useful first.
+    pub fixes: Vec<String>,
+}
+
+fn has_overlay(filesystems: &str) -> bool {
+    filesystems
+        .lines()
+        .any(|l| l.split_whitespace().last() == Some("overlay"))
+}
+
+/// `None` when the kernel can do what `ghost` needs (as far as `/proc` shows).
+pub fn diagnose(k: &KernelFacts) -> Option<Problem> {
+    if k.max_user_namespaces == Some(0) {
+        return Some(Problem {
+            headline: "unprivileged user namespaces are switched off on this system".into(),
+            facts: vec![
+                ("Setting", "user.max_user_namespaces = 0".into()),
+                (
+                    "Why it matters",
+                    "ghost lays the packages over your system inside a bubblewrap user namespace, which an ordinary user can only make when the kernel allows it".into(),
+                ),
+            ],
+            fixes: vec![
+                "ask whoever manages this machine, or, if it is yours: sudo sysctl user.max_user_namespaces=15000".into(),
+                "make it permanent in /etc/sysctl.d/ if you want it to survive a reboot".into(),
+            ],
+        });
+    }
+    if has_overlay(&k.filesystems) {
+        return None;
+    }
+    // the overlay filesystem is not loaded: why, and what to do
+    let newer: Vec<&String> = k
+        .kernels_with_modules
+        .iter()
+        .filter(|n| **n != k.running)
+        .collect();
+    if !k.overlay_module_on_disk {
+        let mut facts = vec![("Running kernel", k.running.clone())];
+        let mut fixes = Vec::new();
+        if !newer.is_empty() {
+            facts.push((
+                "On disk",
+                format!(
+                    "modules for {}, none for {}",
+                    newer
+                        .iter()
+                        .map(|s| s.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    k.running
+                ),
+            ));
+            facts.push((
+                "Why",
+                "the overlay filesystem is a kernel module, and the modules of the kernel you booted were removed when the kernel package was updated, so it can no longer be loaded. This usually means the kernel was updated after you started the machine".into(),
+            ));
+            // the same kernel, updated: same flavour (the last dash-separated part), newest first
+            let flavour = k.running.rsplit('-').next().unwrap_or("");
+            let update = newer
+                .iter()
+                .rev()
+                .find(|n| n.rsplit('-').next() == Some(flavour))
+                .map(|n| format!("reboot into {n}, the update of the kernel you are running, then run this again"));
+            fixes.push(update.unwrap_or_else(|| {
+                "reboot into one of the kernels that are installed, then run this again".into()
+            }));
+        } else {
+            facts.push((
+                "Why",
+                "the overlay filesystem is a kernel module and this kernel's modules are not on disk (or it was built without overlayfs)".into(),
+            ));
+            fixes.push("boot a kernel that has overlayfs (the stock Arch kernels all do)".into());
+        }
+        return Some(Problem {
+            headline: "this kernel cannot make the overlay mounts that ghost needs".into(),
+            facts,
+            fixes,
+        });
+    }
+    Some(Problem {
+        headline: "the overlay filesystem is not loaded in the running kernel".into(),
+        facts: vec![
+            ("Running kernel", k.running.clone()),
+            (
+                "Why",
+                "its module is on disk but has not been loaded".into(),
+            ),
+        ],
+        fixes: vec!["load it once: sudo modprobe overlay (then run this again)".into()],
+    })
+}
+
+/// Reads the facts from this machine.
+pub fn kernel_facts() -> KernelFacts {
+    let running = std::fs::read_to_string("/proc/sys/kernel/osrelease")
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default();
+    let mut kernels: Vec<String> = std::fs::read_dir("/lib/modules")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().join("kernel").is_dir())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    kernels.sort_by(|a, b| crate::downgrade::vercmp(a, b));
+    let overlay_dir = std::path::Path::new("/lib/modules")
+        .join(&running)
+        .join("kernel/fs/overlayfs");
+    let overlay_module_on_disk = std::fs::read_dir(&overlay_dir)
+        .map(|rd| {
+            rd.flatten()
+                .any(|e| e.file_name().to_string_lossy().starts_with("overlay.ko"))
+        })
+        .unwrap_or(false);
+    KernelFacts {
+        filesystems: std::fs::read_to_string("/proc/filesystems").unwrap_or_default(),
+        running,
+        kernels_with_modules: kernels,
+        overlay_module_on_disk,
+        max_user_namespaces: std::fs::read_to_string("/proc/sys/user/max_user_namespaces")
+            .ok()
+            .and_then(|s| s.trim().parse().ok()),
+    }
 }
