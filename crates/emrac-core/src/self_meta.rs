@@ -396,48 +396,79 @@ fn read_capped(r: &mut dyn Read, what: &str) -> Result<Vec<u8>> {
 
 // -------------------------------------------------------------- signature
 
-/// Reads gpg's `--status-fd` output: the fingerprint of a good signature, if
-/// there is one and it belongs to `wanted` (the primary key or the signing
-/// subkey; compared case-insensitively).
+/// Reads gpg's `--status-fd` output: the fingerprint of a good signature by the wanted key.
+///
+/// A file may carry several signatures (a key rotation signs with the old key and the new one),
+/// and some may be by keys this keyring has not got. Every signature is looked at: it is accepted
+/// when the wanted key has a good one among them, whatever the others say; otherwise the first
+/// problem found is the answer.
 pub fn parse_gpg_status(status: &str, wanted: &str) -> std::result::Result<String, String> {
     let wanted = wanted.to_ascii_uppercase();
     let mut good = false;
+    let mut first_problem: Option<String> = None;
+    let problem = |p: String, first: &mut Option<String>| {
+        if first.is_none() {
+            *first = Some(p);
+        }
+    };
     for line in status.lines() {
         let Some(rest) = line.strip_prefix("[GNUPG:] ") else {
             continue;
         };
         let mut f = rest.split_whitespace();
         match f.next() {
+            Some("NEWSIG") => good = false,
             Some("GOODSIG") => good = true,
-            Some("BADSIG") => return Err("the signature does not match the index".into()),
+            Some("BADSIG") => {
+                good = false;
+                problem(
+                    "the signature does not match the index".into(),
+                    &mut first_problem,
+                );
+            }
             Some("ERRSIG") => {
-                return Err(
+                good = false;
+                problem(
                     "gpg could not check the signature (is the key in your keyring?)".into(),
-                )
+                    &mut first_problem,
+                );
             }
             Some("EXPKEYSIG" | "REVKEYSIG" | "EXPSIG") => {
-                return Err("the signing key is expired or revoked".into())
+                good = false;
+                problem(
+                    "the signing key is expired or revoked".into(),
+                    &mut first_problem,
+                );
             }
             Some("VALIDSIG") => {
                 let fields: Vec<&str> = f.collect();
                 let signing = fields.first().copied().unwrap_or("");
                 let primary = fields.get(9).copied().unwrap_or("");
-                if signing.eq_ignore_ascii_case(&wanted) || primary.eq_ignore_ascii_case(&wanted) {
-                    return if good {
-                        Ok(primary_or(primary, signing))
-                    } else {
-                        Err("gpg did not report a good signature".into())
-                    };
+                let ours =
+                    signing.eq_ignore_ascii_case(&wanted) || primary.eq_ignore_ascii_case(&wanted);
+                if ours && good {
+                    return Ok(primary_or(primary, signing));
                 }
-                return Err(format!(
-                    "it is signed by {}, not by the key you trust ({wanted})",
-                    primary_or(primary, signing)
-                ));
+                if ours {
+                    problem(
+                        "gpg did not report a good signature".into(),
+                        &mut first_problem,
+                    );
+                } else {
+                    problem(
+                        format!(
+                            "it is signed by {}, not by the key you trust ({wanted})",
+                            primary_or(primary, signing)
+                        ),
+                        &mut first_problem,
+                    );
+                }
+                good = false;
             }
             _ => {}
         }
     }
-    Err("no valid signature was reported".into())
+    Err(first_problem.unwrap_or_else(|| "no valid signature was reported".into()))
 }
 
 fn primary_or(primary: &str, signing: &str) -> String {
@@ -715,6 +746,34 @@ pub fn is_newer(item: &NewsItem, installed: &str) -> bool {
     }
 }
 
+/// Test helper: gpg starts an agent for any keyring a test makes keys in; stop it with the folder.
+#[cfg(test)]
+pub(crate) mod testgpg {
+    use std::fs;
+    use std::path::Path;
+    use std::process::Command;
+
+    /// Stops the gpg-agent (and keyboxd) of every gpg home found at or under `dir`.
+    pub(crate) fn stop_agents_under(dir: &Path) {
+        let mut homes = vec![dir.to_path_buf()];
+        if let Ok(rd) = fs::read_dir(dir) {
+            homes.extend(rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()));
+        }
+        for h in homes {
+            if h.join("trustdb.gpg").exists()
+                || h.join("pubring.kbx").exists()
+                || h.join("private-keys-v1.d").exists()
+            {
+                let _ = Command::new("gpgconf")
+                    .arg("--homedir")
+                    .arg(&h)
+                    .args(["--kill", "all"])
+                    .output();
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -757,6 +816,8 @@ mod tests {
     }
     impl Drop for Scratch {
         fn drop(&mut self) {
+            // a test that made a key started a gpg-agent for its keyring; stop it with the folder
+            testgpg::stop_agents_under(&self.0);
             let _ = fs::remove_dir_all(&self.0);
         }
     }
@@ -923,6 +984,49 @@ mod tests {
             .unwrap_err()
             .contains("expired"));
         assert!(parse_gpg_status("", fpr).is_err());
+    }
+
+    #[test]
+    fn a_file_with_several_signatures_is_accepted_when_the_trusted_key_has_a_good_one() {
+        let old = "AAAABBBBCCCCDDDDEEEEFFFF0000111122223333";
+        let new = "99998888777766665555444433332222111100AA";
+        let good = |k: &str| {
+            format!("[GNUPG:] NEWSIG\n[GNUPG:] GOODSIG 1122334455667788 K <k@x>\n[GNUPG:] VALIDSIG {k} 2026-12-14 1790000000 0 4 0 1 10 00 {k}\n")
+        };
+        let unknown = "[GNUPG:] NEWSIG\n[GNUPG:] ERRSIG 1122334455667788 22 10 00 1790000000 9\n[GNUPG:] NO_PUBKEY 1122334455667788\n";
+        let bad = "[GNUPG:] NEWSIG\n[GNUPG:] BADSIG 1122334455667788 K <k@x>\n";
+        // a rotation: signed by the old key and the new one, in either order
+        let both = format!("{}{}", good(old), good(new));
+        assert_eq!(parse_gpg_status(&both, old).unwrap(), old);
+        assert_eq!(parse_gpg_status(&both, new).unwrap(), new);
+        let reversed = format!("{}{}", good(new), good(old));
+        assert_eq!(parse_gpg_status(&reversed, old).unwrap(), old);
+        // an old build does not know the new key: its signature cannot be checked, the old one can
+        assert_eq!(
+            parse_gpg_status(&format!("{unknown}{}", good(old)), old).unwrap(),
+            old
+        );
+        assert_eq!(
+            parse_gpg_status(&format!("{}{unknown}", good(old)), old).unwrap(),
+            old
+        );
+        // the trusted key's signature is bad: another good one does not rescue it
+        assert!(parse_gpg_status(&format!("{bad}{}", good(new)), old).is_err());
+        // only other keys' signatures: refused, and the first problem is named
+        assert!(parse_gpg_status(&good(new), old)
+            .unwrap_err()
+            .contains("not by the key you trust"));
+        assert!(parse_gpg_status(unknown, old)
+            .unwrap_err()
+            .contains("keyring"));
+        // the trusted key signed, but not as a good signature (no GOODSIG before its VALIDSIG)
+        let no_good = format!(
+            "[GNUPG:] NEWSIG\n[GNUPG:] VALIDSIG {old} 2026-12-14 1790000000 0 4 0 1 10 00 {old}\n"
+        );
+        assert!(parse_gpg_status(&no_good, old).is_err());
+        // a good signature by another key does not carry over to the trusted key's later bad one
+        let mixed = format!("{}{bad}", good(new));
+        assert!(parse_gpg_status(&mixed, old).is_err());
     }
 
     #[test]
@@ -1185,5 +1289,77 @@ mod tests {
         )
         .is_err());
         assert!(verify_with_public_key(b"the index", &sig, &fpr, "not a key").is_err());
+
+        // a rotation: the same file signed by the old key and a new one
+        let made2 = gpg(&[
+            "--quick-gen-key",
+            "next <n@example.org>",
+            "default",
+            "default",
+            "never",
+        ])
+        .unwrap();
+        assert!(made2.status.success());
+        let listing =
+            String::from_utf8(gpg(&["--list-keys", "--with-colons"]).unwrap().stdout).unwrap();
+        // primary keys only: the fpr line after each `pub` line (subkeys have fpr lines too)
+        let mut primaries = Vec::new();
+        let mut after_pub = false;
+        for l in listing.lines() {
+            if l.starts_with("pub:") {
+                after_pub = true;
+            } else if l.starts_with("fpr:") && after_pub {
+                primaries.push(l.split(':').nth(9).unwrap().to_string());
+                after_pub = false;
+            }
+        }
+        let new_fpr = primaries.into_iter().find(|f| *f != fpr).unwrap();
+        let new_public =
+            String::from_utf8(gpg(&["--armor", "--export", &new_fpr]).unwrap().stdout).unwrap();
+        assert!(gpg(&[
+            "--armor",
+            "--detach-sign",
+            "--local-user",
+            &fpr,
+            "--local-user",
+            &new_fpr,
+            "-o",
+            "both.asc",
+            "data"
+        ])
+        .unwrap()
+        .status
+        .success());
+        let both = fs::read(s.0.join("both.asc")).unwrap();
+        // an old build knows only the old key: the new key's signature cannot be checked, the old one can
+        assert_eq!(
+            verify_with_public_key(b"the index", &both, &fpr, &public).unwrap(),
+            fpr
+        );
+        // a new build knows only the new key
+        assert_eq!(
+            verify_with_public_key(b"the index", &both, &new_fpr, &new_public).unwrap(),
+            new_fpr
+        );
+        // a file signed by the new key alone is not accepted by a build that trusts the old one
+        assert!(gpg(&[
+            "--armor",
+            "--detach-sign",
+            "--local-user",
+            &new_fpr,
+            "-o",
+            "new.asc",
+            "data"
+        ])
+        .unwrap()
+        .status
+        .success());
+        let only_new = fs::read(s.0.join("new.asc")).unwrap();
+        assert!(verify_with_public_key(b"the index", &only_new, &fpr, &public).is_err());
+        // and a changed file is refused whichever key is trusted
+        assert!(verify_with_public_key(b"the index, changed", &both, &fpr, &public).is_err());
+        assert!(
+            verify_with_public_key(b"the index, changed", &both, &new_fpr, &new_public).is_err()
+        );
     }
 }

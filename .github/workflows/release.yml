@@ -97,7 +97,10 @@ jobs:
             echo "no release key is built in yet and no secret is set: this release will not be signed"; exit 0
           fi
           printf '%s' "$KEY" | gpg --batch --import
-          fpr=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/{print $10; exit}')
+          # every key in the secret, the one built into emrac first (a rotation signs with two)
+          builtin=$(tr -d ' \n' < crates/emrac-core/data/release-key.fpr | tr 'a-f' 'A-F')
+          others=$(gpg --list-secret-keys --with-colons | awk -F: '/^sec:/{s=1} /^fpr:/&&s{print $10; s=0}' | grep -v "^$builtin$" || true)
+          fpr=$(echo $builtin $others)
           printf '%s' "$PASS" > "$RUNNER_TEMP/gpg-pass"
           chmod 600 "$RUNNER_TEMP/gpg-pass"
           echo "RELEASE_GPG_FPR=$fpr" >> "$GITHUB_ENV"

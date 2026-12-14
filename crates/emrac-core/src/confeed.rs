@@ -356,6 +356,7 @@ mod tests {
         fs::write(store.join(TABLE), table(6, "planted")).unwrap();
         let e = load_in(&store, &cfg, Some(&home)).unwrap_err().to_string();
         assert!(e.contains("not used"), "{e}");
+        crate::self_meta::testgpg::stop_agents_under(&root);
         let _ = fs::remove_dir_all(&root);
     }
 }

@@ -22,7 +22,7 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 918
+     - 919
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 71
@@ -31,9 +31,9 @@ Totals
      - 44
    * - **Automated total**
      -
-     - **1033**
+     - **1034**
 
-emrac-core library (918)
+emrac-core library (919)
 ------------------------
 
 ``abi::tests`` (8)
@@ -1110,11 +1110,12 @@ emrac-core library (918)
 * ``version_strings_are_validated``
 * ``where_the_binary_lives_decides_the_owner_and_unknown_stays_unknown``
 
-``self_meta::tests`` (14)
+``self_meta::tests`` (15)
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
 * ``a_bad_or_missing_index_leaves_the_active_one_alone_and_records_why``
 * ``a_file_index_may_list_file_tarballs_and_a_web_index_may_not``
+* ``a_file_with_several_signatures_is_accepted_when_the_trusted_key_has_a_good_one``
 * ``a_good_index_parses_and_normalises``
 * ``a_real_gpg_signature_is_checked_against_the_trusted_fingerprint``
 * ``a_rolling_build_is_seen_only_by_the_rolling_channel``

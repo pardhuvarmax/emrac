@@ -34,7 +34,7 @@ tr.latest{background:var(--box2);box-shadow:inset 3px 0 0 var(--ok)}tr.latest td
 <pre>emrac config set self.channel rolling
 emrac self sync
 emrac self upgrade</pre>
-<p>The default channel, <code>stable</code>, ignores these builds. Go back with <code>emrac config set self.channel stable</code>. Each build is built from source on your machine by <code>emrac self upgrade</code>, after its SHA-256 is checked against the signed index (<a href="releases.json">releases.json</a>, <a href="releases.json.asc">releases.json.asc</a>). A build is the source of main at that update, without pictures and research notes; its version is <code>0.&lt;cycle&gt;.&lt;update&gt;</code>, newer than the release it follows and older than the next one.</p>
+<p>The default channel, <code>stable</code>, ignores these builds. Go back with <code>emrac config set self.channel stable</code>. Each build is built from source on your machine by <code>emrac self upgrade</code>, after its SHA-256 is checked against the signed index (<a href="releases.json">releases.json</a>, <a href="releases.json.asc">releases.json.asc</a>). A build is the source of main at that update, without pictures, documentation and research notes (about 0.9&nbsp;MiB); its version is <code>0.&lt;cycle&gt;.&lt;update&gt;</code>, newer than the release it follows and older than the next one.</p>
 
 <h2>The newest 1 builds</h2>
 <table><thead><tr><th>Build</th><th>Date</th><th>What changed</th><th>Archive</th></tr></thead><tbody>

@@ -5,12 +5,13 @@ in the tests; and nothing says what happens when the release key has to change.
 
 (The rules feed already signs itself with every rolling build, u4: a rules change is an update.)
 
-## 1. No `gpg-agent` left behind
+## 1. No `gpg-agent` left behind (the tests; the program was already clean)
 
-`verify_with_public_key` imports the built-in key into a private temporary keyring. gpg starts an
-agent for any keyring it uses and that agent outlives the directory, so every `self sync` left one
-running. The check now stops the agent (`gpgconf --homedir DIR --kill all`) before it removes the
-directory, and the tests that make keyrings do the same.
+This plan first said the program's own check left an agent running for each temporary keyring. It was
+measured and that is not so: checking a signature with only a public key never starts an agent, and a
+signed `self sync` leaves nothing running. The agents came from the tests, which make keys (making a
+key or signing starts an agent) and then deleted the folder. Each test that makes a keyring now stops
+its agent (`gpgconf --homedir DIR --kill all`) before the folder goes; three runs of the suite leave none.
 
 ## 2. Signatures that survive a rotation
 
@@ -19,8 +20,9 @@ key, new builds the new one. `parse_gpg_status` stopped at the first signature i
 an old build that did not know the new key would have refused a file its own key had signed. It now
 looks at every signature: it succeeds when the key it trusts has a good one, and fails with the first
 problem otherwise (a bad signature by the trusted key is still a failure; a signature by a key it does
-not have is ignored when the trusted key's is good). `dev/release.sh sign` signs with every key in
-`RELEASE_GPG_FPR` (space separated; the first is the one the build trusts).
+not have is ignored when the trusted key's is good). `dev/release.sh sign` and `dev/feed.sh sign` sign with every key in
+`RELEASE_GPG_FPR` (space separated; the first must be the one the build trusts, checked), and both
+workflows put every key of the secret there, the built-in one first.
 
 The procedure is in `docs/design/releasing.md`, Signing, Rotating the key.
 

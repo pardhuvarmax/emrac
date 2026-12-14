@@ -25,12 +25,13 @@ lists the newest ten builds with the latest highlighted, the archive of each, an
    update makes no build. Several updates in one push make one build, for the newest.
 2. **What:** `dev/rolling.py build` makes a tarball of the source at that commit that unpacks to
    `emrac-rK-uN/` with the version in `Cargo.toml` and `Cargo.lock` bumped to `0.K.N` (the check
-   `self upgrade` makes on a tarball). It leaves out `assets/`, `research/`, pictures and earlier builds
-   (7.6 MiB of 9; the rest builds and passes all its tests, checked), and fixes order, owners and times,
-   so one commit always gives the same bytes: about 1.5 MiB.
+   `self upgrade` makes on a tarball). It leaves out `assets/`, `research/`, `docs/`, the changelog and the site's
+   files, pictures and earlier builds (the rest builds and passes all its tests, checked), and fixes
+   order, owners and times, so one commit always gives the same bytes: about 0.9 MiB (it was 1.5 MiB
+   before `docs/` and the site files were left out).
 3. **Where:** `rolling/emrac-rK-uN.tar.gz` on the project page, the entry in `releases.json` (channel
    `rolling`, tarball and page on the index's own host), and the page `rolling.html`. The newest ten are
-   kept; older files leave the working tree (git history keeps them, about 1.5 MiB each).
+   kept; older files leave the working tree, but **git history keeps every build for good**: about 0.9 MiB each, compressed already, so 100 updates add about 90 MiB that every clone downloads (the whole repository is 9.6 MiB packed today). Removing them later means rewriting history. If updates become frequent, move the archives out of the repository (a single moving `rolling` GitHub pre-release whose assets are replaced, which `releases.json` can point at because the client accepts github.com addresses).
 4. **Signed:** `dev/release.sh sign` signs `releases.json` and builds and signs the rules feed, with
    the release key from the repository secrets. Without them the build stops: builds are always signed.
 5. A bot commits it to `main`. That commit changes no changelog, so it starts nothing again. One group

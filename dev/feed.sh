@@ -3,7 +3,8 @@
 # fetch from beside releases.json.
 #
 #   dev/feed.sh build              write migrations.toml: the shipped table with serial = previous + 1
-#   dev/feed.sh sign FINGERPRINT   build, then write migrations.toml.asc (a detached signature by that key)
+#   dev/feed.sh sign FINGERPRINT...   build, then write migrations.toml.asc (a detached signature by those keys;
+#                                     more than one during a key rotation)
 #
 # Commit and publish migrations.toml and migrations.toml.asc next to releases.json. The serial only
 # goes up: emrac refuses an older signed feed, so a stale file cannot be put back.
@@ -31,13 +32,18 @@ build() {
 case "${1:-}" in
 build) build ;;
 sign)
-    [ -n "${2:-}" ] || { echo "usage: dev/feed.sh sign FINGERPRINT" >&2; exit 2; }
+    [ -n "${2:-}" ] || { echo "usage: dev/feed.sh sign FINGERPRINT..." >&2; exit 2; }
+    shift
     build
     rm -f "$out.asc"
+    users=""
+    for k in "$@"; do users="$users --local-user $k"; done
     if [ -n "${RELEASE_GPG_PASSFILE:-}" ]; then
-        gpg --batch --yes --pinentry-mode loopback --passphrase-file "$RELEASE_GPG_PASSFILE" --armor --detach-sign --local-user "$2" -o "$out.asc" "$out"
+        # shellcheck disable=SC2086
+        gpg --batch --yes --pinentry-mode loopback --passphrase-file "$RELEASE_GPG_PASSFILE" --armor --detach-sign $users -o "$out.asc" "$out"
     else
-        gpg --armor --detach-sign --local-user "$2" -o "$out.asc" "$out"
+        # shellcheck disable=SC2086
+        gpg --armor --detach-sign $users -o "$out.asc" "$out"
     fi
     echo "wrote $out.asc"
     ;;

@@ -85,20 +85,27 @@ gpg_pass() {
 
 # Signs releases.json (releases.json.asc) and builds and signs the rules feed (migrations.toml
 # and .asc) with the key RELEASE_GPG_FPR, then checks both signatures.
+# RELEASE_GPG_FPR may name several keys, separated by spaces: a key rotation signs with the old
+# key and the new one for one release (see docs/design/releasing.md, Rotating the key). The first
+# is the key the emrac that is built now trusts.
 sign_release() {
-    local fpr=${RELEASE_GPG_FPR:-}
-    [ -n "$fpr" ] || die "no key to sign with: set RELEASE_GPG_FPR to the release key's fingerprint"
-    local want
+    local fprs=${RELEASE_GPG_FPR:-}
+    [ -n "$fprs" ] || die "no key to sign with: set RELEASE_GPG_FPR to the release key's fingerprint"
+    local first want
+    first=${fprs%% *}
     want=$(builtin_fpr)
-    if [ -n "$want" ] && [ "$(echo "$fpr" | tr 'a-f' 'A-F')" != "$want" ]; then
-        die "the key to sign with ($fpr) is not the release key emrac trusts ($want)"
+    if [ -n "$want" ] && [ "$(echo "$first" | tr 'a-f' 'A-F')" != "$want" ]; then
+        die "the first key to sign with ($first) is not the release key emrac trusts ($want)"
     fi
-    say "signing releases.json and the rules feed with $fpr"
+    say "signing releases.json and the rules feed with $fprs"
+    local users=() f
+    for f in $fprs; do users+=(--local-user "$f"); done
     rm -f releases.json.asc
     # shellcheck disable=SC2046
-    gpg --batch --yes $(gpg_pass) --armor --detach-sign --local-user "$fpr" -o releases.json.asc releases.json
+    gpg --batch --yes $(gpg_pass) --armor --detach-sign "${users[@]}" -o releases.json.asc releases.json
     gpg --batch --verify releases.json.asc releases.json 2>/dev/null || die "releases.json.asc does not verify"
-    dev/feed.sh sign "$fpr"
+    # shellcheck disable=SC2086
+    dev/feed.sh sign $fprs
     gpg --batch --verify migrations.toml.asc migrations.toml 2>/dev/null || die "migrations.toml.asc does not verify"
 }
 

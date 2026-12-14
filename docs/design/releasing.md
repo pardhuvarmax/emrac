@@ -70,6 +70,29 @@ gh secret set RELEASE_GPG_PASSPHRASE          # the passphrase
 
 From then on `dev/release.sh publish` signs and refuses to run unsigned, and the workflow stops if the secrets are missing. The first release that contains the key (the next one built after `set-key`) is the first that requires signatures of its users; older installs keep accepting an unsigned index until they upgrade. Until `set-key` is done nothing changes and `publish` says "NOT SIGNED". `dev/release.sh sign` signs the current files by hand (set `RELEASE_GPG_FPR`). In this setup the private key is a GitHub secret: anyone who can run the `release` environment's jobs can use it, so keep that environment's reviewers as they are.
 
+## Rotating the key
+
+The key emrac trusts is built into the binary, so changing it takes a release and a period where both
+keys sign. Nothing is lost for people on old builds if it is done in this order:
+
+1. Make the new key as in Signing, with the same passphrase as the old one (the pipeline has one
+   passphrase). Do not run `set-key` yet.
+2. Put **both** secret keys in the one secret: `(gpg --armor --export-secret-keys OLD; gpg --armor
+   --export-secret-keys NEW) | gh secret set RELEASE_GPG_KEY`. The workflows sign with every key in it.
+3. Run `dev/release.sh set-key NEW` and commit. From this commit on, the first key `sign` checks is NEW,
+   and the pipeline puts it first and OLD after it: `releases.json` and `migrations.toml` carry two
+   signatures.
+4. Cut a release. Builds that trust OLD accept it by OLD's signature (they cannot check NEW's and
+   ignore it); the build it contains trusts NEW, so everyone who upgrades through it follows the move.
+5. Keep signing with both for as long as builds that trust only OLD are in use, then take OLD out of the
+   secret. Rolling builds follow the same rule.
+
+Only the signing is tested here, with real keys: a file signed by both is accepted by a build that
+knows only OLD and by one that knows only NEW, and a file signed by NEW alone is refused by a build
+that trusts OLD. If OLD is ever compromised the order above does not protect anyone, because anyone
+holding OLD can sign for the builds that trust it: revoke it (the certificate is kept), and people on
+those builds have to move by hand (reinstall, or `self.allow_unsigned` for one sync).
+
 ## Checking it from outside
 
 After the second push, from a clean home:

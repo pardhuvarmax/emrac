@@ -35,7 +35,11 @@ DASH = "—"
 SLICE = re.compile(r"^## Slice u(\d+) \(after (r\d+)\) " + DASH + r" (\d{4}-\d{2}-\d{2}) " + DASH + r" (.+)$", re.M)
 # what a build leaves out: pictures and research (the source builds and its tests pass without them),
 # and the builds themselves
-EXCLUDE_DIRS = ("assets/", "research/", "rolling/")
+# docs, the changelog and the site are not needed to compile or to pass the tests (checked: all of
+# them pass without), and every build stays in git's history for good, so a build is kept small
+EXCLUDE_DIRS = ("assets/", "research/", "rolling/", "docs/")
+EXCLUDE_FILES = ("CHANGELOG.md", "FEATURE_STATUS.rst", "index.html", "rolling.html")
+EXCLUDE_PREFIXES = ("releases.json", "migrations.toml")
 EXCLUDE_EXT = (".png", ".gif", ".mp4", ".webm", ".jpg", ".jpeg")
 
 
@@ -82,7 +86,10 @@ def bump(cargo_toml, cargo_lock, cur, new):
 
 
 def kept(rel):
-    return not (rel + "/").startswith(EXCLUDE_DIRS) and not rel.lower().endswith(EXCLUDE_EXT)
+    return (not (rel + "/").startswith(EXCLUDE_DIRS)
+            and rel not in EXCLUDE_FILES
+            and not rel.startswith(EXCLUDE_PREFIXES)
+            and not rel.lower().endswith(EXCLUDE_EXT))
 
 
 def make_tarball(git_tar, tag, cur, new, mtime):
@@ -176,7 +183,7 @@ tr.latest{{background:var(--box2);box-shadow:inset 3px 0 0 var(--ok)}}tr.latest 
 <pre>emrac config set self.channel rolling
 emrac self sync
 emrac self upgrade</pre>
-<p>The default channel, <code>stable</code>, ignores these builds. Go back with <code>emrac config set self.channel stable</code>. Each build is built from source on your machine by <code>emrac self upgrade</code>, after its SHA-256 is checked against the signed index (<a href="releases.json">releases.json</a>, <a href="releases.json.asc">releases.json.asc</a>). A build is the source of main at that update, without pictures and research notes; its version is <code>0.&lt;cycle&gt;.&lt;update&gt;</code>, newer than the release it follows and older than the next one.</p>
+<p>The default channel, <code>stable</code>, ignores these builds. Go back with <code>emrac config set self.channel stable</code>. Each build is built from source on your machine by <code>emrac self upgrade</code>, after its SHA-256 is checked against the signed index (<a href="releases.json">releases.json</a>, <a href="releases.json.asc">releases.json.asc</a>). A build is the source of main at that update, without pictures, documentation and research notes (about 0.9&nbsp;MiB); its version is <code>0.&lt;cycle&gt;.&lt;update&gt;</code>, newer than the release it follows and older than the next one.</p>
 
 <h2>The newest {count} builds</h2>
 {table}
@@ -288,7 +295,8 @@ def self_test():
     with tempfile.TemporaryDirectory() as tmp:
         repo = Path(tmp)
         for rel, body in {"Cargo.toml": '[workspace.package]\nversion = "0.4.0"\n', "Cargo.lock": 'name = "emrac-cli"\nversion = "0.4.0"\n\nname = "emrac-core"\nversion = "0.4.0"\n',
-                          "crates/a.rs": "fn main(){}\n", "assets/big.png": "x", "research/n.md": "x", "rolling/old.tar.gz": "x", "docs/p.gif": "x", "docs/ok.md": "ok"}.items():
+                          "crates/a.rs": "fn main(){}\n", "assets/big.png": "x", "research/n.md": "x", "rolling/old.tar.gz": "x", "docs/p.gif": "x", "docs/ok.md": "ok",
+                          "CHANGELOG.md": "x", "index.html": "x", "releases.json": "{}", "releases.json.asc": "x", "migrations.toml": "x", "README.md": "keep", "LICENSE": "keep"}.items():
             (repo / rel).parent.mkdir(parents=True, exist_ok=True)
             (repo / rel).write_text(body)
         (repo / "crates/run.sh").write_text("#!/bin/sh\n")
@@ -302,8 +310,9 @@ def self_test():
         t = tarfile.open(fileobj=io.BytesIO(a), mode="r:gz")
         names = t.getnames()
         assert names[0] == "emrac-r4-u7" and all(n.startswith("emrac-r4-u7") for n in names), names
-        assert "emrac-r4-u7/crates/a.rs" in names and "emrac-r4-u7/docs/ok.md" in names
-        assert not any(("assets" in n or "research" in n or "rolling" in n or n.endswith((".png", ".gif"))) for n in names), names
+        assert "emrac-r4-u7/crates/a.rs" in names and "emrac-r4-u7/README.md" in names and "emrac-r4-u7/LICENSE" in names
+        assert not any(("assets" in n or "research" in n or "rolling" in n or "docs" in n or n.endswith((".png", ".gif"))) for n in names), names
+        assert not any(n.endswith(("CHANGELOG.md", "index.html", "releases.json", "releases.json.asc", "migrations.toml")) for n in names), names
         assert b'version = "0.4.7"' in t.extractfile("emrac-r4-u7/Cargo.toml").read()
         assert t.getmember("emrac-r4-u7/crates/run.sh").mode & 0o111 and not t.getmember("emrac-r4-u7/crates/a.rs").mode & 0o111
         assert all(m.uid == 0 and m.mtime == 1700000000 for m in t.getmembers())
