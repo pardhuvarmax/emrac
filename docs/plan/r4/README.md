@@ -11,15 +11,16 @@ with a terminal).
 | [u4](./u4-rolling-builds.md) | Updates are signed rolling builds on a `rolling` channel, with a page of the newest ten, without a tag | r are the stable cycle releases, u are the rolling releases |
 | [u5](./u5-signing-hygiene.md) | The gpg check leaves no `gpg-agent` behind; signature checks that survive a key rotation, and the rotation procedure | the gaps the signing work left |
 | [u6](./u6-ghost-explains.md) | `ghost` says why it cannot run here (no overlay module after a kernel update, user namespaces off) before anything is downloaded, in colour | the raw bwrap error told a person nothing |
-| u7 | `confevolve`: section-aware rules and value changes | a rule that must hold in one section only, and `old = true` becoming `[new] enabled = true` |
-| u8 | `confevolve`: TOML and JSONC readers that keep comments and layout | Waybar, many tools' own configs |
-| u9 | `confevolve`: a rewrite is a transaction in the history that `undo` reverts | today it has its own log |
-| u10 | `capsule`: from-source flags and config overrides in the recipe; AUR packages through `bundle` | a recipe that is the whole environment |
-| u11 | `ghost`: run package hooks and scriptlets inside the namespace; AUR packages (built first) | caches, schemas, `ldconfig` |
-| u12 | `linkcheck --symbols`: in the plan preview; symbol versions | the check where the decision is made |
+| [u7](./u7-confevolve-sections.md) | `confevolve`: section-aware rules and value changes | a rule that must hold in one section only, and `old = true` becoming `[new] enabled = true` |
+| [u8](./u8-audit-evasions.md) | `audit` closes four evasions that an evaluation against reconstructed attack techniques found | the analyser's own claims, measured |
+| u9 | `confevolve`: TOML and JSONC readers that keep comments and layout | Waybar, many tools' own configs |
+| u10 | `confevolve`: a rewrite is a transaction in the history that `undo` reverts | today it has its own log |
+| u11 | `capsule`: from-source flags and config overrides in the recipe; AUR packages through `bundle` | a recipe that is the whole environment |
+| u12 | `ghost`: run package hooks and scriptlets inside the namespace; AUR packages (built first) | caches, schemas, `ldconfig` |
+| u13 | `linkcheck --symbols`: in the plan preview; symbol versions | the check where the decision is made |
 
 Then the three that were planned first: `which` and `files sync`, release-notes links and a
-watch-list, signed-commit trust for the AUR (u13 to u15).
+watch-list, signed-commit trust for the AUR (u14 to u16).
 
 Not planned, because it cannot be done honestly: seeing a changed struct layout or enum value
 from the dynamic symbol table (that needs debug information), and Hyprland's replacement window-rule

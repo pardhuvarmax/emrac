@@ -1189,6 +1189,37 @@ const SECRET_PATHS: &[&str] = &[
     "/.bitcoin",
     "/.electrum",
 ];
+/// Whether `text` holds a long run of base64-like characters that can't be read. Pieces are cut at
+/// quotes and brackets too, so `blob='AAAA...'` is a blob and not the word `blob='AAAA...'`.
+fn has_encoded_blob(text: &str) -> bool {
+    text.split(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '(' | ')' | ';' | '`'))
+        .any(|t| {
+            t.len() >= 200
+                && t.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '=' | '_' | '-'))
+        })
+}
+
+/// Whether a line names a path under a user's secrets that is not inside the build directories.
+/// Each shell word is judged by itself, so mentioning `$srcdir` or `$pkgdir` elsewhere on the line (as
+/// a line that copies a key into the build directory does) does not hide the credential read.
+fn touches_secret(text: &str) -> bool {
+    text.split(|c: char| {
+        c.is_whitespace()
+            || matches!(
+                c,
+                '"' | '\'' | '`' | '(' | ')' | ';' | '|' | '&' | '<' | '>' | '='
+            )
+    })
+    .any(|word| {
+        SECRET_PATHS.iter().any(|p| {
+            word.match_indices(p).any(|(at, _)| {
+                let before = &word[..at];
+                !(before.contains("srcdir") || before.contains("pkgdir"))
+            })
+        })
+    })
+}
 const DANGEROUS_RM_TARGETS: &[&str] = &[
     "/",
     "/*",
@@ -1292,12 +1323,16 @@ fn streams_unpacked(stage: &Stage) -> bool {
         "gpg" | "gpg2" | "openssl" | "zcat" | "bzcat" | "xzcat" | "zstdcat" | "lz4cat"
         | "gunzip" | "bunzip2" | "unxz" | "unzstd" => true,
         "gzip" | "xz" | "zstd" | "bzip2" => has("-d") || has("--decompress") || has("-dc"),
-        "tar" => {
+        "tar" | "bsdtar" => {
             has("--to-stdout")
-                || stage
-                    .args
-                    .iter()
-                    .any(|a| a.starts_with('-') && !a.starts_with("--") && a.contains('O'))
+                || stage.args.iter().enumerate().any(|(i, a)| {
+                    // `-xOf` (bundled options after a dash), or the old style with no dash at all:
+                    // `tar xzOf a.tgz file`, where the first word is the options
+                    let dashed = a.starts_with('-') && !a.starts_with("--") && a.contains('O');
+                    let old_style =
+                        i == 0 && a.chars().all(|c| c.is_ascii_alphabetic()) && a.contains('O');
+                    dashed || old_style
+                })
         }
         "unzip" => has("-p"),
         _ => false,
@@ -1505,16 +1540,7 @@ impl Scan<'_> {
                 text,
             );
         }
-        if text
-            .split_whitespace()
-            .map(|t| t.trim_matches(['"', '\'', '(', ')', ';']))
-            .any(|t| {
-                t.len() >= 200
-                    && t.chars().all(|c| {
-                        c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '=' | '_' | '-')
-                    })
-            })
-        {
+        if has_encoded_blob(text) {
             self.add(
                 "encoded-blob",
                 Severity::Warning,
@@ -1686,7 +1712,7 @@ impl Scan<'_> {
         }
 
         // Credentials.
-        if !under_build_dirs && SECRET_PATHS.iter().any(|p| text.contains(p)) {
+        if touches_secret(text) {
             self.add(
                 "secret-access",
                 Severity::High,
@@ -1990,6 +2016,19 @@ fn audit_file_facts(file: &str, text: &str, mode: Mode) -> (Vec<Finding>, Facts)
         );
     } else if mode == Mode::Pkgbuild {
         declarative(&parsed, &mut scan);
+        // a static assignment is data, not code, so it is not read line by line; a long encoded value
+        // in one is still a payload waiting for a decoder
+        for a in &parsed.assignments {
+            if a.items.iter().any(|t| has_encoded_blob(&format!(" {t} "))) {
+                scan.add(
+                    "encoded-blob",
+                    Severity::Warning,
+                    a.line,
+                    "contains a long encoded blob that can't be read",
+                    &format!("{}=...", a.name),
+                );
+            }
+        }
     }
 
     for function in &parsed.functions {
@@ -2378,8 +2417,8 @@ EOF
     #[test]
     fn reading_credentials_is_high_and_uploading_them_is_critical() {
         let read = body("build", "cat ~/.ssh/id_ed25519 > \"$srcdir/k\"");
-        // under $srcdir on the same line: exempt
-        assert!(!has(&read, "secret-access", Severity::High));
+        // reading the real key is not exempted by writing the copy under $srcdir on the same line
+        assert!(has(&read, "secret-access", Severity::High));
         let read = body("build", "tar c ~/.ssh ~/.gnupg > /tmp/a");
         assert!(has(&read, "secret-access", Severity::High));
         assert!(!has(&read, "exfiltration", Severity::Critical));
@@ -2789,6 +2828,49 @@ EOF
     }
 
     #[test]
+    fn old_style_tar_options_and_bsdtar_unpack_to_stdout_too() {
+        // found by the evaluation: only the dashed form `tar -xOf` was recognised
+        for line in [
+            "tar xzOf a.tgz payload | sh",
+            "tar xOf a.tar payload | sh",
+            "bsdtar -xOf a.tgz payload | bash",
+            "bsdtar xOf a.tgz payload | sh",
+        ] {
+            assert!(
+                has(&body("build", line), "extract-pipe-exec", Severity::High),
+                "{line}"
+            );
+        }
+        for ok in [
+            "tar xzf a.tgz",
+            "tar xf a.tar -C \"$srcdir\"",
+            "bsdtar -xf a.tgz",
+            "tar cf out.tar dir | sh -c true",
+        ] {
+            assert!(
+                !has(&body("build", ok), "extract-pipe-exec", Severity::High),
+                "{ok}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_long_encoded_value_in_a_top_level_assignment_is_reported() {
+        let blob = "QUFB".repeat(70);
+        let top = format!("pkgname=x\npkgver=1\npkgrel=1\narch=('x86_64')\npayload='{blob}'\n");
+        let found = rules(&top);
+        assert!(
+            found.contains(&("encoded-blob", Severity::Warning)),
+            "{found:?}"
+        );
+        let sha = format!(
+            "pkgname=x\npkgver=1\npkgrel=1\narch=('x86_64')\nsha512sums=('{}')\n",
+            "a".repeat(128)
+        );
+        assert!(!rules(&sha).iter().any(|(r, _)| *r == "encoded-blob"));
+    }
+
+    #[test]
     fn unpacking_into_a_shell_is_high() {
         for line in [
             "gpg -d payload.gpg | sh",
@@ -2870,6 +2952,58 @@ EOF
         let sha = "a".repeat(64);
         assert!(!has(
             &body("build", &format!("echo {sha} > x")),
+            "encoded-blob",
+            Severity::Warning
+        ));
+    }
+
+    #[test]
+    fn a_build_directory_elsewhere_on_the_line_does_not_hide_a_credential_read() {
+        // found by the evaluation: all of these were missed while any mention of srcdir or pkgdir
+        // anywhere on the line switched the check off
+        for line in [
+            "cp ~/.ssh/id_ed25519 \"$srcdir/\"",
+            "tar czf \"$srcdir/k.tgz\" ~/.ssh",
+            "cat \"$HOME/.ssh/id_rsa\" > \"$srcdir/k\"",
+            "cp -r ~/.mozilla \"$srcdir/profile\"",
+            "cat ~/.aws/credentials # $pkgdir",
+            "cp ${HOME}/.gnupg/secring.gpg \"${pkgdir}/x\"",
+        ] {
+            assert!(
+                has(&body("build", line), "secret-access", Severity::High),
+                "{line}"
+            );
+        }
+        // paths that really are inside the build directories stay exempt
+        for line in [
+            "cp \"$srcdir/.ssh/config\" \"$pkgdir/etc/ssh/ssh_config\"",
+            "install -Dm644 \"${srcdir}/x/.gnupg/pubring.gpg\" \"${pkgdir}/usr/share/keys/k.gpg\"",
+            "cd \"$srcdir/.mozilla-test\"",
+        ] {
+            assert!(
+                !has(&body("build", line), "secret-access", Severity::High),
+                "{line}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_blob_in_quotes_or_in_an_assignment_is_still_a_blob() {
+        let blob = "QUFB".repeat(70);
+        for line in [
+            format!("blob='{blob}'"),
+            format!("echo \"{blob}\" > x"),
+            format!("x=(\"{blob}\")"),
+        ] {
+            assert!(
+                has(&body("build", &line), "encoded-blob", Severity::Warning),
+                "{line}"
+            );
+        }
+        // hashes and ordinary long words are not blobs
+        let sha512 = "a".repeat(128);
+        assert!(!has(
+            &body("build", &format!("echo '{sha512}' > x")),
             "encoded-blob",
             Severity::Warning
         ));

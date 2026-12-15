@@ -22,7 +22,7 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 934
+     - 938
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 72
@@ -31,9 +31,9 @@ Totals
      - 45
    * - **Automated total**
      -
-     - **1051**
+     - **1055**
 
-emrac-core library (934)
+emrac-core library (938)
 ------------------------
 
 ``abi::tests`` (8)
@@ -77,9 +77,12 @@ emrac-core library (934)
 
 * ``a_finding_never_quotes_a_control_character_back``
 
-``audit::tests`` (39)
+``audit::tests`` (43)
 ~~~~~~~~~~~~~~~~~~~~~
 
+* ``a_blob_in_quotes_or_in_an_assignment_is_still_a_blob``
+* ``a_build_directory_elsewhere_on_the_line_does_not_hide_a_credential_read``
+* ``a_long_encoded_value_in_a_top_level_assignment_is_reported``
 * ``a_typical_benign_pkgbuild_has_nothing_above_info``
 * ``arch_specific_sources_are_checked_too``
 * ``arrays_inside_functions_and_declare_forms_are_data``
@@ -105,6 +108,7 @@ emrac-core library (934)
 * ``long_encoded_blobs_are_flagged_and_hashes_are_not``
 * ``network_in_build_steps_is_a_warning_and_in_prepare_info``
 * ``obfuscated_execution_is_critical``
+* ``old_style_tar_options_and_bsdtar_unpack_to_stdout_too``
 * ``patches_are_read_by_their_added_lines_and_capped_at_warning``
 * ``persistence_is_critical_unless_inside_the_package``
 * ``persistence_is_judged_by_where_a_command_writes``
