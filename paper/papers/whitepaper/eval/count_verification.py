@@ -9,7 +9,7 @@ and the fault-injection points from the sources. Nothing here asserts that the t
 import argparse, collections, json, re, subprocess
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 HERE = Path(__file__).resolve().parent
 
 

@@ -11,8 +11,8 @@ emrac-perf/
 /paper/build/
 
 # The white paper: LaTeX build files and the bundles built from it
-/papers/*/build/
-/papers/*/dist/
+/paper/papers/*/build/
+/paper/papers/*/dist/
 
 # E3 corpus: public recipes of other people, fetched on demand
-/papers/whitepaper/eval/real/
+/paper/papers/whitepaper/eval/real/

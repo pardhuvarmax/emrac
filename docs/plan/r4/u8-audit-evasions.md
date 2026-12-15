@@ -2,7 +2,7 @@
 
 The white paper's evaluation runs `emrac audit` over 24 reconstructions of documented attack techniques
 whose expected findings were written down, from the paper's own rule table, before the first run
-(`papers/whitepaper/eval/`). The first run missed four; each was traced to a cause in `audit.rs`.
+(`paper/papers/whitepaper/eval/`). The first run missed four; each was traced to a cause in `audit.rs`.
 
 | Missed | Cause | Fix |
 |---|---|---|

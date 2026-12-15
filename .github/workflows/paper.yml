@@ -12,6 +12,7 @@ on:
       - "paper/**"
       - "!paper/*.pdf"
       - "!paper/cover.png"
+      - "!paper/papers/**"
       - "dev/paper.sh"
       - "dev/paper-page.py"
       - ".github/workflows/paper.yml"
