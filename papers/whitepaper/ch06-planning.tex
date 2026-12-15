@@ -1,0 +1,210 @@
+\chapter{Planning a Transaction}
+\label{ch:planning}
+
+The first pillar is the \emph{plan}: what a transaction will do, shown before it is done, in enough
+detail that the user can make a real decision, and bound to what then runs.
+
+\section{From request to plan}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=4mm and 5mm]
+  \node[blk,text width=24mm] (req) {request\\[-1pt]{\scriptsize install, remove, upgrade}};
+  \node[blk,right=of req,text width=24mm] (sync) {fresh sync\\[-1pt]{\scriptsize private databases}};
+  \node[blk,right=of sync,text width=24mm] (sim) {simulate\\[-1pt]{\scriptsize libalpm prepare}};
+  \node[hot,right=of sim,text width=24mm] (plan) {Plan\\[-1pt]{\scriptsize\normalfont packages, removals, digest}};
+  \node[blk,below=8mm of plan,text width=24mm] (pre) {preview\\[-1pt]{\scriptsize hooks, configs, risk}};
+  \node[blk,left=of pre,text width=24mm] (pf) {pre-flight\\[-1pt]{\scriptsize space, kernel, partial}};
+  \node[blk,left=of pf,text width=24mm] (ask) {ask\\[-1pt]{\scriptsize y/N, gates}};
+  \node[hot,left=of ask,text width=24mm] (re) {re-plan, compare\\[-1pt]{\scriptsize\normalfont digest + db state}};
+  \node[blk,below=8mm of re,text width=24mm] (jr) {journal\\[-1pt]{\scriptsize lock, write}};
+  \node[blk,right=of jr,text width=24mm] (pac) {pacman\\[-1pt]{\scriptsize the exact plan}};
+  \node[blk,right=of pac,text width=24mm] (rec) {record\\[-1pt]{\scriptsize history, ledger}};
+  \node[blk,right=of rec,text width=24mm] (rep) {report\\[-1pt]{\scriptsize reboot, restarts}};
+  \draw[arr] (req)--(sync); \draw[arr] (sync)--(sim); \draw[arr] (sim)--(plan);
+  \draw[arr] (plan)--(pre); \draw[arr] (pre)--(pf); \draw[arr] (pf)--(ask); \draw[arr] (ask)--(re);
+  \draw[arr] (re)--(jr); \draw[arr] (jr)--(pac); \draw[arr] (pac)--(rec); \draw[arr] (rec)--(rep);
+\end{tikzpicture}
+\caption{The life of a transaction in Emrac}
+\label{fig:txflow}
+\end{figure}
+
+\subsection{Fresh databases}
+
+A plan is only useful if it matches what \code{pacman -Syu} will actually do, and that depends on what
+the mirrors serve now. Emrac syncs a \emph{private} copy of the repository databases for the plan
+(\code{FreshDb}) rather than the system's own, because syncing the system's databases and then not
+upgrading is precisely the partial-upgrade hazard. An offline plan from an old list is labelled stale.
+
+\subsection{Simulation}
+
+\code{libalpm} can prepare a transaction without committing it. Emrac uses this to list exactly the
+dependencies pulled in, the packages removed on the side (conflicts and replacements) and the provider
+choices \code{pacman} would make, rather than predicting them with its own resolver.
+
+\subsection{The plan and its id}
+
+A \code{Plan} holds the action (install, remove, upgrade, downgrade, reinstall, purge), each package with
+version, repository and previous version, whether the user asked for it explicitly, removals, provider
+choices and warnings. Its \emph{digest} is a SHA-256 over a canonical, sorted text form:
+
+\begin{rustcode}[crates/emrac-core/src/plan.rs (abridged)]
+/// A fingerprint of what this plan does: the action, each package with
+/// its version, repository and previous version, the packages removed
+/// on the side, and the provider choices. Not the sizes (derived) and not
+/// the order (a plan is a set).
+pub fn digest(&self) -> String {
+    let mut lines: Vec<String> = Vec::new();
+    for p in &self.packages {
+        lines.push(format!("P\t{}\t{}\t{}\t{}", p.name, p.version, p.repo,
+            p.previous_version.as_deref().unwrap_or("")));
+    }
+    for r in &self.removals { lines.push(format!("R\t{}\t{}", r.name, r.version)); }
+    for c in &self.provider_choices {
+        lines.push(format!("C\t{}\t{}", c.dependency, c.providers.join(",")));
+    }
+    lines.sort();
+    let mut text = format!("emrac-plan-v1\t{:?}\n", self.action);
+    for l in lines { text.push_str(&l); text.push('\n'); }
+    hex(Sha256::digest(text.as_bytes()))
+}
+\end{rustcode}
+
+The first twelve hex digits are printed under every plan as its \emph{plan id}. Two plans with the
+same digest do the same thing. Sizes are left out because they are derived, and order is left out
+because a plan is a set.
+
+\subsection{What was previewed is what runs}
+
+Two mechanisms bind the approval to the commit:
+
+\begin{itemize}
+\item \code{--expect-plan <id>} pins a run to one plan: if the plan made now does not start with that
+  id, Emrac refuses and changes nothing. This lets a user review a plan with \code{--dry-run}, think,
+  and later run exactly that plan, or lets an administrator approve a plan id for a script.
+\item \code{verify\_before\_commit}: if the plan was on screen for more than 30 seconds
+  (\code{RECHECK\_AFTER}), Emrac makes it again from a new \code{Sources} just before the commit and
+  compares both the digest and a fingerprint of \code{pacman}'s database state. A mirror that moved
+  while the user was reading produces a refusal, not a different transaction. The 30-second threshold
+  is a recorded trade-off: a \code{--yes} run goes straight through, and the strict reading
+  (``always, immediately before'') is noted as open (A-6).
+\end{itemize}
+
+\shot[0.8]{install.png}{The plan for \cmd{install ripgrep}: packages, download and disk cost, plan id, time estimate, security-tracker check and pre-flight (real output)}
+
+\section{Pre-flight checks}
+\label{sec:preflight}
+
+Before anything changes, a set of read-only checks runs. A failed pre-flight does not modify installed
+package state (invariant 1). Checks report \code{Ok}, \code{Note}, \code{Warning} or \code{Problem};
+a problem stops the transaction unless the user passes the flag that names it.
+
+\begin{table}[htbp]
+\centering
+\caption{Pre-flight checks}
+\label{tab:preflight}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\leavevmode\ttfamily\color{archbluelight}}p{3.4cm} L@{}}
+\toprule
+\tablehead \thead{Check} & \thead{What it guards against}\\
+\midrule
+partial-upgrade & installing or upgrading a package while other upgrades wait, leaving an unsupported mix of versions; \code{--allow-partial} to override\\
+signature-policy & a \code{SigLevel} weakened to \code{TrustAll}, \code{Optional} or \code{Never} for any repository: a warning interactively, a problem that stops an unattended \code{--yes} run\\
+space, space-boot & not enough room on \code{/} for the download and the unpacked size; on \code{/boot} for a new kernel image\\
+network & the mirrors do not answer\\
+power & on battery during a long upgrade or build\\
+kernel-fallback & removing or replacing the only installed kernel\\
+kernel-bootloader, kernel-initramfs & the bootloader configuration does not name the kernel image; the initramfs will not be regenerated\\
+pacman lock & \code{pacman} is running or a stale \code{db.lck} is left behind\\
+older version & the plan would install a version older than the installed one without being a downgrade the user asked for\\
+stale repository & a repository database more than a day older than the newest seen (a mirror serving old or rolled-back data)\\
+known vulnerabilities & a package in the plan has open issues in the Arch security tracker\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{What a plan does beyond its packages}
+
+Two previews show effects of a transaction that \code{pacman} itself reports only when they happen.
+They are shown under the plan but are deliberately \emph{not} part of the plan id, because they depend
+on the system, not on what the plan does.
+
+\subsection{Hook preview}
+\label{sec:hook-preview}
+
+\code{install}, \code{remove} and \code{upgrade} list the \code{libalpm} hooks the plan will trigger,
+before and after, in \code{pacman}'s order, and warn about any that would stop the transaction:
+
+\begin{terminal}[emrac upgrade --dry-run (excerpt)]
+Hooks pacman will run (9):
+  before 10-upg-pre  Checking something first
+  after  11-glibc-ldconfig  Updating the dynamic linker cache...
+  ...
+emrac warns: hook 05-dkms-check.hook needs dkms, which is not installed: pacman will stop the transaction
+emrac notes: packages in this plan bring hooks of their own, which also run afterwards: x.hook (pkg)
+\end{terminal}
+
+The rules are the ones \code{pacman} uses, established by reverse engineering and by probe hooks
+(Section~\ref{sec:research-hooks}): hook directories in order, a later file of the same name replacing
+an earlier one, a symlink to \file{/dev/null} disabling a hook, byte-wise ordering by file name, glob
+targets where \code{*} also matches \code{/}, a leading \code{!} negating, the last matching target
+deciding, and \code{AbortOnFail}, \code{NeedsTargets} and \code{Depends} honoured. What cannot be known
+is said: hooks watching files of packages not yet downloaded are \code{unchecked} unless the
+\code{.files} databases are present; hooks a package brings with it are listed by name
+(\code{shipped}); AUR packages are \code{unchecked} until built. The end-to-end check
+\file{dev/e2e/preview.sh} compares the prediction with what \code{pacman} actually runs for an install,
+a removal and a full upgrade: 22 of 22 at the last run.
+
+\subsection{Config-file preview}
+
+Which edited configuration files will get a \file{.pacnew} (or a \file{.pacsave} on removal) is decided
+by \code{pacman}'s three-way comparison of the \emph{original}, \emph{current} and \emph{new} MD5 sums
+of each \code{backup=()} file. Emrac's table of outcomes was produced by running \code{pacman} 7.1 in a
+container, not read from its source; it includes the \code{NoUpgrade} cases (always \file{.pacnew},
+even if untouched). Because the \emph{new} sum exists only inside the new package, the answer is
+certain when that package is in the cache and otherwise reported as \emph{may get a .pacnew}, with the
+reason. Emrac never downloads in order to plan.
+
+\section{Risk, news and estimates}
+
+\subsection{Update risk}
+
+Every upgrade plan carries a rating of \textbf{LOW}, \textbf{MEDIUM} or \textbf{HIGH} with its reasons.
+High: a new kernel, glibc, pacman, GRUB, mkinitcpio, OpenSSL or filesystem package (minor or major
+step), a new major systemd, or critical news. Medium: a kernel patch release, graphics drivers, the
+toolchain, Python, Perl or Qt steps, AUR rebuilds, or more than 150 packages. High suggests a snapshot
+first.
+
+\subsection{The Arch news gate}
+
+Arch announces manual interventions on its news feed. Emrac shows unread items under an upgrade plan.
+They only warn, \emph{except} a critical item, which stops the upgrade until acknowledged with
+\cmd{news ack} or passed once with \code{--ack-news}. \emph{Critical} is about risk, not about whether
+the item names a package in this upgrade: an item that announces a breaking change or manual
+intervention (``requires manual intervention'', ``action required'', ``before upgrading'',
+``will fail'', \ldots), or whose title touches the kernel or initramfs, the bootloader, the C library
+and toolchain, systemd, \code{pacman} and its keyring, OpenSSL, graphics drivers and firmware, or the
+filesystem layout. A feed that cannot be read is a warning, never a block.
+
+\subsection{Time estimates}
+
+Estimates come from this machine's own history: builds from what the same package took here, scaled
+for the cores available now; downloads and installs from what earlier transactions achieved. Each
+estimate has a range and a confidence and is shown with how far past estimates were off
+(``within a quarter of the real time in 0 of the last 3''). An estimate that cannot be made says so; it
+never guesses a number for a first build of something large.
+
+\subsection{The Package Advisor}
+
+Under an install or upgrade plan that is unusually big, the Advisor adds plain-language advice: that one
+package is most of the plan's installed size, or that the growth is a quarter of the free space. It
+blocks nothing and, like the previews, is no part of the plan or its id.
+
+\section{Protecting pacman's own database}
+
+Before each transaction Emrac saves \file{/var/lib/pacman/local} (the newest three copies, without the
+large \file{mtree} files, about 6\,MiB) and runs \code{pacman -Dk} before and after. If the database
+was already inconsistent it says so; if the transaction left it inconsistent it says so and prints the
+command that restores the backup.
+
+\shot[0.8]{upgrade.png}{\cmd{upgrade --dry-run}: the plan for a full upgrade with download and disk cost, time estimate, risk and pre-flight (real output, list shortened)}

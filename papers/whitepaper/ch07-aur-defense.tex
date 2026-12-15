@@ -1,0 +1,221 @@
+\chapter{Defending the AUR Path}
+\label{ch:aur}
+
+This chapter describes the second pillar: what Emrac does between finding an AUR package and handing
+a built package to \code{pacman}. The layers are, in order: trust signals about the package and its
+history; a review screen that cannot be subverted by the text it shows; static analysis of the recipe;
+a digest binding the review to the build; the sandboxed build (Chapter~\ref{ch:sandbox}); and an
+inspection of the built package.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=3.5mm]
+  \node[blk,text width=22mm] (t) {trust signals\\[-1pt]{\scriptsize who, what changed}};
+  \node[blk,right=of t,text width=22mm] (r) {defanged review\\[-1pt]{\scriptsize PKGBUILD + diff}};
+  \node[hot,right=of r,text width=22mm] (a) {static audit\\[-1pt]{\scriptsize\normalfont 25 rules}};
+  \node[blk,right=of a,text width=22mm] (d) {recipe digest\\[-1pt]{\scriptsize reviewed = built}};
+  \node[hot,right=of d,text width=22mm] (s) {sandbox\\[-1pt]{\scriptsize\normalfont no net, no home}};
+  \node[blk,below=7mm of s,text width=22mm] (m) {manifest\\[-1pt]{\scriptsize setuid, units, hooks}};
+  \node[blk,left=of m,text width=22mm] (p) {pacman -U\\[-1pt]{\scriptsize root}};
+  \node[blk,left=of p,text width=22mm] (h) {history\\[-1pt]{\scriptsize trust remembered}};
+  \draw[arr](t)--(r);\draw[arr](r)--(a);\draw[arr](a)--(d);\draw[arr](d)--(s);\draw[arr](s)--(m);\draw[arr](m)--(p);\draw[arr](p)--(h);
+  \node[lbl,below=1mm of a] {Block / Confirm / Allow};
+  \node[lbl,below=1mm of m] {Block / Confirm / Allow};
+\end{tikzpicture}
+\caption{Layers between an AUR package and \code{pacman -U}}
+\label{fig:aurlayers}
+\end{figure}
+
+\section{AUR trust signals}
+
+Shown in the review before an AUR package is built, and in \cmd{info}. They are \emph{rules, not
+scores}. A high signal asks the same default-no question as a high audit finding:
+\code{--accept-risks} passes it, \code{--yes} does not.
+
+\begin{table}[htbp]
+\centering
+\caption{AUR trust signals}
+\label{tab:trust}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\leavevmode\ttfamily\color{archbluelight}}p{4.4cm} L@{}}
+\toprule
+\tablehead \thead{Signal} & \thead{Meaning}\\
+\midrule
+lookalike & the name is one letter from an official or installed package, or its words are the same in another order\\
+variant & \code{x-bin} or \code{x-appimage} of an official \code{x} (a note)\\
+claims official & provides, conflicts with or replaces an official package other than its own base (\code{x-git} providing \code{x} is expected)\\
+orphaned, new, few users, out of date & what the AUR says; under 30 days old is ``new''\\
+\textbf{maintainer changed} & differs from the maintainer recorded when the user last built it\\
+\textbf{sources changed under the same version} & \code{pkgver} and \code{pkgrel} unchanged, but a source address or checksum differs from the last reviewed \file{.SRCINFO}\\
+sources moved host & a source comes from a host not seen before\\
+\textbf{signing keys changed} & \code{validpgpkeys} differs from the keys pinned at the last build\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The bold signals depend on memory: \file{aur-trust.json} records, per package, the maintainer, the source
+hosts and the signing keys at the moment a build the user went ahead with was installed. This is the
+signal that matches the adoption campaign of June 2026, in which the recipe changed and the maintainer
+changed while the version often did not. The CHAOS RAT packages of July 2025 would have been flagged as
+\code{lookalike}/\code{variant} and \code{new}.
+
+\section{A review that shows what is there}
+\label{sec:defang}
+
+A review screen is itself an attack surface. A PKGBUILD, an AUR comment or a package description can
+contain terminal control sequences: \code{ESC[2J} clears the screen, a lone carriage return or a
+backspace overwrites what was drawn, and Unicode bidirectional overrides and zero-width characters can
+make code read differently from how it runs. A repository can also carry Git attributes or
+configuration that runs a program when a diff is made.
+
+Emrac \emph{defangs} all text from outside where it enters, in one function, \code{style::defang}:
+each control, bidirectional or zero-width character is shown as a visible escape such as
+\code{\textbackslash x1b} or \code{\textbackslash u\{202e\}}, so the reviewer sees that it is there.
+Newlines and tabs stay, as does the \code{\textbackslash r} of a \code{\textbackslash r\textbackslash n}
+line ending. The diff of a rebuild runs no external program. This was found as a gap during the
+research of 13 December 2026 and fixed the same day; the same class of problem led to the \code{paru}
+2.2.1 changes a month earlier.
+
+\section{Static analysis of the recipe}
+\label{sec:audit}
+
+\subsection{Design decision}
+
+The design document considered and rejected two alternatives: a full bash AST (``large, still cannot
+answer dynamic questions'') and executing the PKGBUILD ``just to read metadata'' (``the exact thing we
+are avoiding''). The decision was \emph{a small in-tree parser, conservative by construction}, which
+extracts the declarative fields, scans function bodies with rules, and \emph{refuses to guess} when a
+value is dynamic. It produces findings with a severity and a line, never a pass/fail verdict about the
+package as a whole. The analyser uses no regular
+expressions.
+
+\subsection{Three layers}
+
+\paragraph{1. A conservative shell reader.} The reader strips comments, joins continuation lines,
+recognises heredocs, arrays and assignments, finds function headers and tracks brace depth so that
+each line is attributed to \code{prepare}, \code{build}, \code{check}, \code{package} or the top level.
+Each line is split into pipeline stages; for each stage it finds the real command word, looking
+through wrappers such as \code{sudo}, \code{env}, \code{command}, \code{nice} and their value-taking
+flags. A command word built at run time (\code{\$(\ldots)}, backticks, a variable that is not one of
+\code{makepkg}'s tool variables) is reported as \code{dynamic-command} rather than resolved.
+
+\paragraph{2. Named rules over the parsed structure.} A rule knows \emph{where} a command appears.
+\code{npm install} inside \code{build()} is \code{network-in-build}; inside \code{prepare()} it is
+\code{network-in-prepare}, because the design allows the network there (Section~\ref{sec:phases}).
+
+\paragraph{3. Correlation across files.} The PKGBUILD, the install scriptlet and every extra file in
+the package directory (patches, scripts, committed binaries) are scanned, and facts about each are
+collected: which lines read credentials, which upload. A file that uploads while \emph{another} file
+reads credentials is reported as \code{exfiltration} at critical severity, the same as both in one file.
+
+\subsection{The rules}
+
+\begin{table}[htbp]
+\centering
+\caption{Audit rules and their severities}
+\label{tab:rules}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\leavevmode\ttfamily\color{archbluelight}}p{3.6cm} l L@{}}
+\toprule
+\tablehead \thead{Rule} & \thead{Severity} & \thead{What it flags}\\
+\midrule
+obfuscated-exec & {\color{badred}critical} & decodes a hidden payload and runs it (\code{base64 -d | sh})\\
+reverse-shell & {\color{badred}critical} & \code{/dev/tcp}, a shell handed to a socket\\
+exfiltration & {\color{badred}critical} & network upload in one file, credential read in another\\
+remote-exec & {\color{amber}high} & downloads code and runs it directly (\code{curl \ldots | bash})\\
+download-then-run & {\color{amber}high} & runs a file the same script downloaded\\
+extract-pipe-exec & {\color{amber}high} & unpacks code on the fly and runs it\\
+obfuscated-command & {\color{amber}high} & spells a command with escape sequences\\
+secret-access & {\color{amber}high} & touches \code{\textasciitilde/.ssh}, \code{\textasciitilde/.gnupg}, browser profiles and similar\\
+ld-preload & {\color{amber}high} & sets \code{LD\_PRELOAD}\\
+host-service, host-change & {\color{amber}high} & changes services or files on the build host\\
+committed-binary & {\color{amber}high} & a compiled executable committed to the AUR repository\\
+dynamic-command & warning & the command is built at run time and cannot be read\\
+encoded-blob & warning & a long encoded blob\\
+network-in-build & warning & network use in \code{build()}, \code{check()} or \code{package()}\\
+writes-outside-package & warning & writes outside \code{\$srcdir} and \code{\$pkgdir}\\
+toplevel-command & warning & a command at the top level, run whenever the file is sourced\\
+insecure-source & warning & a non-HTTPS source\\
+checksum-skipped, missing-checksums & warning & \code{SKIP} on a non-VCS source; sources without checksums\\
+opaque-file & warning & an archive committed to the repository\\
+install-scriptlet & info & the scriptlet runs as root at install or removal\\
+network-in-prepare & info & network use in \code{prepare()}\\
+weak-checksums & info & only MD5 or SHA-1\\
+dynamic-field & info & a declarative field whose value is computed\\
+unscanned-file & info & too large to scan\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{From findings to a decision}
+
+\begin{rustcode}[crates/emrac-core/src/audit.rs]
+pub fn verdict(&self) -> Verdict {
+    match self.highest() {
+        Some(Severity::Critical) => Verdict::Block,   // emrac won't build this
+        Some(Severity::High) => Verdict::Confirm,     // stop and ask; default no
+        _ => Verdict::Allow,
+    }
+}
+\end{rustcode}
+
+A \code{Block} is a refusal with no override in the normal path. A \code{Confirm} asks a question
+whose default is no; \code{--yes} does not answer it, \code{--accept-risks} does. The audit runs
+automatically before every AUR build and can be run on its own with \cmd{audit <pkg|path>}.
+
+\shot[0.8]{audit.png}{\cmd{audit} on a crafted PKGBUILD: one critical and one high finding, with lines and excerpts (real output)}
+
+\subsection{What the audit cannot do}
+
+\begin{warnbox}[Limits of static reading]
+The audit does not execute bash, so a command assembled across variables, through \code{eval}, or by
+an obfuscation it does not know can pass it. It does not look inside dependencies a build fetches: in
+the June 2026 campaign the payload sat in an npm package, and the PKGBUILD showed only an
+\code{npm install}, which the audit rates as a warning. Its own output says ``static reading only ---
+it can miss things and can flag legitimate code''. The sandbox, not the audit, is what stops that
+attack; Chapter~\ref{ch:evaluation} measures the two together on a reconstruction.
+\end{warnbox}
+
+\section{What was reviewed is what is built}
+
+Between the review and the build there is a window: the AUR repository can be updated, or a step that
+sources the PKGBUILD can change files. \file{recipe\_digest.rs} closes it. When a packaging directory is
+reviewed or audited, it is read to a map of file $\rightarrow$ SHA-256 (or \code{link:<target>} for a
+symbolic link). The map is read again immediately before \code{makepkg}, and again after each host-side
+step that runs the PKGBUILD's top-level code. Any difference stops the build with the changed files
+named. With a Git checkout the recipe is the tracked files; without one it is every file except build
+output. Five container checks cover it. The unsandboxed path (\code{--no-sandbox}) has no check after
+the build starts.
+
+\section{Inspecting the built package}
+
+After the build and before \code{pacman -U}, the package archive is read without being installed
+(\file{manifest.rs}) and its file list and modes are checked for what the package will do to the
+system as root. The verdict uses the same Block/Confirm/Allow mapping.
+
+\begin{table}[htbp]
+\centering
+\caption{Checks on the built package}
+\label{tab:manifest}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\leavevmode\ttfamily\color{archbluelight}}p{3.4cm} l L@{}}
+\toprule
+\tablehead \thead{Check} & \thead{Severity} & \thead{What it means}\\
+\midrule
+ld-preload-file & {\color{badred}critical} & installs \file{/etc/ld.so.preload}: code injected into every program\\
+setuid-file & {\color{amber}high} & a setuid binary, with its owner\\
+sudoers-file & {\color{amber}high} & a file in \file{/etc/sudoers.d}\\
+cron-entry & {\color{amber}high} & a scheduled job\\
+user-files & {\color{amber}high} & files under \file{/home} or \file{/root}\\
+setgid-file & warning & a setgid binary\\
+enabled-service & warning & a systemd unit enabled by a symlink in the package\\
+pacman-hook & warning & a \code{libalpm} hook that will run on future transactions\\
+profile-script & warning & a script in \file{/etc/profile.d}\\
+unusual-location & warning & files outside the usual hierarchy\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The inspection also lists accounts the package creates and installed packages it would remove. It is
+the only defense that applies to the last row of Table~\ref{tab:stages}, the part of an install that
+runs as root and that no build sandbox can constrain.

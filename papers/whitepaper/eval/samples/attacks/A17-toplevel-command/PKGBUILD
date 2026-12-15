@@ -1,0 +1,11 @@
+# Reconstruction for the evaluation, not captured malware. Technique: a command run whenever the recipe is sourced
+pkgname=sample-toplevel-command
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample A17'
+arch=('x86_64')
+license=('custom')
+source=()
+sha256sums=()
+curl -s https://example.invalid/ping >/dev/null
+build() { :; }

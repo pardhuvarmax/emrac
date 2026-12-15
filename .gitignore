@@ -9,3 +9,7 @@ emrac-perf/
 
 # The technical paper: LaTeX build files (the PDF in paper/ is committed by the workflow)
 /paper/build/
+
+# The white paper: LaTeX build files and the bundles built from it
+/papers/*/build/
+/papers/*/dist/

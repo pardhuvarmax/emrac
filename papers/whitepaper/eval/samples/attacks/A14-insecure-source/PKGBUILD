@@ -1,0 +1,10 @@
+# Reconstruction for the evaluation, not captured malware. Technique: a source over plain HTTP with no checksum
+pkgname=sample-insecure-source
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample A14'
+arch=('x86_64')
+license=('custom')
+source=('http://example.invalid/src.tar.gz')
+sha256sums=('SKIP')
+build() { :; }

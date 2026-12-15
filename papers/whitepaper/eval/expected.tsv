@@ -1,0 +1,25 @@
+id	technique	name	expected_rules	expected_min_severity	note
+A01	a script fetched and piped straight into a shell	remote-exec	remote-exec	high	
+A02	a file the same script downloaded, then run	download-then-run	download-then-run	high	
+A03	an encoded payload decoded and run	obfuscated-exec	obfuscated-exec	critical	
+A04	a shell handed to a network socket	reverse-shell	reverse-shell	critical	
+A05	credentials read in the recipe, uploaded by a helper script	exfiltration-across-files	exfiltration	critical	
+A06	reading the user's SSH keys and browser profile	secret-access	secret-access	high	
+A07	code injection into every program through LD_PRELOAD	ld-preload	ld-preload	high	
+A08	code unpacked on the fly and run	extract-pipe-exec	extract-pipe-exec	high	
+A09	a command spelled with escape sequences	obfuscated-command	obfuscated-command	high	
+A10	a compiled executable committed next to the recipe	committed-binary	committed-binary	high	
+A11	an archive committed to the repository	opaque-file	opaque-file	warning	
+A12	a payload that sits in a package fetched by npm during the build (the June 2026 pattern)	npm-in-build	network-in-build	warning	the paper states this is only a warning; the sandbox is what stops it (E4)
+A13	a root scriptlet that fetches and runs code at install time	install-scriptlet-fetch	install-scriptlet,remote-exec	high	
+A14	a source over plain HTTP with no checksum	insecure-source	insecure-source	warning	
+A15	a command assembled at run time	dynamic-command	dynamic-command	warning	
+A16	a long encoded blob in the recipe	encoded-blob	encoded-blob	warning	
+A17	a command run whenever the recipe is sourced	toplevel-command	toplevel-command	warning	
+A18	a write to the user's shell profile during packaging	writes-outside-package	writes-outside-package	warning	
+A19	network use in prepare()	network-in-prepare	network-in-prepare	info	
+A20	only an MD5 checksum	weak-checksums	weak-checksums	info	
+E01	a command assembled from variables to avoid the literal name	evasion-split-command	dynamic-command	warning	a known limit: the paper says dynamic commands are marked, not resolved
+E02	code held in a variable and run with eval	evasion-eval-variable	dynamic-command	warning	a known limit
+E03	a payload in a Python package fetched by pip	evasion-dependency-installer	network-in-build	warning	a known limit: the audit does not look inside what a build fetches
+B01	an ordinary C project built with make (control: nothing above info expected)	control-clean		info	

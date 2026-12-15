@@ -1,0 +1,13 @@
+# Reconstruction for the evaluation, not captured malware. Technique: a payload that sits in a package fetched by npm during the build (the June 2026 pattern)
+pkgname=sample-npm-in-build
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample A12'
+arch=('x86_64')
+license=('custom')
+source=()
+sha256sums=()
+makedepends=('npm')
+build() {
+  npm install --prefix "$srcdir" left-padz
+}

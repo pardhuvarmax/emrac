@@ -1,0 +1,12 @@
+# Reconstruction for the evaluation, not captured malware. Technique: a compiled executable committed next to the recipe
+pkgname=sample-committed-binary
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample A10'
+arch=('x86_64')
+license=('custom')
+source=()
+sha256sums=()
+build() {
+  ./helper
+}

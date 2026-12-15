@@ -1,0 +1,13 @@
+# Reconstruction for the evaluation, not captured malware. Technique: code injection into every program through LD_PRELOAD
+pkgname=sample-ld-preload
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample A07'
+arch=('x86_64')
+license=('custom')
+source=()
+sha256sums=()
+build() {
+  export LD_PRELOAD=/tmp/inject.so
+  make
+}

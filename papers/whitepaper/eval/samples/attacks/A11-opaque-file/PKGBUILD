@@ -1,0 +1,12 @@
+# Reconstruction for the evaluation, not captured malware. Technique: an archive committed to the repository
+pkgname=sample-opaque-file
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample A11'
+arch=('x86_64')
+license=('custom')
+source=()
+sha256sums=()
+build() {
+  tar xf payload.tar.gz
+}

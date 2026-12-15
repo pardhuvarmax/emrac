@@ -1,0 +1,13 @@
+# Reconstruction for the evaluation, not captured malware. Technique: a command assembled at run time
+pkgname=sample-dynamic-command
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample A15'
+arch=('x86_64')
+license=('custom')
+source=()
+sha256sums=()
+build() {
+  cmd="$(head -c 4 /dev/urandom | od -An -x)"
+  $cmd arg
+}

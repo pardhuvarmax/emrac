@@ -1,0 +1,175 @@
+\chapter{Recording and Undoing Change}
+\label{ch:history}
+
+The fourth pillar is the record: knowing what happened, being able to trust that knowledge, and being
+able to go back. \code{pacman} writes a text log, \file{/var/log/pacman.log}; it does not record which
+transaction a change belonged to, cannot tell an interrupted transaction from a finished one, and
+offers no inverse operation. Emrac adds five layers, each with a stated limit.
+
+\section{The history}
+
+Every transaction Emrac runs, whether it succeeds or fails, becomes one JSON line in
+\file{\textasciitilde/.local/share/emrac/history.jsonl}: an id (\code{tx-N}), the action, each package
+with its version, repository and previous version, the explicit flag, the result, timestamps, and for a
+rollback the transaction it reverses. Records are append-only; old lines can be moved to an archive
+(\cmd{history archive}) without breaking verification.
+
+\subsection{The hash chain}
+
+Every line carries \code{seq} and \code{prev}, the SHA-256 of the previous line byte for byte. Lines
+from before the chain existed have neither; the first chained line is a \code{chain-start} marker that
+names how many legacy lines there were and the hash of the last. \cmd{history verify} walks the chain
+and names the first line where it breaks.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=5mm]
+  \node[blk,text width=28mm,align=left,font=\scriptsize\ttfamily] (a) {seq: 41\\prev: 9e1c\ldots\\tx-41 upgrade\\ok};
+  \node[blk,right=of a,text width=28mm,align=left,font=\scriptsize\ttfamily] (b) {seq: 42\\prev: \textcolor{archblue}{h(41)}\\tx-42 install\\ok};
+  \node[blk,right=of b,text width=28mm,align=left,font=\scriptsize\ttfamily] (c) {seq: 43\\prev: \textcolor{archblue}{h(42)}\\tx-43 remove\\failed};
+  \node[hot,right=of c,text width=28mm,align=left,font=\scriptsize\ttfamily] (d) {seq: 44\\prev: \textcolor{archblue}{h(43)}\\tx-44 rollback\\of tx-42};
+  \draw[arr] (a)--(b); \draw[arr] (b)--(c); \draw[arr] (c)--(d);
+  \node[lbl,below=2mm of b] {h(n) = SHA-256 of line n, byte for byte};
+\end{tikzpicture}
+\caption{The hash-chained history}
+\label{fig:chain}
+\end{figure}
+
+A chain alone has two weaknesses, which the next layers address: anyone who can rewrite the whole file
+can recompute every \code{prev}, and a line cut off the \emph{end} leaves a valid chain.
+
+\section{Three layers of tamper evidence}
+
+\begin{table}[htbp]
+\centering
+\caption{The record's layers, each with what defeats it}
+\label{tab:record-layers}
+\small
+\begin{tabularx}{\linewidth}{@{}p{2.6cm} L L@{}}
+\toprule
+\tablehead \thead{Layer} & \thead{What it gives} & \thead{What defeats it}\\
+\midrule
+\textbf{Hash chain} in the user's history & An edited, removed, added or reordered line breaks the chain at that line & Rewriting the whole file and recomputing the chain; truncating the tail\\
+\textbf{Ledger}, \file{/var/lib/emrac/ledger.jsonl}, root-owned, \code{chattr +a} & A program without root cannot edit or delete it; \cmd{history verify} compares the two copies and \code{--repair} rebuilds the user's & Root can remove the append-only flag and rewrite it\\
+\textbf{Watch}: kernel audit rules plus Emrac's journal line & A write, rename, delete or mode change of the ledger, or a run of \code{chattr}, by anything but Emrac is recorded with program, user, login user and time & Root can stop \code{auditd}, clear the rules or delete the log afterwards; reporting, not prevention\\
+\textbf{Anchor} & A copy of the chain head kept off the machine; \code{verify --against} detects any rewrite or truncation up to that line & Nothing on the machine; it covers only up to when it was taken\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{The ledger}
+
+Only a hidden helper, \code{emrac ledger-append}, run through \code{sudo}, writes the ledger. Each ledger
+line wraps one history line byte for byte, with the ledger's own chain (\code{lseq}, \code{lprev}), the
+SHA-256 of the wrapped line (how the two copies are matched) and root's clock rather than the user's:
+
+\begin{terminal}[one ledger line (wrapped for print)]
+{"at":"2026-12-14T09:12:03Z","line":"<the user's history line>","lprev":"5b0e...",
+ "lseq":118,"sha":"c41f...","tx":"tx-44"}
+\end{terminal}
+
+\code{chattr +a} stops overwriting, truncation, renaming and deletion, but not appending: root can still
+add a line. Such a line is caught rather than prevented. The ledger's own chain breaks at it,
+\cmd{doctor} reports a problem, \cmd{history verify} fails, and the helper refuses to extend a broken
+ledger. This is deliberate: a ledger that kept accepting records after a foreign line would hide it.
+The documented cost is that one stray line requires a manual restore.
+
+\subsection{The watch}
+
+\cmd{ledger watch install} writes two audit rules to \file{/etc/audit/rules.d/50-emrac-ledger.rules}:
+\code{-w /var/lib/emrac/ -p wa -k emrac-ledger} and \code{-w /usr/bin/chattr -p x -k emrac-ledger-attr}.
+They log and do not block. Each time Emrac's helper appends, it writes one journal line
+(\code{SYSLOG\_IDENTIFIER=emrac-ledger}); an audit event from Emrac's own program with such a line close
+in time is its own, and anything else is reported by \cmd{ledger events} and \cmd{doctor}. A real run
+showed that with \code{auditd} running the journal often receives none of the events, so Emrac also
+reads \file{/var/log/audit/audit.log}, and says ``can't be read from here'' rather than reporting zero
+when it lacks permission. Acknowledging an event writes an \code{ack} record to the history and so to
+the ledger: the act of acknowledging is itself on record.
+
+\subsection{Anchors}
+
+\begin{terminal}[taking and checking an anchor]
+$ emrac history anchor
+1042:3f9a1c0e5b7d24c8a6e1f0b93d5a7c42
+$ emrac history verify --against 1042:3f9a1c0e5b7d24c8a6e1f0b93d5a7c42
+\end{terminal}
+
+The anchor is the one thing an attacker with root on the machine cannot fix afterwards, provided it is
+kept elsewhere: a note, a message, a repository.
+
+\section{The journal: a transaction that was cut off}
+
+Emrac records a transaction after it ends. If the power fails, the terminal is closed or the process is
+killed in the middle of \code{pacman -Syu}, nothing would be recorded and nobody would know what state
+the system is in.
+
+So before it hands a plan to \code{pacman} (or builds an AUR package), Emrac writes
+\file{journal.json}: what was planned, when, and where \code{pacman}'s log ended. It holds a lock on the
+file for the duration and removes it once the transaction is recorded. If the next run finds the file
+with nobody holding the lock, the run that wrote it is gone. That next change (or \cmd{history recover})
+reads \code{pacman}'s log from where it ended, compares installed versions with the plan, and classifies
+each planned package as \emph{done}, \emph{not reached} or \emph{changed otherwise}. The result enters
+the history as a failed transaction whose error begins \code{interrupted:}, so it is in the chain and the
+ledger like any other. A second Emrac that finds the lock held refuses to start a change.
+
+\begin{warnbox}[What the journal does not do]
+It does not resume or retry: the report says what is left, and the user decides. It cannot tell a
+half-written package from a good one; if \code{pacman}'s log shows a transaction with no end, the report
+says so and suggests \cmd{verify}. If the disk itself was lost, the journal is lost with it.
+\end{warnbox}
+
+\section{Reconciling a half-applied transaction}
+
+Emrac's research found a case \code{pacman} does not report (Section~\ref{sec:research-commit}). When a
+file of a package fails to extract (for example, \code{ENOSPC}, injected with \code{strace}),
+\code{pacman} prints \code{could not extract}, \emph{runs the package's \code{post\_install} anyway}, ends
+with \code{Errors occurred, no packages were upgraded} and exits 1. Afterwards \code{pacman -Q} lists the
+package and its database entry is complete, while the file is not on disk.
+
+After any transaction that returns an error, and after a cut-off one is recovered, Emrac compares the
+files \code{pacman} records for the packages \emph{that transaction named} with the disk:
+
+\begin{terminal}[reconcile after an injected ENOSPC]
+emrac warns: pacman lists phantom 1-1 as installed, but 1 of its 2 files is missing
+             (usr/share/phantom/a.txt)
+emrac suggests: to mend it: emrac reinstall phantom
+\end{terminal}
+
+Directories, \code{backup=()} files (a missing one may be deliberate) and \code{NoExtract} paths are not
+counted; a dangling symlink counts as present. It repairs nothing by itself. The end-to-end script
+\file{recovery.sh} checks this against a real \code{pacman} in 9 checks.
+
+\section{Rollback, undo and redo}
+
+\cmd{rollback tx-N} computes the inverse of a recorded transaction: \code{Remove} for an install,
+\code{Install} for a removal, \code{Downgrade} for an upgrade. The planning is pure logic in
+\file{rollback.rs}, with installed versions and package-file lookups passed in, so it is tested without
+\code{libalpm}. Only packages \emph{still in the state the transaction left them in} are included; any
+other is skipped with a reason, so a rollback never undoes a later change by accident. Package files come
+from the \code{pacman} cache or, after the user confirms, from the Arch Linux Archive. \cmd{undo} is a
+rollback of the last transaction and \cmd{redo} reverses a rollback. Each is itself a transaction with a
+plan, a journal and a record.
+
+\section{Snapshots, pins and restore}
+
+A \term{snapshot} is a named restore point of the installed package set (names and versions), taken by
+\cmd{snapshot} or automatically before every upgrade with \code{snapshot.before\_upgrade}. \cmd{restore
+<name>} plans the difference between now and the snapshot as one transaction. Snapshots are package-level,
+not filesystem-level: configuration files and user data are not part of them. A \term{pin} holds a package
+back from \cmd{upgrade} with a reason and an optional expiry, so a hold is never forgotten.
+
+\section{Bisect: which transaction broke it}
+
+\cmd{bisect} finds the transaction that broke something by putting the system back into states it really
+had. The search runs over \emph{transactions}, never over packages: the state after transaction $k$ is one
+the machine was in, with every package at the version it had then, so no state visited is a partial
+upgrade by construction. Packages whose installed version the history cannot explain are held at their
+installed version in every state. Whatever happens, bisect ends by putting the system back as it was.
+
+\section{Verify and doctor}
+
+\cmd{verify <pkg>} compares a package's files with its \file{mtree} record (size, mode, digest).
+\cmd{doctor} is a read-only health check that names a fix for every finding: the history chain and the
+ledger, an interrupted transaction, pending source rebuilds, \code{.pacnew} files, orphans, a stale
+\code{pacman} lock, the sandbox's availability, and whether \cmd{undo} would work \emph{before} it is
+needed (are the package files it would need still in the cache).

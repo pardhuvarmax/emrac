@@ -1,0 +1,13 @@
+# Reconstruction for the evaluation, not captured malware. Technique: network use in prepare()
+pkgname=sample-network-in-prepare
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample A19'
+arch=('x86_64')
+license=('custom')
+source=()
+sha256sums=()
+prepare() {
+  curl -sO https://example.invalid/patch.diff
+}
+build() { :; }

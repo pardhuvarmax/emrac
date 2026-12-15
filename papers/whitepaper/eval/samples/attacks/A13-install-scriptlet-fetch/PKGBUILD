@@ -1,0 +1,11 @@
+# Reconstruction for the evaluation, not captured malware. Technique: a root scriptlet that fetches and runs code at install time
+pkgname=sample-install-scriptlet-fetch
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample A13'
+arch=('x86_64')
+license=('custom')
+source=()
+sha256sums=()
+install=probe.install
+build() { :; }
