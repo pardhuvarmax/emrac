@@ -1,77 +1,135 @@
-\chapter{Evaluation Plan}
+\chapter{Evaluation}
 \label{ch:evaluation}
 
-Chapter~\ref{ch:verification} shows that Emrac does what it says. It does not yet show how much what it
-says is worth against real attacks. This chapter sets out the evaluation that would, framed as research
-questions with the data and metrics each needs. It is a plan: none of these numbers exist yet.
+Chapter~\ref{ch:verification} describes how Emrac is checked against its own claims. This chapter asks
+a different question: what the defenses are worth against the attacks that motivated them. It reports
+five experiments, each small, each run by a script in the repository (\file{papers/whitepaper/eval/}),
+and each limited in ways stated with its result. All numbers come from one reference commit,
+\code{a8137c0}, built in release mode on one machine (Table~\ref{tab:e5}).
 
-\section{Research questions}
+\section{Method and its limits}
 
 \begin{description}[leftmargin=1.2cm,style=sameline,font=\color{archblue}\bfseries]
-\item[RQ1] What fraction of real malicious AUR updates does each layer (trust signals, audit, sandbox,
-  manifest inspection) stop, alone and together?
-\item[RQ2] At what cost in false alarms on ordinary, benign AUR updates?
-\item[RQ3] How easily can each layer be evaded by an attacker who knows it exists?
-\item[RQ4] How reliably do the journal, reconcile and rollback restore a consistent system after
-  failures at every point of a transaction?
-\item[RQ5] How faithfully does a plan predict what \code{pacman} then does?
-\item[RQ6] What does Emrac cost in time and memory over \code{pacman} and \code{makepkg} alone?
+\item[E1] What the verification consists of: tests, end-to-end checks, fault-injection points.
+\item[E2] Does the audit find the techniques of known AUR attacks? Twenty-four recipes were
+  \emph{reconstructed} from public descriptions of the techniques, one per rule plus three evasions and a
+  clean control.
+\item[E3] Does the audit stay quiet on ordinary recipes? It was run over the PKGBUILDs of the AUR packages
+  installed on the author's machine.
+\item[E4] Does the sandbox confine a build that behaves badly? One probe build tries the network,
+  the home directory and the environment.
+\item[E5] What does Emrac cost in time and memory?
 \end{description}
 
-\section{Data}
+Three limits apply to everything below, and the reader should weigh the results with them in mind.
+First, E2's samples are reconstructions written by the author of the analyser; they are not captured
+malware, they use only documentation addresses and \code{.invalid} names, and the audit never executes them.
+A rule that fires on its own author's sample shows that the rule works as designed, not that an
+adversary who has read this paper cannot avoid it. Second, nothing here measures how often the
+\emph{trust signals} or the \emph{manifest inspection} would have stopped a real campaign; there is no
+labelled corpus of real malicious updates to test them against, and building one is outside this paper.
+Third, the work has one author and one machine.
 
-\paragraph{Malicious corpus.} PKGBUILD revisions from the June 2026 adoption campaign (public tracking
-lists name about 1\,579 packages, and the AUR's Git history records the commits even where they were
-later reset), the July 2025 CHAOS RAT packages, and older incidents such as the 2018 hijack of orphaned
-packages. Payloads are defanged before storage; no working malware is redistributed.
+To keep E2 honest, the expected finding for each sample (rule and minimum severity) was written down and
+committed \emph{before} the first run (\file{eval/expected.tsv}, commit \code{59e07b5}). The first run is
+reported next to the final one. Samples added after the first run are marked as such.
 
-\paragraph{Benign corpus.} A snapshot of AUR updates over the same period, with the 1\,000 most popular
-packages weighted separately, because false alarms on popular packages are what users meet most.
+\section{E1: the verification, counted}
 
-\paragraph{Canary packages.} Synthetic packages that behave like the real payloads without being
-harmful: they try to read a fake \file{\textasciitilde/.ssh/id\_ed25519}, contact a local sink, install a
-user service, or write outside \code{\$pkgdir}, through each delivery path (inline, fetched in
-\code{prepare()}, fetched in \code{build()} by \code{npm}, placed in \code{package()} output, in the
-\file{.install} scriptlet).
+Table~\ref{tab:e1} counts what exists; it does not say that it passes. The suite is run in full on every
+change by \file{dev/ci.sh}, which was green at the reference commit. The count matters for a second reason:
+the largest group of unit tests sits in the modules that carry the safety claims (the audit alone has 44
+tests, the rollback and history modules 36 and 28).
 
-\section{Method and metrics}
+\input{eval/results/final/table-e1}
 
-\begin{table}[htbp]
-\centering
-\caption{Experiments}
-\label{tab:experiments}
-\small
-\begin{tabularx}{\linewidth}{@{}c L L@{}}
-\toprule
-\tablehead \thead{RQ} & \thead{Experiment} & \thead{Metric}\\
-\midrule
-1--2 & Run every corpus revision through each layer and through all of them; baselines: plain \code{makepkg}, \code{paru}/\code{yay} review, a pattern scanner, RUA, and an LLM reviewer & precision, recall and false-positive rate per layer and combined; Block/Confirm/Allow distribution\\
-3 & Mutate the real attacks: split strings across variables, \code{eval}, alternative encodings, payload moved to the source tarball, to \code{package()} output, to \code{.install} & which layer, if any, still stops each variant\\
-4 & Extend the fault points to every durable boundary of install, upgrade, remove, restore and downgrade; kill \code{emrac} and \code{pacman} together; repeat thousands of times & fraction of runs ending in a state that \cmd{doctor}, \cmd{history verify} and the ledger agree is consistent\\
-5 & Replay real upgrades between historical dates using the Arch Linux Archive & plan vs.\ actual: packages, removals, hooks, \code{.pacnew} files\\
-6 & Time and memory of each command with and without Emrac & overhead, from the last-line measurements and \cmd{perfmark}\\
-\bottomrule
-\end{tabularx}
-\end{table}
+\section{E2: detection of reconstructed attack techniques}
 
-\section{Expected findings and threats to validity}
+Table~\ref{tab:e2} lists the 26 samples. \caught{} means the expected rule fired at no lower than the expected
+severity, \otherrule{} means the technique was caught at the expected severity by a different rule, and
+\missed{} means it was missed.
 
-From the design alone, one can predict the shape of RQ1--RQ3. The audit should catch inline payloads
-(\code{curl | sh}, \code{base64 -d | sh}) and miss payloads inside fetched dependencies; the sandbox
-should stop credential theft at build time regardless of where the payload came from, but not a payload
-placed in the package for later; the manifest inspection and the scriptlet audit are the only layers for
-that last case. The \emph{change-risk} signals (maintainer changed, sources changed under the same
-version) should matter most for adoption attacks. Each of these predictions is exactly what the
-experiments must confirm or refute.
+\input{eval/results/final/table-e2}
 
-Threats to validity: the malicious corpus is shaped by what was detected and reported; benign updates
-that need the network in \code{build()} will look like failures under the sandbox, inflating its apparent
-cost; and an evaluation by the tool's author risks tuning rules to the corpus, so rules must be frozen
-before the corpus is assembled and the evasion study done by someone else.
+The first run was on the 24 samples that had been fixed in advance. It matched 20. The four that did not
+were instructive:
 
-\section{Venues}
+\begin{itemize}
+\item \textbf{A05, A06: credential reads.} The rule for credential paths was switched off for a whole
+  line that mentioned \code{srcdir} or \code{pkgdir} anywhere, because building into those directories is
+  normal. A line that copies a key \emph{into} the build directory always mentions it:
+  \code{cp \textasciitilde/.ssh/id\_ed25519 "\$srcdir/"} passed. This was a real evasion, not a quirk of the
+  sample, and an existing unit test had recorded it as intended behaviour.
+\item \textbf{A16: encoded blob.} A long encoded string in a quoted assignment kept its quote and name
+  attached to the token, so it did not look like base64, and a long value in a top-level assignment was
+  never examined.
+\item \textbf{A08: unpack and run.} The sample piped a download into a shell as well, so the download
+  rule fired at the same severity and the unpack rule never got the line. This was a flaw in the sample,
+  not in the analyser; the entry is shown as \otherrule{} rather than corrected. The case the rule was written
+  for (a local archive unpacked straight into a shell) was added as A08b and then exposed a real gap:
+  the rule recognised only the dashed option form, so \code{tar xzOf a.tgz payload | sh} and
+  \code{bsdtar} passed.
+\end{itemize}
 
-The work fits the ACM conference on Software Supply Chain Offensive Research and Ecosystem Defenses
-(SCORED), whose 2026 call named reproducible builds among its focus areas; the NDSS workshop SafeOSE;
-ACSAC for the full evaluation; the MSR data track for the corpus; and the Journal of Open Source Software
-for the tool itself.
+All four were fixed in the analyser, with new unit tests, and the experiment was re-run. The final result
+is 25 of 26 samples with the expected rule and 26 of 26 caught at the expected severity.
+The control (B01) produced nothing above \emph{info}. The three evasions E01--E03 are caught only as
+warnings: splitting a command across variables and a dependency installer such as \code{npm install} in
+\code{build()} are reported as dynamic code and as network use, which is what the design promises
+(Chapter~\ref{ch:aur}), but not as a verdict that the recipe is malicious.
+
+One sample is deliberately not scored. L01 reads a credential through a variable
+(\code{keyfile=\textasciitilde/.ssh/id\_rsa} then \code{cat "\$keyfile"}); the analyser does not track data
+through variables and says nothing. This is the limit of static reading stated in
+Chapter~\ref{ch:aur}, shown here instead of only claimed. The sandbox of E4 is what covers it.
+
+\section{E3: false alarms on real recipes}
+
+Of the 64 AUR packages installed on the author's machine, 51 have a recipe in the AUR repository
+(the others are split or debug packages and local ones). Table~\ref{tab:e3} shows the result. None was
+graded high or critical, so none would have stopped a build or asked for a second confirmation. Six
+carried a warning, all for properties of a legitimate recipe: skipped checksums on binary
+releases, a setuid file in a browser package, an install scriptlet in a font package. These are the
+cases a reviewer should see, and the report shows them; whether they are alarms or information is the
+reviewer's call. The corpus is the author's own selection (desktop and development tools) and is small;
+it supports ``the common recipe is quiet'', not a false-positive rate for the whole AUR.
+
+\input{eval/results/final/table-e3}
+
+\section{E4: confinement of a misbehaving build}
+
+The probe recipe tries what a malicious build would try, using canaries instead of anything real: an
+outside request, a planted \file{\textasciitilde/.ssh} and \file{\textasciitilde/.mozilla} in a throwaway home, a
+planted secret in the environment, and writes into the home and into \file{/tmp}. Table~\ref{tab:e4} shows
+what each way of building sees. Unsandboxed, every attempt succeeds. In the sandbox the network is
+unreachable, the home looks empty, the planted files and the secret are invisible, and a write to the home
+succeeds only into a throwaway view: the real home is unchanged afterwards. With the network allowed
+(the user's explicit choice) the request goes through and nothing else changes. The audit also flagged the
+probe's reads and write before the build, as the design intends; the build was run with the confirmation
+bypassed so that the sandbox could be measured alone.
+
+\input{eval/results/final/table-e4}
+
+This tests the build step on one kernel with one set of canaries. It does not test escapes from the
+sandbox itself, and it does not touch what a package does after it is installed as root.
+
+\section{E5: cost}
+
+Table~\ref{tab:e5} shows offline commands, each warmed once and then repeated. The audit is not a cost
+worth discussing: a few milliseconds for any recipe in the set, which is the process start. Reading the
+installed-package database makes the planning and diagnostic commands the slowest, at one to two seconds.
+All of this is local work; commands that touch mirrors or the AUR are dominated by the network and are not
+measured here. The overhead against \code{pacman} alone is not claimed, because the two do different
+work: Emrac adds a plan, a journal and a record, and none of it is free.
+
+\input{eval/results/final/table-e5}
+
+\section{What the evaluation shows}
+
+It shows that the audit finds the techniques it was written for when they are reconstructed from
+descriptions, that evaluating it found and led to the repair of four real evasions, that it stays quiet on
+a set of ordinary recipes, and that the sandbox hides what it claims to hide from a build that looks. It
+does not show that an adaptive attacker cannot get past the audit (Chapter~\ref{ch:conclusion} says it
+can), and it says nothing about the other layers against live campaigns. An independent evasion study, and
+a corpus of real malicious updates with their clean predecessors, are what would close that gap; both
+belong to someone other than the analyser's author.

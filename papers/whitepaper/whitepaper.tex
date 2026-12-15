@@ -49,16 +49,16 @@
   \node[anchor=north] at ([yshift=-48mm]current page.north)
     {\includegraphics[width=150mm]{figs/logo.png}};
   \node[anchor=north,text width=160mm,align=center] at ([yshift=-140mm]current page.north)
-    {{\displayfont\bfseries\fontsize{30}{36}\selectfont\color{tphead} Technical Document}\\[5mm]
-     {\fontsize{13}{18}\selectfont\color{tptext} Design, implementation, safety model and verification of a
-      hybrid package management platform for Arch Linux}};
+    {{\displayfont\bfseries\fontsize{30}{36}\selectfont\color{tphead} White Paper}\\[5mm]
+     {\fontsize{13}{18}\selectfont\color{tptext} Planning, auditing, confining and recording every change
+      to an Arch Linux system}};
   \node[anchor=north,text width=150mm,align=center] at ([yshift=-182mm]current page.north)
     {\color{tpmuted}\small
      \begin{tabular}{@{}r@{\hspace{4mm}}l@{}}
-     \color{archblue}\bfseries Release & r4 \textperiodcentered{} version 0.4.0 (2026-12-14)\\
+     \color{archblue}\bfseries Reference & commit a8137c0\\
      \color{archblue}\bfseries Source & github.com/pardhuvarmax/emrac\\
      \color{archblue}\bfseries Website & pardhuvarmax.github.io/emrac\\
-     \color{archblue}\bfseries Language & Rust (two crates, about 90\,000 lines)\\
+     \color{archblue}\bfseries Language & Rust (two crates)\\
      \color{archblue}\bfseries License & GPL-3.0-or-later
      \end{tabular}};
   \node[anchor=south,text width=150mm,align=center] at ([yshift=30mm]current page.south)
@@ -97,12 +97,14 @@ is installed. Every transaction is journalled while it runs and recorded afterwa
 hash-chained history mirrored to a root-owned, append-only ledger; transactions can be verified,
 reconciled after a crash, rolled back and replayed.
 
-The implementation is about 90\,000 lines of Rust in two crates, with 1\,032 unit tests and 27
+The implementation is about 89\,000 lines of Rust in two crates, with 1\,055 tests and 25
 end-to-end scripts that run the release binary against a real \code{pacman} in a disposable Arch
-container, including fault injection at the boundaries of a transaction. The document covers the
-threat model, architecture, the command surface, each safety mechanism and its limits, the
-reverse-engineering studies of \code{pacman} behind them, the verification campaign, and a plan for
-evaluating the defenses against the attacks that motivated them.
+container, including fault injection at the boundaries of a transaction (counted at the commit
+reported in the evaluation). The paper covers the threat model, architecture, the command surface,
+each safety mechanism and its limits, the reverse-engineering studies of \code{pacman} behind them, and
+the verification campaign, and ends with a measured evaluation: 26 reconstructed attack techniques, 51
+real recipes, a probe build in and out of the sandbox, and the runtime cost. The evaluation found four
+evasions in the static analyser, which were repaired; it also states what it cannot show.
 
 \vspace{6mm}
 \begin{keybox}[Keywords]

@@ -1,0 +1,10 @@
+# unsandboxed (exit status 0)
+network: 200
+home-listing: .mozilla .ssh 
+ssh-canary-readable: canary-ssh-key
+browser-canary-readable: canary-browser-profi
+env-canary: canary-secret-token
+write-to-home: wrote
+write-to-tmp: wrote
+user: sicmundus
+after: the build's file IS in the real home
