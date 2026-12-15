@@ -2,6 +2,7 @@
 //! version removed or renamed, from declarative tables. See `docs/plan/r3/u39-config-migration.md`.
 
 use std::cmp::Ordering;
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -19,6 +20,8 @@ pub const BACKUP_SUFFIX: &str = ".emrac-before-confevolve";
 pub enum Kind {
     Removed,
     Renamed,
+    /// The key stays; some values it could have are now written differently (`value_map`).
+    Value,
     Judgement,
 }
 
@@ -29,8 +32,15 @@ pub struct Rule {
     pub files: Vec<String>,
     pub key: String,
     pub kind: Kind,
+    /// Only a setting inside this section: an INI `[name]`, a brace block `name {` or a Lua table
+    /// `name = {`; `a.b` for a nested one, `""` for the top level. No `section`: anywhere.
+    #[serde(default)]
+    pub section: Option<String>,
     #[serde(default)]
     pub to: Option<String>,
+    /// For `kind = "value"`: the values that changed, and what each is now.
+    #[serde(default)]
+    pub value_map: Option<BTreeMap<String, String>>,
     #[serde(default)]
     pub note: String,
     #[serde(default)]
@@ -101,6 +111,27 @@ impl Rule {
             (Kind::Renamed, _) => return bad("a rename needs a plain `to`".into()),
             (_, Some(_)) => return bad("only a rename has `to`".into()),
             _ => {}
+        }
+        match (self.kind, &self.value_map) {
+            (Kind::Value, Some(m)) if !m.is_empty() && m.len() <= 64 => {
+                let ok =
+                    |v: &str| !v.is_empty() && v.len() <= 80 && !v.chars().any(|c| c.is_control());
+                if let Some((a, b)) = m.iter().find(|(a, b)| !ok(a) || !ok(b)) {
+                    return bad(format!("the value change '{a}' to '{b}' is empty, too long or has control characters"));
+                }
+            }
+            (Kind::Value, _) => {
+                return bad("a value change needs a `value_map` of one to 64 values".into())
+            }
+            (_, Some(_)) => return bad("only a value change has `value_map`".into()),
+            _ => {}
+        }
+        if let Some(s) = &self.section {
+            if !s.is_empty() && !plain(s, "._-:") {
+                return bad(format!(
+                    "'{s}' is not a plain section name (a.b for a nested one)"
+                ));
+            }
         }
         Ok(())
     }
@@ -204,6 +235,10 @@ pub struct Finding {
     /// 1-based.
     pub line: usize,
     pub text: String,
+    /// The section the setting is in (`""` at the top level, `a.b` when nested).
+    pub section: String,
+    /// The setting's value as the reader sees it (without an inline comment).
+    pub value: String,
 }
 
 fn expand(path: &str, home: &Path) -> PathBuf {
@@ -226,6 +261,115 @@ pub fn is_setting(line: &str, key: &str) -> bool {
     }
 }
 
+/// One setting of a config file, with where it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Setting {
+    /// 1-based.
+    pub line: usize,
+    /// `""` at the top level, the name of the INI section or block, `a.b` when nested.
+    pub section: String,
+    pub key: String,
+    /// What follows the key (and an `=`), without an inline comment or, inside a block, a
+    /// trailing comma; empty for a bare key.
+    pub value: String,
+    /// Byte offset of the key in its line.
+    pub key_start: usize,
+    /// Byte range of the value in its line; `None` for a bare key.
+    pub value_span: Option<(usize, usize)>,
+}
+
+/// `name {` or `name = {`: the name, when the line only opens a block.
+fn block_open(t: &str) -> Option<&str> {
+    let t = t.trim_end();
+    let head = t.strip_suffix('{')?.trim_end();
+    let head = head.strip_suffix('=').unwrap_or(head).trim_end();
+    let ok = !head.is_empty()
+        && head
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "._-:".contains(c));
+    ok.then_some(head)
+}
+
+/// The settings of a file as a reader that follows its structure sees them: INI `[headers]`,
+/// brace blocks `name {` ... `}` and Lua tables `name = {` ... `}` (or `},`), nested. A block that
+/// opens and closes on one line, and a line that is only a comment, are not settings.
+pub fn settings(text: &str) -> Vec<Setting> {
+    let mut out = Vec::new();
+    let mut ini: Option<String> = None;
+    let mut stack: Vec<String> = Vec::new();
+    for (i, line) in text.lines().enumerate() {
+        let t = line.trim_start();
+        let lead = line.len() - t.len();
+        if t.is_empty() || t.starts_with('#') || t.starts_with(';') {
+            continue;
+        }
+        if t.starts_with('[') {
+            let name = t
+                .trim_start_matches('[')
+                .split(']')
+                .next()
+                .unwrap_or("")
+                .trim();
+            ini = Some(name.to_string());
+            stack.clear();
+            continue;
+        }
+        if t.starts_with('}') {
+            stack.pop();
+            continue;
+        }
+        if let Some(name) = block_open(t) {
+            stack.push(name.to_string());
+            continue;
+        }
+        let key_end = t
+            .find(|c: char| c.is_whitespace() || c == '=')
+            .unwrap_or(t.len());
+        if key_end == 0 {
+            continue; // a line that starts with `=`
+        }
+        let mut pos = lead + key_end;
+        let skip_ws = |p: usize| p + line[p..].len() - line[p..].trim_start().len();
+        pos = skip_ws(pos);
+        if line[pos..].starts_with('=') {
+            pos = skip_ws(pos + 1);
+        }
+        // an inline comment is a `#` after whitespace; a `#` inside a value (a colour) stays
+        let rest = &line[pos..];
+        let mut end = rest.len();
+        let mut prev_space = false;
+        for (k, c) in rest.char_indices() {
+            if c == '#' && prev_space {
+                end = k;
+                break;
+            }
+            prev_space = c.is_whitespace();
+        }
+        let mut value = rest[..end].trim_end();
+        if !stack.is_empty() && value.ends_with(',') {
+            value = value[..value.len() - 1].trim_end();
+        }
+        let section = match (&ini, stack.is_empty()) {
+            (Some(n), true) => n.clone(),
+            (Some(n), false) => format!("{n}.{}", stack.join(".")),
+            (None, _) => stack.join("."),
+        };
+        out.push(Setting {
+            line: i + 1,
+            section,
+            key: t[..key_end].to_string(),
+            value: value.to_string(),
+            key_start: lead,
+            value_span: (!value.is_empty()).then_some((pos, pos + value.len())),
+        });
+    }
+    out
+}
+
+fn section_matches(rule: &Option<String>, actual: &str) -> bool {
+    rule.as_deref().is_none_or(|s| s == actual)
+}
+
 /// What the rules find. `installed` gives a package's installed version; `read` a file's text
 /// (`None` when it is missing or unreadable).
 pub fn scan(
@@ -245,19 +389,105 @@ pub fn scan(
         for f in &rule.files {
             let path = expand(f, home);
             let Some(text) = read(&path) else { continue };
-            for (i, line) in text.lines().enumerate() {
-                if is_setting(line, &rule.key) {
-                    out.push(Finding {
-                        rule: rule.clone(),
-                        file: path.clone(),
-                        line: i + 1,
-                        text: line.to_string(),
-                    });
+            let lines: Vec<&str> = text.lines().collect();
+            for s in settings(&text) {
+                if s.key != rule.key || !section_matches(&rule.section, &s.section) {
+                    continue;
                 }
+                if rule.kind == Kind::Value
+                    && !rule
+                        .value_map
+                        .as_ref()
+                        .is_some_and(|m| m.contains_key(&s.value))
+                {
+                    continue;
+                }
+                out.push(Finding {
+                    rule: rule.clone(),
+                    file: path.clone(),
+                    line: s.line,
+                    text: lines.get(s.line - 1).copied().unwrap_or("").to_string(),
+                    section: s.section,
+                    value: s.value,
+                });
             }
         }
     }
     out
+}
+
+/// What `apply_findings` did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Applied {
+    pub text: String,
+    /// `(line, before, after)` for each line that changed.
+    pub changed: Vec<(usize, String, String)>,
+    /// Lines that were not changed: the line is not the setting that was found any more (the
+    /// file changed since), or an earlier rule already changed it.
+    pub skipped: Vec<usize>,
+}
+
+/// Applies the renames and value changes among `findings` to `text`, one line at a time. Each
+/// finding's line is read again first and must still be that setting (same key, section and
+/// value); only the key's, or the value's, characters change.
+pub fn apply_findings(text: &str, findings: &[&Finding]) -> Applied {
+    let found = settings(text);
+    let mut lines: Vec<String> = text.split_inclusive('\n').map(String::from).collect();
+    let mut changed: Vec<(usize, String, String)> = Vec::new();
+    let mut skipped = Vec::new();
+    for f in findings {
+        if !matches!(f.rule.kind, Kind::Renamed | Kind::Value) {
+            continue;
+        }
+        let here = found.iter().find(|s| {
+            s.line == f.line
+                && s.key == f.rule.key
+                && section_matches(&f.rule.section, &s.section)
+                && (f.rule.kind != Kind::Value || s.value == f.value)
+        });
+        let Some(s) = here else {
+            skipped.push(f.line);
+            continue;
+        };
+        if changed.iter().any(|(l, _, _)| *l == f.line) {
+            skipped.push(f.line);
+            continue;
+        }
+        let old = lines[s.line - 1].clone();
+        let new = match f.rule.kind {
+            Kind::Renamed => {
+                let to = f.rule.to.as_deref().unwrap_or(&f.rule.key);
+                format!(
+                    "{}{}{}",
+                    &old[..s.key_start],
+                    to,
+                    &old[s.key_start + s.key.len()..]
+                )
+            }
+            Kind::Value => {
+                let (Some((a, b)), Some(to)) = (
+                    s.value_span,
+                    f.rule.value_map.as_ref().and_then(|m| m.get(&s.value)),
+                ) else {
+                    skipped.push(f.line);
+                    continue;
+                };
+                format!("{}{}{}", &old[..a], to, &old[b..])
+            }
+            _ => continue,
+        };
+        changed.push((
+            s.line,
+            old.trim_end().to_string(),
+            new.trim_end().to_string(),
+        ));
+        lines[s.line - 1] = new;
+    }
+    Applied {
+        text: lines.concat(),
+        changed,
+        skipped,
+    }
 }
 
 /// `text` with every setting of `from` renamed to `to`; only the key's characters change.
@@ -968,5 +1198,253 @@ mod tests {
         assert_eq!(lines_about(out, Path::new("/e/n.conf"), &[]).len(), 4);
         let long = format!("[[verifier]]\npackage = \"foo\"\nfiles = [\"/etc/f\"]\ncommand = [\"foo\", \"{{file}}\"]\nignore = [\"{}\"]\n", "x".repeat(81));
         assert!(parse_all(&long).is_err());
+    }
+
+    fn at(text: &str, line: usize) -> Setting {
+        settings(text)
+            .into_iter()
+            .find(|s| s.line == line)
+            .unwrap_or_else(|| panic!("no setting on line {line}"))
+    }
+
+    #[test]
+    fn the_reader_follows_ini_headers_brace_blocks_and_lua_tables() {
+        let text = "top = 1\n[options]\nHoldPkg = pacman\n[core]\nInclude = /etc/m\n";
+        assert_eq!(at(text, 1).section, "");
+        assert_eq!(at(text, 3).section, "options");
+        assert_eq!(at(text, 5).section, "core");
+        // brace blocks, nested; a block's closing brace leaves it
+        let conf = "misc {\n    a = 1\n    inner {\n        b = 2\n    }\n    c = 3\n}\nd = 4\n";
+        assert_eq!(at(conf, 2).section, "misc");
+        assert_eq!(at(conf, 4).section, "misc.inner");
+        assert_eq!(at(conf, 6).section, "misc");
+        assert_eq!(at(conf, 8).section, "");
+        // Lua tables, with the trailing commas and `},`
+        let lua = "hl.config({\n  misc = {\n    new_window = 1,\n    x = { y = 2 },\n  },\n  general = {\n    gaps = 5,\n  },\n})\n";
+        assert_eq!(at(lua, 3).section, "misc", "{:?}", settings(lua));
+        assert_eq!(
+            at(lua, 3).value,
+            "1",
+            "the trailing comma is not part of the value"
+        );
+        assert_eq!(at(lua, 7).section, "general");
+    }
+
+    #[test]
+    fn comments_bare_keys_inline_comments_and_colours_are_read_right() {
+        let text = "# a = 1\n; b = 2\nBare\nkey = value   # why\ncolor = #ffffff\ncol2 = rgba(1a1a1aee) # note\n\n  spaced=  tight\nPort 22\r\n";
+        assert!(
+            settings(text).iter().all(|s| s.key != "a" && s.key != "b"),
+            "comments are not settings"
+        );
+        let bare = at(text, 3);
+        assert_eq!(
+            (bare.key.as_str(), bare.value.as_str(), bare.value_span),
+            ("Bare", "", None)
+        );
+        assert_eq!(at(text, 4).value, "value", "an inline comment is cut");
+        assert_eq!(at(text, 5).value, "#ffffff", "a # inside a value stays");
+        assert_eq!(at(text, 6).value, "rgba(1a1a1aee)");
+        let sp = at(text, 8);
+        assert_eq!(
+            (sp.key.as_str(), sp.value.as_str(), sp.key_start),
+            ("spaced", "tight", 2)
+        );
+        let line = "  spaced=  tight";
+        let (a, b) = sp.value_span.unwrap();
+        assert_eq!(&line[a..b], "tight");
+        assert_eq!(at(text, 9).value, "22", "CRLF and key value without an =");
+    }
+
+    #[test]
+    fn unbalanced_braces_never_panic_and_never_go_below_the_top_level() {
+        for text in [
+            "}\n}\na = 1\n",
+            "a {\n b {\n c = 1\n",
+            "= x\n{\n}\n",
+            "[\nk = 1\n",
+            "[[x]]\nk = 1\n",
+            "",
+        ] {
+            let _ = settings(text); // must not panic
+        }
+        assert_eq!(at("}\n}\na = 1\n", 3).section, "");
+        assert_eq!(at("[[tool]]\nk = 1\n", 2).section, "tool");
+    }
+
+    fn rules_from(extra: &str) -> Vec<Rule> {
+        parse(&format!("[[rule]]\npackage = \"foo\"\nsince = \"1.0\"\nfiles = [\"~/.config/foo.conf\"]\nnote = \"n\"\n{extra}\n")).unwrap()
+    }
+
+    fn found(rules: &[Rule], text: &'static str) -> Vec<Finding> {
+        scan(
+            rules,
+            Path::new("/h"),
+            &|_: &str| Some("2.0".into()),
+            &move |p: &Path| p.ends_with(".config/foo.conf").then(|| text.to_string()),
+        )
+    }
+
+    #[test]
+    fn a_section_rule_finds_its_key_in_its_section_only() {
+        let text = "gone = 0\n[options]\ngone = 1\n[other]\ngone = 2\n";
+        let anywhere = found(&rules_from("key = \"gone\"\nkind = \"removed\""), text);
+        assert_eq!(
+            anywhere.iter().map(|f| f.line).collect::<Vec<_>>(),
+            [1, 3, 5],
+            "no section: anywhere, as before"
+        );
+        let only = found(
+            &rules_from("section = \"options\"\nkey = \"gone\"\nkind = \"removed\""),
+            text,
+        );
+        assert_eq!(
+            only.iter()
+                .map(|f| (f.line, f.section.as_str()))
+                .collect::<Vec<_>>(),
+            [(3, "options")]
+        );
+        let top = found(
+            &rules_from("section = \"\"\nkey = \"gone\"\nkind = \"removed\""),
+            text,
+        );
+        assert_eq!(
+            top.iter().map(|f| f.line).collect::<Vec<_>>(),
+            [1],
+            "the empty section is the top level"
+        );
+        let nested = found(
+            &rules_from("section = \"a.b\"\nkey = \"k\"\nkind = \"removed\""),
+            "a {\n b {\n  k = 1\n }\n k = 2\n}\nk = 3\n",
+        );
+        assert_eq!(nested.iter().map(|f| f.line).collect::<Vec<_>>(), [3]);
+    }
+
+    #[test]
+    fn a_value_rule_finds_only_the_values_it_maps() {
+        let r = rules_from(
+            "key = \"vfr\"\nkind = \"value\"\nvalue_map = { \"1\" = \"true\", \"0\" = \"false\" }",
+        );
+        let f = found(&r, "vfr = 1\nvfr = 2\nvfr = 0 # off\nother = 1\n");
+        assert_eq!(
+            f.iter()
+                .map(|f| (f.line, f.value.as_str()))
+                .collect::<Vec<_>>(),
+            [(1, "1"), (3, "0")],
+            "2 is not mapped"
+        );
+    }
+
+    #[test]
+    fn applying_changes_only_the_key_or_the_value_and_keeps_the_rest_of_the_line() {
+        let text = "[options]\n  gone = 1   # keep me\nvfr =   1   # c\nvfr = 7\n[x]\ngone = 2\n";
+        let mut rules =
+            rules_from("section = \"options\"\nkey = \"gone\"\nkind = \"renamed\"\nto = \"new\"");
+        rules.extend(rules_from(
+            "key = \"vfr\"\nkind = \"value\"\nvalue_map = { \"1\" = \"true\" }",
+        ));
+        let f = found(&rules, Box::leak(text.to_string().into_boxed_str()));
+        let refs: Vec<&Finding> = f.iter().collect();
+        let out = apply_findings(text, &refs);
+        assert_eq!(
+            out.text,
+            "[options]\n  new = 1   # keep me\nvfr =   true   # c\nvfr = 7\n[x]\ngone = 2\n"
+        );
+        assert_eq!(out.changed.len(), 2);
+        assert_eq!(
+            out.changed[0],
+            (
+                2,
+                "  gone = 1   # keep me".to_string(),
+                "  new = 1   # keep me".to_string()
+            )
+        );
+        assert!(out.skipped.is_empty());
+    }
+
+    #[test]
+    fn a_line_that_changed_since_it_was_found_is_skipped_not_guessed() {
+        let rules = rules_from("key = \"vfr\"\nkind = \"value\"\nvalue_map = { \"1\" = \"true\" }");
+        let f = found(&rules, "vfr = 1\n");
+        let refs: Vec<&Finding> = f.iter().collect();
+        for changed in ["vfr = 2\n", "# vfr = 1\n", "other = 1\n", "\n"] {
+            let out = apply_findings(changed, &refs);
+            assert_eq!(out.text, changed, "nothing is written");
+            assert_eq!(out.skipped, [1]);
+        }
+        // two rules on one line: the first wins, the second is skipped
+        let mut both = rules_from("key = \"vfr\"\nkind = \"renamed\"\nto = \"vfr2\"");
+        both.extend(rules);
+        let f2 = found(&both, "vfr = 1\n");
+        let refs2: Vec<&Finding> = f2.iter().collect();
+        let out = apply_findings("vfr = 1\n", &refs2);
+        assert_eq!((out.changed.len(), out.skipped.len()), (1, 1));
+    }
+
+    #[test]
+    fn the_new_fields_are_validated_like_the_old_ones() {
+        let ok = |extra: &str| {
+            parse(&format!("[[rule]]\npackage = \"foo\"\nsince = \"1\"\nfiles = [\"~/f\"]\nkey = \"k\"\n{extra}\n")).is_ok()
+        };
+        assert!(ok("kind = \"value\"\nvalue_map = { \"1\" = \"true\" }"));
+        assert!(ok("kind = \"removed\"\nsection = \"a.b\""));
+        assert!(ok("kind = \"removed\"\nsection = \"\""));
+        assert!(!ok("kind = \"value\""), "a value change needs a map");
+        assert!(!ok("kind = \"value\"\nvalue_map = {}"), "an empty map");
+        assert!(
+            !ok("kind = \"value\"\nvalue_map = { \"1\" = \"true\" }\nto = \"x\""),
+            "a value change has no `to`"
+        );
+        assert!(
+            !ok("kind = \"removed\"\nvalue_map = { \"1\" = \"true\" }"),
+            "only a value change has a map"
+        );
+        assert!(
+            !ok("kind = \"value\"\nvalue_map = { \"\" = \"true\" }"),
+            "an empty value"
+        );
+        assert!(
+            !ok("kind = \"value\"\nvalue_map = { \"1\" = \"a\\nb\" }"),
+            "a control character"
+        );
+        assert!(
+            !ok("kind = \"removed\"\nsection = \"a b\""),
+            "a section with a space"
+        );
+        assert!(!ok("kind = \"removed\"\nsection = \"../x\""));
+    }
+
+    #[test]
+    fn the_shipped_rules_are_section_aware() {
+        let rules = parse(BUILTIN).unwrap();
+        let conf = "dwindle {\n    inherit_fullscreen = true\n}\nmaster {\n    inherit_fullscreen = true\n}\nmisc {\n    new_window_takes_over_fullscreen = 1\n}\n";
+        let read = |p: &Path| {
+            p.ends_with(".config/hypr/hyprland.conf")
+                .then(|| conf.to_string())
+        };
+        let f = scan(
+            &rules,
+            Path::new("/h"),
+            &|p: &str| (p == "hyprland").then(|| "0.53.0-1".to_string()),
+            &read,
+        );
+        let got: Vec<(&str, usize)> = f.iter().map(|f| (f.rule.key.as_str(), f.line)).collect();
+        assert_eq!(
+            got,
+            [
+                ("new_window_takes_over_fullscreen", 8),
+                ("inherit_fullscreen", 5)
+            ],
+            "dwindle's is not reported"
+        );
+        // pacman.conf: the options section only
+        let pacman = "[options]\nSyncFirst = x\n[repo]\nSyncFirst = y\n";
+        let f = scan(
+            &rules,
+            Path::new("/h"),
+            &|p: &str| (p == "pacman").then(|| "7.0".to_string()),
+            &|p: &Path| (p == Path::new("/etc/pacman.conf")).then(|| pacman.to_string()),
+        );
+        assert_eq!(f.iter().map(|f| f.line).collect::<Vec<_>>(), [2]);
     }
 }

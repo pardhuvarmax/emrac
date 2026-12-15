@@ -2224,3 +2224,65 @@ fn confevolve_revert_refuses_when_the_file_was_edited_since_and_the_log_lists_ch
     assert_eq!(std::fs::read_to_string(&conf).unwrap(), "oldname = 1\n");
     assert!(stdout(&home.run(&["confevolve", "--log"])).contains("ce-2"));
 }
+
+#[test]
+fn confevolve_rules_can_name_a_section_and_change_a_value_and_only_those_lines_are_rewritten() {
+    let home = Home::new("confsections");
+    let dir = home.0.join(".config/emrac/migrations");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("s.toml"),
+        "[[rule]]\npackage = \"pacman\"\nsince = \"6.0.0\"\nfiles = [\"~/s.conf\"]\nsection = \"general\"\nkey = \"oldname\"\nkind = \"renamed\"\nto = \"newname\"\nnote = \"n\"\n\n\
+         [[rule]]\npackage = \"pacman\"\nsince = \"6.0.0\"\nfiles = [\"~/s.conf\"]\nkey = \"vfr\"\nkind = \"value\"\nvalue_map = { \"1\" = \"true\" }\nnote = \"n\"\n",
+    )
+    .unwrap();
+    let conf = home.0.join("s.conf");
+    let original = "general {\n    oldname = 5   # keep\n}\nother {\n    oldname = 9\n    vfr = 1\n    vfr = 7\n}\n";
+    std::fs::write(&conf, original).unwrap();
+    let c = conf.to_str().unwrap();
+    // detection: the renamed key in its section, the mapped value, nothing for the others
+    let out = home.run(&["confevolve"]);
+    let said = stdout(&out);
+    assert!(
+        said.contains("s.conf:2") && said.contains("s.conf:6"),
+        "{said}"
+    );
+    assert!(
+        !said.contains("s.conf:5") && !said.contains("s.conf:7"),
+        "{said}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&conf).unwrap(),
+        original,
+        "detecting changes nothing"
+    );
+    // applying changes exactly those two lines
+    assert_eq!(
+        home.run(&["confevolve", "--apply", "--yes"]).status.code(),
+        Some(0)
+    );
+    assert_eq!(
+        std::fs::read_to_string(&conf).unwrap(),
+        "general {\n    newname = 5   # keep\n}\nother {\n    oldname = 9\n    vfr = true\n    vfr = 7\n}\n"
+    );
+    let json = stdout(&home.run(&["confevolve", "--log", "--json"]));
+    assert!(
+        json.contains("vfr: 1 -> true") && json.contains("oldname"),
+        "{json}"
+    );
+    // reverting restores the original
+    assert_eq!(
+        home.run(&["confevolve", "--revert", c]).status.code(),
+        Some(0)
+    );
+    assert_eq!(std::fs::read_to_string(&conf).unwrap(), original);
+    // a value rule without a map is a table error that names its file
+    std::fs::write(dir.join("bad.toml"), "[[rule]]\npackage = \"pacman\"\nsince = \"1\"\nfiles = [\"~/f\"]\nkey = \"k\"\nkind = \"value\"\n").unwrap();
+    let out = home.run(&["confevolve"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        stderr(&out).contains("bad.toml") && stderr(&out).contains("value_map"),
+        "{}",
+        stderr(&out)
+    );
+}

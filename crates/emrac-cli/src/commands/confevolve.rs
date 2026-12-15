@@ -137,8 +137,10 @@ pub fn run(sources: &Sources, o: Options) -> Result<()> {
                 serde_json::json!({
                     "package": f.rule.package, "since": f.rule.since, "file": f.file,
                     "line": f.line, "text": defang(&f.text), "key": f.rule.key,
+                    "section": f.section, "value": defang(&f.value),
                     "kind": format!("{:?}", f.rule.kind).to_lowercase(),
-                    "to": f.rule.to, "note": defang(&f.rule.note), "link": f.rule.link,
+                    "to": f.rule.to, "to_value": new_value(f).map(|v| defang(&v)),
+                    "note": defang(&f.rule.note), "link": f.rule.link,
                 })
             })
             .chain(checks.iter().flat_map(|c| {
@@ -197,6 +199,13 @@ pub fn run(sources: &Sources, o: Options) -> Result<()> {
         let what = match f.rule.kind {
             Kind::Removed => "removed".to_string(),
             Kind::Renamed => format!("renamed to {}", f.rule.to.as_deref().unwrap_or("?")),
+            Kind::Value => format!(
+                "is now written {} where it was {}",
+                new_value(f)
+                    .map(|v| defang(&v))
+                    .unwrap_or_else(|| "?".into()),
+                defang(&f.value)
+            ),
             Kind::Judgement => "changed".to_string(),
         };
         println!(
@@ -205,8 +214,13 @@ pub fn run(sources: &Sources, o: Options) -> Result<()> {
             f.line,
             st.paint(Role::Warn, &defang(&f.text))
         );
+        let place = if f.section.is_empty() {
+            String::new()
+        } else {
+            format!(" (in {})", defang(&f.section))
+        };
         println!(
-            "    {} {what} in {} {}: {}",
+            "    {}{place} {what} in {} {}: {}",
             st.paint(Role::Package, &f.rule.key),
             f.rule.package,
             st.paint(Role::Version, &f.rule.since),
@@ -218,11 +232,11 @@ pub fn run(sources: &Sources, o: Options) -> Result<()> {
     }
     let mechanical: Vec<&Finding> = found
         .iter()
-        .filter(|f| f.rule.kind == Kind::Renamed)
+        .filter(|f| matches!(f.rule.kind, Kind::Renamed | Kind::Value))
         .collect();
     if !apply {
         println!(
-            "\n{} finding(s), {} of them mechanical renames. Nothing was changed; `emrac confevolve --apply` rewrites the renames.",
+            "\n{} finding(s), {} of them mechanical (a rename or a value written differently). Nothing was changed; `emrac confevolve --apply` rewrites those.",
             found.len(),
             mechanical.len()
         );
@@ -232,9 +246,10 @@ pub fn run(sources: &Sources, o: Options) -> Result<()> {
 }
 
 fn rewrite(mechanical: &[&Finding], log: &Path, yes: bool) -> Result<()> {
+    let st = Style::stdout();
     if mechanical.is_empty() {
         println!(
-            "\nNothing to rewrite: removals and changes that need judgement are never rewritten."
+            "\nNothing to rewrite: removals and changes that need judgement are never rewritten; only renames and value changes are."
         );
         return Ok(());
     }
@@ -251,22 +266,43 @@ fn rewrite(mechanical: &[&Finding], log: &Path, yes: bool) -> Result<()> {
             );
             continue;
         }
-        let mut text = fs::read_to_string(file)
+        let text = fs::read_to_string(file)
             .map_err(|e| Error::Confevolve(format!("{}: {e}", file.display())))?;
+        let applied = confevolve::apply_findings(&text, &items);
         println!("\n{}:", file.display());
-        for f in &items {
-            println!("  line {}: {}", f.line, defang(&f.text));
+        for (line, before, after) in &applied.changed {
+            println!("  line {line}:");
+            println!("    {} {}", st.paint(Role::Removed, "-"), defang(before));
+            println!("    {} {}", st.paint(Role::Added, "+"), defang(after));
         }
-        for f in &items {
-            let to = f.rule.to.as_deref().unwrap_or(&f.rule.key);
-            text = confevolve::rename_key(&text, &f.rule.key, to).0;
+        for line in &applied.skipped {
+            println!(
+                "  line {line}: {} is not the setting that was found any more (the file changed, or another rule changed that line); left alone.",
+                st.paint(Role::Warn, "skipped:")
+            );
+        }
+        if applied.changed.is_empty() {
+            println!("Nothing to write.");
+            continue;
         }
         if !yes && !prompt::confirm("Rewrite it (a copy is kept)?") {
             println!("Left alone.");
             continue;
         }
-        let keys: Vec<String> = items.iter().map(|f| f.rule.key.clone()).collect();
-        confevolve::rewrite(file, &text, &keys, log, unix_now())?;
+        let keys: Vec<String> = items
+            .iter()
+            .filter(|f| applied.changed.iter().any(|(l, _, _)| *l == f.line))
+            .map(|f| match f.rule.kind {
+                Kind::Value => format!(
+                    "{}: {} -> {}",
+                    f.rule.key,
+                    f.value,
+                    new_value(f).unwrap_or_default()
+                ),
+                _ => f.rule.key.clone(),
+            })
+            .collect();
+        confevolve::rewrite(file, &applied.text, &keys, log, unix_now())?;
         println!(
             "Rewritten. The copy is {}; `emrac confevolve --revert {}` puts it back.",
             confevolve::backup_path(file).display(),
@@ -274,4 +310,9 @@ fn rewrite(mechanical: &[&Finding], log: &Path, yes: bool) -> Result<()> {
         );
     }
     Ok(())
+}
+
+/// What a value rule says the finding's value is now.
+fn new_value(f: &Finding) -> Option<String> {
+    f.rule.value_map.as_ref()?.get(&f.value).cloned()
 }

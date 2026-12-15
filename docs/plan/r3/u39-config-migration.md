@@ -77,7 +77,7 @@ Rules and verifiers keep the earlier limits: declarative, validated strictly, no
 - A parser per format beyond `key = value` lines (TOML, nginx blocks). A JSONC reader for Waybar is
   left out on purpose: no Waybar breaking change has been confirmed from its own notes, so a reader
   would have nothing to read. The upstream watcher is where one would show up first.
-- Section-aware rules, and value changes (`old = true` becoming `[new] enabled = true`).
+- Section-aware rules and value changes (done in u7); moving a setting to another section (`old = true` becoming `[new] enabled = true`).
 - Rewrites in the pacman transaction history for `undo`: they have their own log and a guarded
   `--revert`, as `pacnew` does.
 - Publishing the signed feed: it needs the maintainer's signing key (`dev/feed.sh sign`).

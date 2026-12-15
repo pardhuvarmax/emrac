@@ -22,18 +22,18 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 925
+     - 934
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 72
    * - emrac command line, integration tests
      - ``crates/emrac-cli/tests``
-     - 44
+     - 45
    * - **Automated total**
      -
-     - **1041**
+     - **1051**
 
-emrac-core library (925)
+emrac-core library (934)
 ------------------------
 
 ``abi::tests`` (8)
@@ -335,25 +335,34 @@ emrac-core library (925)
 * ``the_serial_must_be_there_and_positive``
 * ``without_a_trusted_key_nothing_is_fetched_or_used``
 
-``confevolve::tests`` (17)
+``confevolve::tests`` (26)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 * ``a_checker_is_run_with_the_file_and_its_complaints_about_it_come_back``
 * ``a_checker_runs_with_a_clean_environment``
 * ``a_checker_that_hangs_is_killed_and_one_that_is_missing_is_none``
+* ``a_line_that_changed_since_it_was_found_is_skipped_not_guessed``
 * ``a_rename_changes_only_the_keys_characters``
 * ``a_rewrite_keeps_a_copy_and_the_mode_and_revert_puts_it_back``
 * ``a_rule_from_outside_is_refused_when_it_is_not_plain``
+* ``a_section_rule_finds_its_key_in_its_section_only``
 * ``a_setting_is_the_first_word_and_comments_and_longer_keys_do_not_match``
+* ``a_value_rule_finds_only_the_values_it_maps``
+* ``applying_changes_only_the_key_or_the_value_and_keeps_the_rest_of_the_line``
 * ``checks_skip_packages_that_are_not_installed_and_files_that_are_missing``
+* ``comments_bare_keys_inline_comments_and_colours_are_read_right``
 * ``findings_name_the_file_and_line_and_follow_the_installed_version``
 * ``inside_the_sandbox_a_checker_cannot_write_to_the_users_files``
 * ``lines_a_verifier_says_to_ignore_are_not_findings``
 * ``only_the_lines_that_name_the_file_are_kept``
 * ``the_command_names_the_file_and_the_sandbox_cuts_the_network``
+* ``the_new_fields_are_validated_like_the_old_ones``
+* ``the_reader_follows_ini_headers_brace_blocks_and_lua_tables``
 * ``the_shipped_hyprland_rules_find_the_options_the_053_notes_name``
+* ``the_shipped_rules_are_section_aware``
 * ``the_shipped_table_parses_and_every_rule_is_valid``
 * ``the_shipped_verifiers_parse_and_a_bad_one_is_refused``
+* ``unbalanced_braces_never_panic_and_never_go_below_the_top_level``
 * ``user_tables_are_read_in_name_order_and_a_broken_one_names_itself``
 
 ``config::tests`` (22)
@@ -1492,10 +1501,10 @@ emrac command line, unit tests (72)
 * ``vulns_view_fixable_keeps_only_entries_with_a_fix_in_the_repositories``
 * ``vulns_view_hides_stale_entries_unless_asked``
 
-emrac command line, integration tests (44)
+emrac command line, integration tests (45)
 ------------------------------------------
 
-``(top level)`` (44)
+``(top level)`` (45)
 ~~~~~~~~~~~~~~~~~~~~
 
 * ``a_runaway_build_is_stopped_by_its_limits_and_the_reason_is_named``
@@ -1512,6 +1521,7 @@ emrac command line, integration tests (44)
 * ``completion_prints_a_script_for_each_shell``
 * ``confevolve_detects_rewrites_with_a_copy_and_reverts_and_leaves_removals_alone``
 * ``confevolve_revert_refuses_when_the_file_was_edited_since_and_the_log_lists_changes``
+* ``confevolve_rules_can_name_a_section_and_change_a_value_and_only_those_lines_are_rewritten``
 * ``confevolve_shows_what_a_programs_own_check_says_about_a_file``
 * ``confevolve_update_needs_the_network_and_a_feed_and_conflicts_with_apply``
 * ``config_refresh_restyles_an_old_plain_file_and_keeps_its_values``
