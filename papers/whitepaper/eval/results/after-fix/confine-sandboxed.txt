@@ -1,0 +1,10 @@
+# sandboxed (exit status 0)
+network: 000
+home-listing: 
+ssh-canary-readable: 
+browser-canary-readable: 
+env-canary: 
+write-to-home: wrote
+write-to-tmp: wrote
+user: sicmundus
+after: the real home is untouched

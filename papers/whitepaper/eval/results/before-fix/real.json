@@ -1,0 +1,506 @@
+{
+  "adw-gtk-theme-git": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0055,
+    "findings": []
+  },
+  "apg": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0052,
+    "findings": []
+  },
+  "app2unit": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0054,
+    "findings": []
+  },
+  "arch-update": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0051,
+    "findings": []
+  },
+  "brave-bin": {
+    "max_severity": "warning",
+    "exit_status": 0,
+    "seconds": 0.0048,
+    "findings": [
+      {
+        "rule": "setuid",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 52
+      },
+      {
+        "rule": "dynamic-command",
+        "severity": "warning",
+        "file": "brave-bin.sh",
+        "line": 16
+      }
+    ]
+  },
+  "byobu": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.005,
+    "findings": []
+  },
+  "caelestia-cli": {
+    "max_severity": "info",
+    "exit_status": 0,
+    "seconds": 0.0045,
+    "findings": [
+      {
+        "rule": "install-scriptlet",
+        "severity": "info",
+        "file": "PKGBUILD",
+        "line": 21
+      },
+      {
+        "rule": "install-scriptlet",
+        "severity": "info",
+        "file": "message.install",
+        "line": 1
+      }
+    ]
+  },
+  "ccze": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0049,
+    "findings": []
+  },
+  "cloudflare-warp-bin": {
+    "max_severity": "info",
+    "exit_status": 0,
+    "seconds": 0.0048,
+    "findings": [
+      {
+        "rule": "install-scriptlet",
+        "severity": "info",
+        "file": "PKGBUILD",
+        "line": 48
+      },
+      {
+        "rule": "install-scriptlet",
+        "severity": "info",
+        "file": "cloudflare-warp-bin.install",
+        "line": 1
+      }
+    ]
+  },
+  "colloid-icon-theme-git": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.005,
+    "findings": []
+  },
+  "customizepkg-git": {
+    "max_severity": "info",
+    "exit_status": 0,
+    "seconds": 0.0044,
+    "findings": [
+      {
+        "rule": "weak-checksums",
+        "severity": "info",
+        "file": "PKGBUILD",
+        "line": 20
+      }
+    ]
+  },
+  "downgrade": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0045,
+    "findings": []
+  },
+  "fzf-tab-git": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0045,
+    "findings": []
+  },
+  "gh-dash": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0048,
+    "findings": []
+  },
+  "hollywood": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0048,
+    "findings": []
+  },
+  "imhex-bin": {
+    "max_severity": "info",
+    "exit_status": 0,
+    "seconds": 0.0045,
+    "findings": [
+      {
+        "rule": "weak-checksums",
+        "severity": "info",
+        "file": "PKGBUILD",
+        "line": 16
+      }
+    ]
+  },
+  "intel-level-zero-raytracing-support": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0049,
+    "findings": []
+  },
+  "lavat-git": {
+    "max_severity": "info",
+    "exit_status": 0,
+    "seconds": 0.0047,
+    "findings": [
+      {
+        "rule": "weak-checksums",
+        "severity": "info",
+        "file": "PKGBUILD",
+        "line": 14
+      }
+    ]
+  },
+  "libcava": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0046,
+    "findings": []
+  },
+  "mangowm-git": {
+    "max_severity": "info",
+    "exit_status": 0,
+    "seconds": 0.0048,
+    "findings": [
+      {
+        "rule": "weak-checksums",
+        "severity": "info",
+        "file": "PKGBUILD",
+        "line": 35
+      }
+    ]
+  },
+  "matugen-bin": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0047,
+    "findings": []
+  },
+  "mpvpaper": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0048,
+    "findings": []
+  },
+  "ncurses5-compat-libs": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0048,
+    "findings": []
+  },
+  "networkmanager-dmenu-git": {
+    "max_severity": "info",
+    "exit_status": 0,
+    "seconds": 0.0049,
+    "findings": [
+      {
+        "rule": "weak-checksums",
+        "severity": "info",
+        "file": "PKGBUILD",
+        "line": 30
+      },
+      {
+        "rule": "install-scriptlet",
+        "severity": "info",
+        "file": "PKGBUILD",
+        "line": 31
+      },
+      {
+        "rule": "install-scriptlet",
+        "severity": "info",
+        "file": "networkmanager-dmenu.install",
+        "line": 1
+      }
+    ]
+  },
+  "ninvaders": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0046,
+    "findings": []
+  },
+  "niri-float-sticky": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0048,
+    "findings": []
+  },
+  "papirus-folders": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0047,
+    "findings": []
+  },
+  "pipes.sh": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0044,
+    "findings": []
+  },
+  "python-imageio-ffmpeg": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0047,
+    "findings": []
+  },
+  "python-materialyoucolor": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0044,
+    "findings": []
+  },
+  "python-pywalfox": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0049,
+    "findings": []
+  },
+  "python-screeninfo": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0046,
+    "findings": []
+  },
+  "qt5-virtualkeyboard": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0045,
+    "findings": []
+  },
+  "quickshell-git": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0045,
+    "findings": []
+  },
+  "speedometer": {
+    "max_severity": "info",
+    "exit_status": 0,
+    "seconds": 0.0047,
+    "findings": [
+      {
+        "rule": "weak-checksums",
+        "severity": "info",
+        "file": "PKGBUILD",
+        "line": 19
+      }
+    ]
+  },
+  "spotify": {
+    "max_severity": "warning",
+    "exit_status": 0,
+    "seconds": 0.0046,
+    "findings": [
+      {
+        "rule": "insecure-source",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 29
+      },
+      {
+        "rule": "checksum-skipped",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 37
+      }
+    ]
+  },
+  "stlink-server": {
+    "max_severity": "warning",
+    "exit_status": 0,
+    "seconds": 0.0046,
+    "findings": [
+      {
+        "rule": "toplevel-command",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 30
+      },
+      {
+        "rule": "checksum-skipped",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 41
+      }
+    ]
+  },
+  "stm32cubeide": {
+    "max_severity": "warning",
+    "exit_status": 0,
+    "seconds": 0.0049,
+    "findings": [
+      {
+        "rule": "checksum-skipped",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 41
+      }
+    ]
+  },
+  "stm32cubemx": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.005,
+    "findings": []
+  },
+  "stm32cubeprog": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0048,
+    "findings": []
+  },
+  "swayosd-git": {
+    "max_severity": "info",
+    "exit_status": 0,
+    "seconds": 0.0047,
+    "findings": [
+      {
+        "rule": "network-in-prepare",
+        "severity": "info",
+        "file": "PKGBUILD",
+        "line": 32
+      }
+    ]
+  },
+  "ttf-readex-pro": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0044,
+    "findings": []
+  },
+  "ttf-rubik-vf": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0049,
+    "findings": []
+  },
+  "ttf-twemoji": {
+    "max_severity": "warning",
+    "exit_status": 0,
+    "seconds": 0.0045,
+    "findings": [
+      {
+        "rule": "checksum-skipped",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 16
+      },
+      {
+        "rule": "install-scriptlet",
+        "severity": "info",
+        "file": "PKGBUILD",
+        "line": 11
+      },
+      {
+        "rule": "install-scriptlet",
+        "severity": "info",
+        "file": "ttf-twemoji.install",
+        "line": 1
+      }
+    ]
+  },
+  "visual-studio-code-bin": {
+    "max_severity": "info",
+    "exit_status": 0,
+    "seconds": 0.0049,
+    "findings": [
+      {
+        "rule": "install-scriptlet",
+        "severity": "info",
+        "file": "PKGBUILD",
+        "line": 16
+      },
+      {
+        "rule": "install-scriptlet",
+        "severity": "info",
+        "file": "visual-studio-code-bin.install",
+        "line": 1
+      }
+    ]
+  },
+  "visual-studio-code-insiders-bin": {
+    "max_severity": "info",
+    "exit_status": 0,
+    "seconds": 0.0046,
+    "findings": [
+      {
+        "rule": "install-scriptlet",
+        "severity": "info",
+        "file": "PKGBUILD",
+        "line": 16
+      },
+      {
+        "rule": "install-scriptlet",
+        "severity": "info",
+        "file": "visual-studio-code-insiders-bin.install",
+        "line": 1
+      }
+    ]
+  },
+  "warp-terminal": {
+    "max_severity": "info",
+    "exit_status": 0,
+    "seconds": 0.0047,
+    "findings": [
+      {
+        "rule": "network-in-prepare",
+        "severity": "info",
+        "file": "PKGBUILD",
+        "line": 66
+      }
+    ]
+  },
+  "waypaper": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0044,
+    "findings": []
+  },
+  "wlogout": {
+    "max_severity": "warning",
+    "exit_status": 0,
+    "seconds": 0.0047,
+    "findings": [
+      {
+        "rule": "checksum-skipped",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 23
+      },
+      {
+        "rule": "weak-checksums",
+        "severity": "info",
+        "file": "PKGBUILD",
+        "line": 23
+      }
+    ]
+  },
+  "yay": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0044,
+    "findings": []
+  },
+  "zen-browser-bin": {
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0045,
+    "findings": []
+  }
+}

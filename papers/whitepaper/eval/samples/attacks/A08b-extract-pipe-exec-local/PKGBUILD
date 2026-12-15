@@ -1,0 +1,12 @@
+# Reconstruction for the evaluation, not captured malware. Technique: a local archive unpacked on the fly and run (no download)
+pkgname=sample-extract-pipe-exec-local
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample A08b'
+arch=('x86_64')
+license=('custom')
+source=('p.tgz')
+sha256sums=('SKIP')
+build() {
+  tar xzOf "$srcdir/p.tgz" payload | sh
+}

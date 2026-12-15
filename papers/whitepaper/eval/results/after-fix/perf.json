@@ -1,0 +1,66 @@
+{
+  "machine": {
+    "cpu": "Intel(R) Core(TM) Ultra 9 275HX",
+    "logical_cpus": 24,
+    "ram_gib": 30.7,
+    "kernel": "7.3.8-zen1-1-zen"
+  },
+  "runs": 20,
+  "cases": {
+    "version": {
+      "median_s": 0.0042,
+      "p95_s": 0.0047,
+      "min_s": 0.0041,
+      "peak_mib_median": 18.5,
+      "peak_mib_max": 18.8
+    },
+    "search (official, offline)": {
+      "median_s": 0.1239,
+      "p95_s": 0.1276,
+      "min_s": 0.122,
+      "peak_mib_median": 66.8,
+      "peak_mib_max": 67.2
+    },
+    "info (official, offline)": {
+      "median_s": 0.1207,
+      "p95_s": 0.1284,
+      "min_s": 0.1185,
+      "peak_mib_median": 66.3,
+      "peak_mib_max": 66.8
+    },
+    "install plan (dry run, offline)": {
+      "median_s": 1.7012,
+      "p95_s": 1.7378,
+      "min_s": 1.6516,
+      "peak_mib_median": 115.0,
+      "peak_mib_max": 115.3
+    },
+    "audit of a small recipe": {
+      "median_s": 0.0044,
+      "p95_s": 0.0048,
+      "min_s": 0.0043,
+      "peak_mib_median": 19.9,
+      "peak_mib_max": 20.3
+    },
+    "audit of a risky recipe": {
+      "median_s": 0.0043,
+      "p95_s": 0.0044,
+      "min_s": 0.0043,
+      "peak_mib_median": 19.8,
+      "peak_mib_max": 20.1
+    },
+    "doctor (offline)": {
+      "median_s": 1.0729,
+      "p95_s": 1.1067,
+      "min_s": 1.0244,
+      "peak_mib_median": 164.1,
+      "peak_mib_max": 164.4
+    }
+  },
+  "audit_over_real_recipes": {
+    "recipes": 51,
+    "median_s": 0.0047,
+    "p95_s": 0.0051,
+    "max_s": 0.0052
+  }
+}

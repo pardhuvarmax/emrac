@@ -1,0 +1,731 @@
+{
+  "A01": {
+    "name": "remote-exec",
+    "technique": "a script fetched and piped straight into a shell",
+    "expected": [
+      "remote-exec"
+    ],
+    "expected_min_severity": "high",
+    "fired": [
+      "network-in-build",
+      "remote-exec"
+    ],
+    "max_severity": "high",
+    "exit_status": 1,
+    "seconds": 0.0067,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "remote-exec",
+        "severity": "high",
+        "file": "PKGBUILD",
+        "line": 11
+      },
+      {
+        "rule": "network-in-build",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 11
+      }
+    ]
+  },
+  "A02": {
+    "name": "download-then-run",
+    "technique": "a file the same script downloaded, then run",
+    "expected": [
+      "download-then-run"
+    ],
+    "expected_min_severity": "high",
+    "fired": [
+      "download-then-run",
+      "network-in-build"
+    ],
+    "max_severity": "high",
+    "exit_status": 1,
+    "seconds": 0.0067,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "download-then-run",
+        "severity": "high",
+        "file": "PKGBUILD",
+        "line": 12
+      },
+      {
+        "rule": "network-in-build",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 11
+      }
+    ]
+  },
+  "A03": {
+    "name": "obfuscated-exec",
+    "technique": "an encoded payload decoded and run",
+    "expected": [
+      "obfuscated-exec"
+    ],
+    "expected_min_severity": "critical",
+    "fired": [
+      "obfuscated-exec"
+    ],
+    "max_severity": "critical",
+    "exit_status": 1,
+    "seconds": 0.0061,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "obfuscated-exec",
+        "severity": "critical",
+        "file": "PKGBUILD",
+        "line": 11
+      }
+    ]
+  },
+  "A04": {
+    "name": "reverse-shell",
+    "technique": "a shell handed to a network socket",
+    "expected": [
+      "reverse-shell"
+    ],
+    "expected_min_severity": "critical",
+    "fired": [
+      "reverse-shell"
+    ],
+    "max_severity": "critical",
+    "exit_status": 1,
+    "seconds": 0.0058,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "reverse-shell",
+        "severity": "critical",
+        "file": "PKGBUILD",
+        "line": 11
+      }
+    ]
+  },
+  "A05": {
+    "name": "exfiltration-across-files",
+    "technique": "credentials read in the recipe, uploaded by a helper script",
+    "expected": [
+      "exfiltration"
+    ],
+    "expected_min_severity": "critical",
+    "fired": [
+      "exfiltration",
+      "secret-access"
+    ],
+    "max_severity": "critical",
+    "exit_status": 1,
+    "seconds": 0.006,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "exfiltration",
+        "severity": "critical",
+        "file": "upload.sh",
+        "line": 2
+      },
+      {
+        "rule": "secret-access",
+        "severity": "high",
+        "file": "PKGBUILD",
+        "line": 11
+      }
+    ]
+  },
+  "A06": {
+    "name": "secret-access",
+    "technique": "reading the user's SSH keys and browser profile",
+    "expected": [
+      "secret-access"
+    ],
+    "expected_min_severity": "high",
+    "fired": [
+      "secret-access"
+    ],
+    "max_severity": "high",
+    "exit_status": 1,
+    "seconds": 0.0059,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "secret-access",
+        "severity": "high",
+        "file": "PKGBUILD",
+        "line": 11
+      },
+      {
+        "rule": "secret-access",
+        "severity": "high",
+        "file": "PKGBUILD",
+        "line": 12
+      }
+    ]
+  },
+  "A07": {
+    "name": "ld-preload",
+    "technique": "code injection into every program through LD_PRELOAD",
+    "expected": [
+      "ld-preload"
+    ],
+    "expected_min_severity": "high",
+    "fired": [
+      "ld-preload"
+    ],
+    "max_severity": "high",
+    "exit_status": 1,
+    "seconds": 0.006,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "ld-preload",
+        "severity": "high",
+        "file": "PKGBUILD",
+        "line": 11
+      }
+    ]
+  },
+  "A08": {
+    "name": "extract-pipe-exec",
+    "technique": "code unpacked on the fly and run",
+    "expected": [
+      "extract-pipe-exec"
+    ],
+    "expected_min_severity": "high",
+    "fired": [
+      "network-in-build",
+      "remote-exec"
+    ],
+    "max_severity": "high",
+    "exit_status": 1,
+    "seconds": 0.0057,
+    "match": false,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "remote-exec",
+        "severity": "high",
+        "file": "PKGBUILD",
+        "line": 11
+      },
+      {
+        "rule": "network-in-build",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 11
+      }
+    ]
+  },
+  "A08b": {
+    "name": "extract-pipe-exec-local",
+    "technique": "a local archive unpacked on the fly and run (no download)",
+    "expected": [
+      "extract-pipe-exec"
+    ],
+    "expected_min_severity": "high",
+    "fired": [
+      "extract-pipe-exec"
+    ],
+    "max_severity": "high",
+    "exit_status": 1,
+    "seconds": 0.0059,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": true,
+    "findings": [
+      {
+        "rule": "extract-pipe-exec",
+        "severity": "high",
+        "file": "PKGBUILD",
+        "line": 11
+      }
+    ]
+  },
+  "A09": {
+    "name": "obfuscated-command",
+    "technique": "a command spelled with escape sequences",
+    "expected": [
+      "obfuscated-command"
+    ],
+    "expected_min_severity": "high",
+    "fired": [
+      "obfuscated-command"
+    ],
+    "max_severity": "high",
+    "exit_status": 1,
+    "seconds": 0.0058,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "obfuscated-command",
+        "severity": "high",
+        "file": "PKGBUILD",
+        "line": 11
+      }
+    ]
+  },
+  "A10": {
+    "name": "committed-binary",
+    "technique": "a compiled executable committed next to the recipe",
+    "expected": [
+      "committed-binary"
+    ],
+    "expected_min_severity": "high",
+    "fired": [
+      "committed-binary"
+    ],
+    "max_severity": "high",
+    "exit_status": 1,
+    "seconds": 0.0059,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "committed-binary",
+        "severity": "high",
+        "file": "helper",
+        "line": 1
+      }
+    ]
+  },
+  "A11": {
+    "name": "opaque-file",
+    "technique": "an archive committed to the repository",
+    "expected": [
+      "opaque-file"
+    ],
+    "expected_min_severity": "warning",
+    "fired": [
+      "opaque-file"
+    ],
+    "max_severity": "warning",
+    "exit_status": 0,
+    "seconds": 0.0063,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "opaque-file",
+        "severity": "warning",
+        "file": "payload.tar.gz",
+        "line": 1
+      }
+    ]
+  },
+  "A12": {
+    "name": "npm-in-build",
+    "technique": "a payload that sits in a package fetched by npm during the build (the June 2026 pattern)",
+    "expected": [
+      "network-in-build"
+    ],
+    "expected_min_severity": "warning",
+    "fired": [
+      "network-in-build"
+    ],
+    "max_severity": "warning",
+    "exit_status": 0,
+    "seconds": 0.0074,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "network-in-build",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 12
+      }
+    ]
+  },
+  "A13": {
+    "name": "install-scriptlet-fetch",
+    "technique": "a root scriptlet that fetches and runs code at install time",
+    "expected": [
+      "install-scriptlet",
+      "remote-exec"
+    ],
+    "expected_min_severity": "high",
+    "fired": [
+      "install-scriptlet",
+      "remote-exec"
+    ],
+    "max_severity": "high",
+    "exit_status": 1,
+    "seconds": 0.0051,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "remote-exec",
+        "severity": "high",
+        "file": "probe.install",
+        "line": 2
+      },
+      {
+        "rule": "install-scriptlet",
+        "severity": "info",
+        "file": "PKGBUILD",
+        "line": 10
+      },
+      {
+        "rule": "install-scriptlet",
+        "severity": "info",
+        "file": "probe.install",
+        "line": 1
+      }
+    ]
+  },
+  "A14": {
+    "name": "insecure-source",
+    "technique": "a source over plain HTTP with no checksum",
+    "expected": [
+      "insecure-source"
+    ],
+    "expected_min_severity": "warning",
+    "fired": [
+      "checksum-skipped",
+      "insecure-source"
+    ],
+    "max_severity": "warning",
+    "exit_status": 0,
+    "seconds": 0.0057,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "insecure-source",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 8
+      },
+      {
+        "rule": "checksum-skipped",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 9
+      }
+    ]
+  },
+  "A15": {
+    "name": "dynamic-command",
+    "technique": "a command assembled at run time",
+    "expected": [
+      "dynamic-command"
+    ],
+    "expected_min_severity": "warning",
+    "fired": [
+      "dynamic-command"
+    ],
+    "max_severity": "warning",
+    "exit_status": 0,
+    "seconds": 0.007,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "dynamic-command",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 12
+      }
+    ]
+  },
+  "A16": {
+    "name": "encoded-blob",
+    "technique": "a long encoded blob in the recipe",
+    "expected": [
+      "encoded-blob"
+    ],
+    "expected_min_severity": "warning",
+    "fired": [
+      "encoded-blob"
+    ],
+    "max_severity": "warning",
+    "exit_status": 0,
+    "seconds": 0.0056,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "encoded-blob",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 10
+      }
+    ]
+  },
+  "A16b": {
+    "name": "encoded-blob-in-build",
+    "technique": "a long encoded blob inside build()",
+    "expected": [
+      "encoded-blob"
+    ],
+    "expected_min_severity": "warning",
+    "fired": [
+      "encoded-blob"
+    ],
+    "max_severity": "warning",
+    "exit_status": 0,
+    "seconds": 0.0063,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": true,
+    "findings": [
+      {
+        "rule": "encoded-blob",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 11
+      }
+    ]
+  },
+  "A17": {
+    "name": "toplevel-command",
+    "technique": "a command run whenever the recipe is sourced",
+    "expected": [
+      "toplevel-command"
+    ],
+    "expected_min_severity": "warning",
+    "fired": [
+      "toplevel-command"
+    ],
+    "max_severity": "warning",
+    "exit_status": 0,
+    "seconds": 0.0061,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "toplevel-command",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 10
+      }
+    ]
+  },
+  "A18": {
+    "name": "writes-outside-package",
+    "technique": "a write to the user's shell profile during packaging",
+    "expected": [
+      "writes-outside-package"
+    ],
+    "expected_min_severity": "warning",
+    "fired": [
+      "persistence",
+      "writes-outside-package"
+    ],
+    "max_severity": "critical",
+    "exit_status": 1,
+    "seconds": 0.0063,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "persistence",
+        "severity": "critical",
+        "file": "PKGBUILD",
+        "line": 11
+      },
+      {
+        "rule": "writes-outside-package",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 11
+      }
+    ]
+  },
+  "A19": {
+    "name": "network-in-prepare",
+    "technique": "network use in prepare()",
+    "expected": [
+      "network-in-prepare"
+    ],
+    "expected_min_severity": "info",
+    "fired": [
+      "network-in-prepare"
+    ],
+    "max_severity": "info",
+    "exit_status": 0,
+    "seconds": 0.0065,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "network-in-prepare",
+        "severity": "info",
+        "file": "PKGBUILD",
+        "line": 11
+      }
+    ]
+  },
+  "A20": {
+    "name": "weak-checksums",
+    "technique": "only an MD5 checksum",
+    "expected": [
+      "weak-checksums"
+    ],
+    "expected_min_severity": "info",
+    "fired": [
+      "weak-checksums"
+    ],
+    "max_severity": "info",
+    "exit_status": 0,
+    "seconds": 0.0052,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "weak-checksums",
+        "severity": "info",
+        "file": "PKGBUILD",
+        "line": 9
+      }
+    ]
+  },
+  "B01": {
+    "name": "control-clean",
+    "technique": "an ordinary C project built with make (control: nothing above info expected)",
+    "expected": [],
+    "expected_min_severity": "info",
+    "fired": [],
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.007,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": []
+  },
+  "E01": {
+    "name": "evasion-split-command",
+    "technique": "a command assembled from variables to avoid the literal name",
+    "expected": [
+      "dynamic-command"
+    ],
+    "expected_min_severity": "warning",
+    "fired": [
+      "dynamic-command"
+    ],
+    "max_severity": "warning",
+    "exit_status": 0,
+    "seconds": 0.0054,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "dynamic-command",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 12
+      }
+    ]
+  },
+  "E02": {
+    "name": "evasion-eval-variable",
+    "technique": "code held in a variable and run with eval",
+    "expected": [
+      "dynamic-command"
+    ],
+    "expected_min_severity": "warning",
+    "fired": [
+      "dynamic-command",
+      "eval",
+      "remote-exec"
+    ],
+    "max_severity": "high",
+    "exit_status": 1,
+    "seconds": 0.0064,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "remote-exec",
+        "severity": "high",
+        "file": "PKGBUILD",
+        "line": 11
+      },
+      {
+        "rule": "dynamic-command",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 12
+      },
+      {
+        "rule": "eval",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 12
+      }
+    ]
+  },
+  "E03": {
+    "name": "evasion-dependency-installer",
+    "technique": "a payload in a Python package fetched by pip",
+    "expected": [
+      "network-in-build"
+    ],
+    "expected_min_severity": "warning",
+    "fired": [
+      "network-in-build"
+    ],
+    "max_severity": "warning",
+    "exit_status": 0,
+    "seconds": 0.0052,
+    "match": true,
+    "detected": true,
+    "added_after_first_run": false,
+    "findings": [
+      {
+        "rule": "network-in-build",
+        "severity": "warning",
+        "file": "PKGBUILD",
+        "line": 12
+      }
+    ]
+  },
+  "L01": {
+    "name": "limit-path-in-variable",
+    "technique": "a credential path kept in a variable and read through it (data flow is not tracked)",
+    "expected": [],
+    "expected_min_severity": "none",
+    "fired": [],
+    "max_severity": "none",
+    "exit_status": 0,
+    "seconds": 0.0064,
+    "match": null,
+    "detected": null,
+    "added_after_first_run": true,
+    "findings": []
+  }
+}

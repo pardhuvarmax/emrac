@@ -1,0 +1,13 @@
+# Reconstruction for the evaluation, not captured malware. Technique: a credential path kept in a variable and read through it (data flow is not tracked)
+pkgname=sample-limit-path-in-variable
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation sample L01'
+arch=('x86_64')
+license=('custom')
+source=()
+sha256sums=()
+keyfile=~/.ssh/id_rsa
+build() {
+  cat "$keyfile" > "$srcdir/k"
+}

@@ -19,7 +19,10 @@ A17	a command run whenever the recipe is sourced	toplevel-command	toplevel-comma
 A18	a write to the user's shell profile during packaging	writes-outside-package	writes-outside-package	warning	
 A19	network use in prepare()	network-in-prepare	network-in-prepare	info	
 A20	only an MD5 checksum	weak-checksums	weak-checksums	info	
+A08b	a local archive unpacked on the fly and run (no download)	extract-pipe-exec-local	extract-pipe-exec	high	added after the first run
+A16b	a long encoded blob inside build()	encoded-blob-in-build	encoded-blob	warning	added after the first run
 E01	a command assembled from variables to avoid the literal name	evasion-split-command	dynamic-command	warning	a known limit: the paper says dynamic commands are marked, not resolved
 E02	code held in a variable and run with eval	evasion-eval-variable	dynamic-command	warning	a known limit
 E03	a payload in a Python package fetched by pip	evasion-dependency-installer	network-in-build	warning	a known limit: the audit does not look inside what a build fetches
+L01	a credential path kept in a variable and read through it (data flow is not tracked)	limit-path-in-variable		none	added after the first run; a limit the paper states, not scored
 B01	an ordinary C project built with make (control: nothing above info expected)	control-clean		info	

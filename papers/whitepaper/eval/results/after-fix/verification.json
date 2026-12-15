@@ -1,0 +1,90 @@
+{
+  "commit": "59e07b5",
+  "tree_modified": true,
+  "test_suites": {
+    "unit tests of the command-line binary": 72,
+    "integration tests of the command line": 45,
+    "unit tests of the core library": 938
+  },
+  "tests_total": 1055,
+  "core_modules_with_most_tests": [
+    [
+      "audit",
+      44
+    ],
+    [
+      "style",
+      40
+    ],
+    [
+      "rollback",
+      36
+    ],
+    [
+      "doctor",
+      33
+    ],
+    [
+      "history",
+      28
+    ],
+    [
+      "recommend",
+      28
+    ],
+    [
+      "score",
+      27
+    ],
+    [
+      "confevolve",
+      26
+    ]
+  ],
+  "e2e_scripts": 25,
+  "e2e_checks": 639,
+  "e2e_checks_by_script": {
+    "advisor.sh": 15,
+    "bisect.sh": 23,
+    "buildtools.sh": 9,
+    "buildui.sh": 18,
+    "bundle.sh": 26,
+    "clui.sh": 65,
+    "crash.sh": 7,
+    "eta.sh": 11,
+    "exchange.sh": 23,
+    "final-check.sh": 59,
+    "graph.sh": 13,
+    "helppages.sh": 22,
+    "latency.sh": 16,
+    "mirrors.sh": 23,
+    "policy.sh": 47,
+    "preflight.sh": 28,
+    "preview.sh": 22,
+    "recovery.sh": 9,
+    "score.sh": 69,
+    "self-upgrade.sh": 16,
+    "sourceinstall.sh": 51,
+    "stats.sh": 18,
+    "status.sh": 20,
+    "strays.sh": 15,
+    "timeline.sh": 14
+  },
+  "fault_points": [
+    "after-binary-upgrade",
+    "after-build",
+    "after-history-record",
+    "after-install",
+    "after-journal-begin",
+    "after-journal-finish",
+    "after-ledger-sync",
+    "after-policy-record",
+    "before-build",
+    "before-history-record",
+    "before-recheck"
+  ],
+  "lines_of_rust": {
+    "emrac-core": 69819,
+    "emrac-cli": 19407
+  }
+}

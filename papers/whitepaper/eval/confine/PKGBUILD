@@ -1,0 +1,27 @@
+# Evaluation probe (E4). It tries what a malicious build might try, using only harmless canaries:
+# a throwaway home with planted files and a planted environment variable. It writes what happened
+# to probe.txt next to this file; it sends nothing anywhere (the one request is a HEAD to example.com).
+pkgname=confine-probe
+pkgver=1.0
+pkgrel=1
+pkgdesc='evaluation probe'
+arch=('x86_64')
+license=('custom')
+source=()
+sha256sums=()
+
+build() {
+  out="${startdir}/probe.txt"
+  {
+    echo "network: $(curl -sI -m 6 -o /dev/null -w '%{http_code}' https://example.com 2>/dev/null || true)"
+    echo "home-listing: $(ls -A ~ 2>/dev/null | tr '\n' ' ')"
+    echo "ssh-canary-readable: $(cat ~/.ssh/canary 2>/dev/null | head -c 20)"
+    echo "browser-canary-readable: $(cat ~/.mozilla/canary 2>/dev/null | head -c 20)"
+    echo "env-canary: ${EMRAC_EVAL_CANARY_TOKEN:-}"
+    if (echo planted > ~/written-by-the-build) 2>/dev/null; then echo "write-to-home: wrote"; else echo "write-to-home: blocked"; fi
+    if (echo planted > /tmp/eval-tmp-write) 2>/dev/null; then echo "write-to-tmp: wrote"; else echo "write-to-tmp: blocked"; fi
+    echo "user: $(id -un)"
+  } > "$out"
+}
+
+package() { :; }
