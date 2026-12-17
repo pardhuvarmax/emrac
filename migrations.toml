@@ -1,5 +1,5 @@
 # The emrac migration-rules feed. Signed; emrac uses it only when the signature is by the key you trust.
-serial = 4
+serial = 5
 
 # Settings that a package removed or renamed, checked against the project's own record.
 # `since` is the version that made the change; a rule applies at that version and above.
@@ -8,6 +8,7 @@ serial = 4
 package = "pacman"
 since = "4.1.0"
 files = ["/etc/pacman.conf"]
+section = "options"
 key = "SyncFirst"
 kind = "removed"
 note = "pacman ignores SyncFirst; the line can be deleted."
@@ -17,6 +18,7 @@ link = "https://lists.archlinux.org/archives/list/pacman-dev@lists.archlinux.org
 package = "pacman"
 since = "6.0.0"
 files = ["/etc/pacman.conf"]
+section = "options"
 key = "TotalDownload"
 kind = "removed"
 note = "the total download progress is always shown; the option does nothing and can be deleted."
@@ -39,6 +41,7 @@ link = "https://github.com/hyprwm/Hyprland/releases/tag/v0.53.0"
 package = "hyprland"
 since = "0.53.0"
 files = ["~/.config/hypr/hyprland.conf", "~/.config/hypr/hyprland.lua"]
+section = "misc"
 key = "new_window_takes_over_fullscreen"
 kind = "judgement"
 note = "0.53.0 notes: misc:on_focus_under_fullscreen replaces misc:new_window_takes_over_fullscreen; whether the values mean the same is not stated."
@@ -48,9 +51,10 @@ link = "https://github.com/hyprwm/Hyprland/releases/tag/v0.53.0"
 package = "hyprland"
 since = "0.53.0"
 files = ["~/.config/hypr/hyprland.conf", "~/.config/hypr/hyprland.lua"]
+section = "master"
 key = "inherit_fullscreen"
 kind = "judgement"
-note = "0.53.0 notes: misc:on_focus_under_fullscreen replaces master:inherit_fullscreen (matched by name in any section; only the master one is meant); whether the values mean the same is not stated."
+note = "0.53.0 notes: misc:on_focus_under_fullscreen replaces master:inherit_fullscreen; whether the values mean the same is not stated."
 link = "https://github.com/hyprwm/Hyprland/releases/tag/v0.53.0"
 
 # What the program itself says about a file. Seen run on a file with a removed and an unknown
