@@ -19,6 +19,10 @@ What it keeps current:
       a hand-written summary stays) and the drawer's counter;
     * "the <thirty-five> that came after it", `u1-uN` in the sidebar, `u1` to `uN` in
       FEATURE_STATUS.rst and docs/feats/feats.md;
+  with the command list (crates/emrac-cli/src/cli.rs)
+    * the "Every command" table at the end of "Available now": every command that is not hidden, in
+      the groups `emrac --help` shows, with the first sentence of its doc comment and its aliases;
+    * the sentence at the top of that section ("Release rN is tagged, and N updates have followed it");
   with the test list
     * "N automated tests run on every change" in the README and the page;
   with every release (a stable `rN` in releases.json)
@@ -93,6 +97,81 @@ def state(root):
         "top": max(slices) if slices else 0,
         "tests": int(total.group(1)) if total else None,
     }
+
+
+def cli_commands(root):
+    """[(group, [(name, aliases, description)])] read from cli.rs: the `GROUPS` list and the doc comment,
+    `#[command(name = ..., visible_alias = ...)]` and `hide` of each variant of `Commands`."""
+    src = read(root, "crates/emrac-cli/src/cli.rs")
+    groups = []
+    block = src[src.index("pub const GROUPS"):]
+    block = block[: block.index("];\n\n")]
+    for g in re.finditer(r'\(\s*"([^"]+)",\s*&\[(.*?)\],?\s*\)', block, re.S):
+        groups.append((g.group(1), re.findall(r'"([^"]+)"', g.group(2))))
+    body = src[src.index("pub enum Commands {") + len("pub enum Commands {"):]
+    found = {}
+    doc, attrs = [], []
+    depth = 0
+    for line in body.split("\n"):
+        if depth == 0 and line.startswith("}"):
+            break
+        if depth == 0 and line.startswith("    ///"):
+            doc.append(line.strip()[3:].strip())
+        elif depth == 0 and line.startswith("    #["):
+            attrs.append(line.strip())
+        elif depth == 0 and re.match(r"    [A-Z]\w*", line):
+            variant = re.match(r"    ([A-Z]\w*)", line).group(1)
+            text = " ".join(attrs)
+            name = re.search(r'name = "([^"]+)"', text)
+            name = name.group(1) if name else re.sub(r"(?<!^)(?=[A-Z])", "-", variant).lower()
+            if "hide = true" not in text:
+                aliases = re.findall(r'visible_alias = "([^"]+)"', text)
+                first = []
+                for d in doc:
+                    if not d:
+                        break
+                    first.append(d)
+                para = " ".join(first)
+                sentence = re.split(r"(?<=[.:])\s", para, maxsplit=1)[0].rstrip(".:")
+                found[name] = (aliases, sentence)
+            doc, attrs = [], []
+        # the body of a struct variant is its fields, not more commands
+        depth += line.count("{") - line.count("}")
+        if depth == 0 and line.strip() in ("},", "}"):
+            doc, attrs = [], []
+    unknown = [n for _, names in groups for n in names if n not in found]
+    if unknown:
+        # a name in GROUPS that is not a command (or is hidden): say so, rather than leave it off the page
+        raise SystemExit(f"site-sync: cli.rs lists {unknown} in GROUPS but they are not visible commands")
+    out = []
+    placed = set()
+    for title, names in groups:
+        rows = [(n, *found[n]) for n in names if n in found]
+        placed.update(n for n, *_ in rows)
+        if rows:
+            out.append((title, rows))
+    rest = [(n, *found[n]) for n in found if n not in placed]
+    if rest:
+        out.append(("Other", rest))
+    return out
+
+
+def commands_table(root):
+    groups = cli_commands(root)
+    total = sum(len(rows) for _, rows in groups)
+    lines = [
+        f"<p>Every command the program has today, read from its own command list ({total} of them; "
+        "<code>emrac &lt;command&gt; --help</code> says more).</p>",
+        '<table class="box resp">',
+        "    <tbody>",
+    ]
+    for title, rows in groups:
+        lines.append(f'      <tr><td colspan="2"><b>{html.escape(title)}</b></td></tr>')
+        for name, aliases, text in rows:
+            names = f"<code>{html.escape(name)}</code>" + "".join(f" / <code>{html.escape(a)}</code>" for a in aliases)
+            lines.append(f"      <tr><td>{names}</td><td>{row_text(text)}.</td></tr>")
+    lines += ["    </tbody>", "  </table>"]
+    return lines[0] + "\n  " + "\n".join(lines[1:])
 
 
 def row_text(title):
@@ -194,6 +273,21 @@ def sync_page(page, st, notes):
         block = block[: m2.start("n")] + str(count_rows(block)) + block[m2.end("n"):]
         page = page[:start] + block + page[end:]
 
+    # the sentence at the top of "Available now"
+    lead = f"Release <b>{tag}</b> is tagged"
+    if top:
+        lead += f", and {words(top)} update{'' if top == 1 else 's'} {'has' if top == 1 else 'have'} followed it"
+    page = re.sub(
+        r"Release <b>r\d+</b> is tagged[^;<]*; the sections marked <em>since r2</em> arrived with (?:it|release r3)\.",
+        lambda _: lead + "; the sections marked <em>since r2</em> arrived with release r3.",
+        page,
+        count=1,
+    )
+    # the table of every command, between its markers
+    marks = re.search(r"(<!-- sync:commands -->).*?(<!-- /sync:commands -->)", page, re.S)
+    if marks and COMMANDS_ROOT[0] is not None:
+        page = page[: marks.end(1)] + "\n  " + commands_table(COMMANDS_ROOT[0]) + "\n  " + page[marks.start(2):]
+
     # sidebar
     page = re.sub(r"<p>Release r\d+</p>", f"<p>Release {tag}</p>", page)
     page = re.sub(r"Emrac is at release r\d+\.", f"Emrac is at release {tag}.", page)
@@ -267,7 +361,11 @@ FILES = {
 }
 
 
+COMMANDS_ROOT = [None]
+
+
 def run(root, write):
+    COMMANDS_ROOT[0] = root
     st = state(root)
     notes, changed = [], []
     for name, fn in FILES.items():
@@ -284,7 +382,7 @@ def self_test(root):
     """A new slice and a new release, tried on a scratch copy of this tree."""
     with tempfile.TemporaryDirectory() as tmp:
         scratch = Path(tmp)
-        for name in list(FILES) + ["CHANGELOG.md", "releases.json", "docs/tests/emrac-tests.rst"]:
+        for name in list(FILES) + ["CHANGELOG.md", "releases.json", "docs/tests/emrac-tests.rst", "crates/emrac-cli/src/cli.rs"]:
             (scratch / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(root / name, scratch / name)
 
@@ -303,6 +401,8 @@ def self_test(root):
         assert f'<b class="k-u">u{n}</b>' in page and "A <code>new</code> thing is here" in page, "no row for the new slice"
         assert f"u1&ndash;u{n}</b>" in page, "the sidebar range did not move"
         assert f"the {words(n)} that came after it" in page, "the sentence did not move"
+        assert "<code>find</code>" in page and "<code>oops</code>" in page, "the command table is missing commands"
+        assert f"and {words(n)} updates have followed it" in page, "the section's first sentence did not move"
         assert f"u1` to `u{n}`" in read(scratch, "docs/feats/feats.md")
         assert f"``u1`` to ``u{n}``" in read(scratch, "FEATURE_STATUS.rst")
         d = DRAWER.search(page)

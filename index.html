@@ -368,7 +368,7 @@ table.box tr:has(.k-r) td:first-child,.cycles tr:has(.k-r) td:first-child{box-sh
   </div>
 
   <h2 id="built">Available now</h2>
-  <p>Release <b>r3</b> is tagged; the sections marked <em>since r2</em> arrived with it. Everything below runs today. Each command that changes the system was also tried against a real pacman in a container, and <a href="#changes">the change list</a> says what was seen for each slice.</p>
+  <p>Release <b>r4</b> is tagged, and twelve updates have followed it; the sections marked <em>since r2</em> arrived with release r3. Everything below runs today. Each command that changes the system was also tried against a real pacman in a container, and <a href="#changes">the change list</a> says what was seen for each slice.</p>
   <h3>Everyday commands</h3>
   <table class="box resp">
     <tbody>
@@ -481,6 +481,95 @@ table.box tr:has(.k-r) td:first-child,.cycles tr:has(.k-r) td:first-child{box-sh
     </tbody>
   </table>
 
+
+  <h3 id="all-commands">Every command</h3>
+  <!-- sync:commands -->
+  <p>Every command the program has today, read from its own command list (73 of them; <code>emrac &lt;command&gt; --help</code> says more).</p>
+  <table class="box resp">
+    <tbody>
+      <tr><td colspan="2"><b>Everyday</b></td></tr>
+      <tr><td><code>status</code></td><td>What needs your attention, in a few lines.</td></tr>
+      <tr><td><code>search</code></td><td>Search official repositories and the AUR by package name or description.</td></tr>
+      <tr><td><code>find</code> / <code>fz</code></td><td>Find a package as you type, in the manner of fzf.</td></tr>
+      <tr><td><code>oops</code></td><td>Say what went wrong with the last command that failed, offer the fix (a stale lock, a misspelt package) and run it again.</td></tr>
+      <tr><td><code>info</code></td><td>Show detailed metadata for a package, official repos or the AUR.</td></tr>
+      <tr><td><code>install</code></td><td>Install one or more packages from official repositories or the AUR, or package files on this machine (<code>emrac install ./foo-1.0-1-x86_64.pkg.tar.zst</code>, what <code>pacman -U</code> does, with the same plan, audit and history).</td></tr>
+      <tr><td><code>remove</code></td><td>Remove one or more installed packages.</td></tr>
+      <tr><td><code>purge</code></td><td>Remove packages and delete their config files instead of keeping modified ones as .pacsave.</td></tr>
+      <tr><td><code>upgrade</code></td><td>Upgrade installed packages, official repos and the AUR alike.</td></tr>
+      <tr><td><code>reinstall</code></td><td>Put the installed version of one or more packages back (repair).</td></tr>
+      <tr><td><code>downgrade</code></td><td>Go back to an older version of an installed package.</td></tr>
+      <tr><td><code>build</code></td><td>Build AUR packages or a local PKGBUILD directory in the sandbox and show what the result would change, without installing anything.</td></tr>
+      <tr><td><code>ghost</code></td><td>Try packages without installing them.</td></tr>
+      <tr><td colspan="2"><b>Dependencies</b></td></tr>
+      <tr><td><code>deps</code> / <code>depends</code></td><td>Show a package's dependencies.</td></tr>
+      <tr><td><code>rdeps</code> / <code>required-by</code></td><td>Show which installed packages need a package.</td></tr>
+      <tr><td><code>why</code></td><td>Explain why an installed package is on this system.</td></tr>
+      <tr><td><code>orphans</code></td><td>List dependencies nothing needs any more.</td></tr>
+      <tr><td><code>tree</code></td><td>Show a package's dependencies as a tree (installed packages).</td></tr>
+      <tr><td><code>graph</code></td><td>The dependency graph of a package, as text, Graphviz <code>dot</code> or JSON.</td></tr>
+      <tr><td><code>impact</code></td><td>What a change to a package would affect (default.</td></tr>
+      <tr><td><code>cycles</code></td><td>Find installed packages that require each other in a ring.</td></tr>
+      <tr><td colspan="2"><b>Source and policy</b></td></tr>
+      <tr><td><code>recommend</code></td><td>Source or binary? A recommendation from stated rules, with the reasons.</td></tr>
+      <tr><td><code>explain</code></td><td>How the recommendation for a package was reached, rule by rule, and what would change it.</td></tr>
+      <tr><td><code>score</code></td><td>A report card for a package.</td></tr>
+      <tr><td><code>eta</code></td><td>How long installing these packages (or the upgrade that is waiting) would take, and what the estimate is based on.</td></tr>
+      <tr><td><code>from-source</code> / <code>fs</code></td><td>The packages you build from source (<code>install --source</code>).</td></tr>
+      <tr><td><code>rebuild</code></td><td>Build installed AUR packages again from source (after a library, Python or Qt update broke them).</td></tr>
+      <tr><td><code>pin</code></td><td>Hold installed packages back from <code>upgrade</code> (no packages.</td></tr>
+      <tr><td><code>unpin</code></td><td>Let held packages upgrade again.</td></tr>
+      <tr><td><code>override</code></td><td>Keep the mode and owner of a packaged file across upgrades.</td></tr>
+      <tr><td><code>divert</code></td><td>Keep your own version of a packaged file across upgrades.</td></tr>
+      <tr><td><code>policy</code></td><td>The local file policy (overrides and diversions).</td></tr>
+      <tr><td><code>stats</code></td><td>What emrac has built and installed here, and how long builds took.</td></tr>
+      <tr><td><code>benchmark</code></td><td>Measure what an installed package costs to start (runs its programs with <code>--version</code>, after asking).</td></tr>
+      <tr><td colspan="2"><b>Safety and recovery</b></td></tr>
+      <tr><td><code>audit</code></td><td>Read a PKGBUILD for risky code without running it (AUR package or path).</td></tr>
+      <tr><td><code>news</code></td><td>The Arch Linux news.</td></tr>
+      <tr><td><code>vulns</code></td><td>Installed packages against the Arch Security Tracker.</td></tr>
+      <tr><td><code>verify</code> / <code>check</code></td><td>Check that installed packages' files still match pacman's record.</td></tr>
+      <tr><td><code>history</code> / <code>transactions</code></td><td>Show past install/remove/upgrade transactions, newest first.</td></tr>
+      <tr><td><code>rollback</code></td><td>Reverse a recorded transaction (default.</td></tr>
+      <tr><td><code>undo</code></td><td>Reverse the most recent transaction that can still be rolled back.</td></tr>
+      <tr><td><code>redo</code></td><td>Re-apply the most recent rollback.</td></tr>
+      <tr><td><code>snapshot</code></td><td>Save, list, show or delete named restore points of the installed package set (no subcommand.</td></tr>
+      <tr><td><code>restore</code></td><td>Make the installed packages match a snapshot.</td></tr>
+      <tr><td><code>bisect</code></td><td>Find the transaction that broke something.</td></tr>
+      <tr><td><code>ledger</code></td><td>Look at the ledger.</td></tr>
+      <tr><td><code>report</code></td><td>What the last upgrade left to do.</td></tr>
+      <tr><td><code>pacnew</code></td><td>Find, explain and resolve .pacnew / .pacsave files (no subcommand.</td></tr>
+      <tr><td colspan="2"><b>Diagnostics</b></td></tr>
+      <tr><td><code>doctor</code></td><td>Check this system for common problems (read-only).</td></tr>
+      <tr><td><code>strays</code></td><td>Files under /usr and /opt that no package owns (left by <code>make install</code>, <code>pip</code> as root, a script that copied something in), grouped by what they look like they came from.</td></tr>
+      <tr><td><code>linkcheck</code></td><td>Programs nobody packaged (/usr/local, ~/.local, unowned files under /opt) and the libraries they need.</td></tr>
+      <tr><td><code>timeline</code></td><td>What happened to the system, day by day.</td></tr>
+      <tr><td><code>perfmark</code></td><td>Measure emrac itself.</td></tr>
+      <tr><td><code>bug-report</code></td><td>A report to paste into an issue.</td></tr>
+      <tr><td colspan="2"><b>Setup and data</b></td></tr>
+      <tr><td><code>config</code></td><td>View or change persisted defaults (~/.config/emrac/config.toml).</td></tr>
+      <tr><td><code>cache</code></td><td>See, clean, trim and purge what emrac and pacman keep on disk (no subcommand.</td></tr>
+      <tr><td><code>cc</code></td><td>Shortcut for <code>cache clean</code>.</td></tr>
+      <tr><td><code>cs</code></td><td>Shortcut for <code>cache stats</code>.</td></tr>
+      <tr><td><code>mirrors</code></td><td>Your mirrors, measured and ranked from a history, not a one-time test.</td></tr>
+      <tr><td><code>bundle</code></td><td>Packages on a drive for a machine without network.</td></tr>
+      <tr><td><code>capsule</code></td><td>An environment as a recipe of exact packages, rebuilt as a private root without root and entered with no network.</td></tr>
+      <tr><td><code>confevolve</code></td><td>Settings in your config files that an installed package removed or renamed.</td></tr>
+      <tr><td><code>export</code></td><td>Describe this machine in one small file.</td></tr>
+      <tr><td><code>import</code></td><td>Compare an exchange file with this machine, then apply each part you agree to (--dry-run.</td></tr>
+      <tr><td><code>self</code></td><td>Look after emrac itself.</td></tr>
+      <tr><td><code>completion</code></td><td>Print a shell completion script to stdout.</td></tr>
+      <tr><td><code>ui</code></td><td>Every element of the look in this terminal and theme.</td></tr>
+      <tr><td colspan="2"><b>About</b></td></tr>
+      <tr><td><code>man</code></td><td>The manual page of a command (a subcommand as a second word), or all of them.</td></tr>
+      <tr><td><code>docs</code></td><td>Where the documentation is.</td></tr>
+      <tr><td><code>license</code></td><td>The licence (GPL-3.0-or-later).</td></tr>
+      <tr><td><code>credits</code></td><td>Who made emrac and what it is built on.</td></tr>
+      <tr><td><code>support</code></td><td>Where to get help, and what to run first.</td></tr>
+      <tr><td><code>feedback</code></td><td>Where to send an idea or a complaint.</td></tr>
+    </tbody>
+  </table>
+  <!-- /sync:commands -->
 
   <h2 id="features">Planned features</h2>
   <p>The design goals. Those not listed under <a href="#built">Available now</a> are not built yet; the full list, in the order it is planned, is under <a href="#planned">Under development</a>.</p>
