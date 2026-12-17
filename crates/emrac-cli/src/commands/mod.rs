@@ -17,6 +17,7 @@ pub mod emracfetch;
 pub mod eta;
 pub mod exchange;
 pub mod explain;
+pub mod find;
 pub mod from_source;
 pub mod ghost;
 pub mod helppages;

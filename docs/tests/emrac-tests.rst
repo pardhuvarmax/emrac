@@ -22,18 +22,18 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 942
+     - 949
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
-     - 75
+     - 83
    * - emrac command line, integration tests
      - ``crates/emrac-cli/tests``
      - 47
    * - **Automated total**
      -
-     - **1064**
+     - **1079**
 
-emrac-core library (942)
+emrac-core library (949)
 ------------------------
 
 ``abi::tests`` (8)
@@ -321,6 +321,11 @@ emrac-core library (942)
 * ``the_shell_has_no_network_no_home_and_a_read_only_view_of_the_current_directory``
 * ``the_shell_is_the_roots_own_bash_else_sh_else_none``
 
+``catalog::tests`` (1)
+~~~~~~~~~~~~~~~~~~~~~~
+
+* ``sizes_are_human``
+
 ``conf_cache::tests`` (6)
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -524,6 +529,16 @@ emrac-core library (942)
 * ``repositories_are_only_reported_and_pins_already_in_force_are_not_new``
 * ``the_file_round_trips``
 * ``the_scope_leaves_parts_out``
+
+``fuzzy::tests`` (6)
+~~~~~~~~~~~~~~~~~~~~
+
+* ``a_word_start_beats_a_buried_match``
+* ``an_empty_query_keeps_everything_in_order``
+* ``an_exact_name_then_a_prefix_come_first``
+* ``letters_must_appear_in_order_but_not_together``
+* ``smart_case_and_several_terms``
+* ``the_description_counts_but_ranks_below_the_name``
 
 ``ghost::tests`` (15)
 ~~~~~~~~~~~~~~~~~~~~~
@@ -1378,7 +1393,7 @@ emrac-core library (942)
 * ``only_the_verb_is_coloured_and_only_when_asked``
 * ``problems_and_doubts_go_to_stderr_and_results_to_stdout``
 
-emrac command line, unit tests (75)
+emrac command line, unit tests (83)
 -----------------------------------
 
 ``cli::tests`` (5)
@@ -1407,6 +1422,18 @@ emrac command line, unit tests (75)
 * ``an_alternative_names_only_what_changes``
 * ``points_say_the_cap_instead_of_zero_and_signs_otherwise``
 * ``the_thresholds_are_the_engines``
+
+``commands::find::tests`` (8)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* ``a_row_is_never_wider_than_the_screen``
+* ``ctrl_w_deletes_the_last_word``
+* ``keys_are_read_from_bytes``
+* ``leaving_and_remove_only_where_they_apply``
+* ``tab_marks_and_enter_chooses_the_marked_or_the_one_under_the_cursor``
+* ``the_cursor_stays_in_range_and_the_window_follows_it``
+* ``the_screen_has_a_prompt_a_status_and_the_visible_rows_and_a_preview_when_wide``
+* ``typing_narrows_the_list_and_backspace_widens_it``
 
 ``commands::ghost::tests`` (1)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

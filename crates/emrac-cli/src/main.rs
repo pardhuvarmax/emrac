@@ -356,6 +356,15 @@ fn run(cli: &Cli) -> Result<()> {
         };
     }
 
+    if let Commands::Find {
+        query,
+        installed,
+        print,
+    } = &cli.command
+    {
+        return commands::find::run(query.as_deref(), *installed, *print);
+    }
+
     if let Commands::LedgerAppend = &cli.command {
         return commands::ledger::append_from_stdin();
     }
@@ -960,6 +969,7 @@ fn run(cli: &Cli) -> Result<()> {
         | Commands::Feedback { .. }
         | Commands::Emracfetch
         | Commands::Perfmark { .. }
+        | Commands::Find { .. }
         | Commands::LedgerAppend => {
             unreachable!("handled above")
         }

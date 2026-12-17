@@ -99,6 +99,7 @@ pub const GROUPS: &[(&str, &[&str])] = &[
         &[
             "status",
             "search",
+            "find",
             "info",
             "install",
             "remove",
@@ -382,6 +383,22 @@ pub enum Commands {
         /// Only search the AUR
         #[arg(long, conflicts_with = "offline")]
         aur: bool,
+    },
+
+    /// Find a package as you type, in the manner of fzf: fuzzy matching, a preview, several
+    /// marked at once, and Enter hands the choice to `install`
+    #[command(visible_alias = "fz")]
+    Find {
+        /// Start with this typed in
+        query: Option<String>,
+
+        /// Choose among the installed packages instead (Enter shows info, Ctrl-R removes)
+        #[arg(long)]
+        installed: bool,
+
+        /// Print the chosen names and do nothing else, for scripts and `$(...)`
+        #[arg(long)]
+        print: bool,
     },
 
     /// Show detailed metadata for a package, official repos or the AUR

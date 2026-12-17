@@ -1274,6 +1274,47 @@ impl AlpmBackend {
             .collect()
     }
 
+    /// Every package the finder can offer: the sync databases (marked when installed), or what is
+    /// installed (with the repository it came from, or `foreign` for the AUR and local builds).
+    pub fn catalog(&self, installed_only: bool) -> Vec<crate::catalog::CatalogEntry> {
+        use crate::catalog::CatalogEntry;
+        let local = self.handle.localdb();
+        if installed_only {
+            let mut out: Vec<CatalogEntry> = local
+                .pkgs()
+                .into_iter()
+                .map(|p| CatalogEntry {
+                    name: p.name().to_string(),
+                    repo: self
+                        .handle
+                        .syncdbs()
+                        .iter()
+                        .find(|db| db.pkg(p.name()).is_ok())
+                        .map_or_else(|| "foreign".to_string(), |db| db.name().to_string()),
+                    version: p.version().to_string(),
+                    description: p.desc().unwrap_or_default().to_string(),
+                    installed: true,
+                })
+                .collect();
+            out.sort_by(|a, b| a.name.cmp(&b.name));
+            return out;
+        }
+        let mut out = Vec::new();
+        for db in self.handle.syncdbs() {
+            for p in db.pkgs() {
+                out.push(CatalogEntry {
+                    name: p.name().to_string(),
+                    repo: db.name().to_string(),
+                    version: p.version().to_string(),
+                    description: p.desc().unwrap_or_default().to_string(),
+                    installed: local.pkg(p.name()).is_ok(),
+                });
+            }
+        }
+        out.sort_by(|a, b| a.name.cmp(&b.name));
+        out
+    }
+
     /// Names of every installed package.
     pub fn installed_names(&self) -> Vec<String> {
         let mut names: Vec<String> = self

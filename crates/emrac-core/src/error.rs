@@ -109,6 +109,10 @@ pub enum Error {
     #[error("{0}")]
     History(String),
 
+    /// A failure of the package finder (`emrac find`), already worded.
+    #[error("{0}")]
+    Finder(String),
+
     /// A refusal or failure about the transaction journal, already worded.
     #[error("{0}")]
     Journal(String),
@@ -473,6 +477,7 @@ impl Error {
             | Error::PacmanDb(_)
             | Error::Benchmark(_)
             | Error::Ghost(_)
+            | Error::Finder(_)
             | Error::Capsule(_)
             | Error::Confevolve(_)
             | Error::Graph(_)
