@@ -385,7 +385,7 @@ def run(root, write):
         old = read(root, name)
         new = sync_page(old, st, notes) if name == SRC else fn(old, st)
         if new != old:
-            changed.append(name)
+            changed.append("site/" if name == SRC else name)
             if write:
                 if name == SRC:
                     _site_build().disassemble(root, new)
