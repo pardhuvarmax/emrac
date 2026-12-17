@@ -170,6 +170,8 @@ pub const NEEDS_OFFLINE: &[&str] = &[
     "search",
     "doctor",
     "linkcheck",
+    "install",
+    "upgrade",
 ];
 
 /// The subcommand in a list of arguments (the first that is not a flag).
@@ -179,16 +181,26 @@ pub fn subcommand(args: &[String]) -> Option<&str> {
         .find(|a| !a.starts_with('-'))
 }
 
+/// Commands that change the system, but only when run for real: with `--dry-run` they make the plan
+/// and stop, which is a read, and the cost people notice most (the plan is what precedes every
+/// install and upgrade).
+pub const PLAN_ONLY: &[&str] = &["install", "upgrade"];
+
 /// `Ok` when the command may be benchmarked; else why not.
 pub fn allowed(args: &[String]) -> Result<(), String> {
+    let dry = args.iter().any(|a| a == "--dry-run" || a == "-n");
+    let plan = subcommand(args).is_some_and(|s| PLAN_ONLY.contains(&s)) && dry;
     let flags_that_change = ["--yes", "-y", "--dry-run", "-n"];
-    if let Some(f) = args
-        .iter()
-        .find(|a| flags_that_change.contains(&a.as_str()))
-    {
+    if let Some(f) = args.iter().find(|a| {
+        flags_that_change.contains(&a.as_str())
+            && !(plan && matches!(a.as_str(), "--dry-run" | "-n"))
+    }) {
         return Err(format!(
             "{f} has no place in a benchmark: only commands that read are measured"
         ));
+    }
+    if plan {
+        return Ok(());
     }
     let Some(sub) = subcommand(args) else {
         // `--version` and `--help` are measured too: they are the start-up cost
@@ -238,6 +250,7 @@ pub fn default_suite(full: bool) -> Vec<Vec<String>> {
         s(&["rdeps", "pacman"]),
         s(&["tree", "pacman"]),
         s(&["cycles"]),
+        s(&["install", "--dry-run", "ripgrep"]),
     ];
     if full {
         suite.extend([
@@ -246,6 +259,7 @@ pub fn default_suite(full: bool) -> Vec<Vec<String>> {
             s(&["strays"]),
             s(&["linkcheck"]),
             s(&["verify", "pacman"]),
+            s(&["upgrade", "--dry-run"]),
         ]);
     }
     suite
@@ -451,6 +465,11 @@ mod tests {
             assert!(allowed(&a(bad)).is_err(), "{bad:?}");
         }
         assert!(allowed(&a(&["status", "--dry-run"])).is_err());
+        // the plan of an install or an upgrade is a read; doing it is not, and neither is saying yes
+        assert!(allowed(&a(&["install", "--dry-run", "ripgrep"])).is_ok());
+        assert!(allowed(&a(&["upgrade", "-n"])).is_ok());
+        assert!(allowed(&a(&["install", "--dry-run", "--yes", "ripgrep"])).is_err());
+        assert!(allowed(&a(&["remove", "--dry-run", "x"])).is_err());
         assert!(allowed(&[]).is_err());
         let why = allowed(&a(&["upgrade"])).unwrap_err();
         assert!(why.contains("`upgrade` is not measured"), "{why}");

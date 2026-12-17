@@ -17,11 +17,12 @@ with a terminal).
 | [u10](./u10-find.md) | `emrac find`: an fzf-style package finder (fuzzy as you type, preview, multi-select) that hands the choice to the normal `install` | find a package without copying names |
 | [u11](./u11-oops.md) | `oops`: re-run the last failed command with a fix (stale lock, keyring, dead mirror) | typos are not the only slip |
 | [u12](./u12-speed-install-plan.md) | speed: the install plan from 1.7 s to 0.3 s (libalpm in this process instead of three pacman runs) | measured, then fixed |
-| u13 | `confevolve`: TOML and JSONC readers that keep comments and layout | Waybar, many tools' own configs |
-| u14 | `confevolve`: a rewrite is a transaction in the history that `undo` reverts | today it has its own log |
-| u15 | `capsule`: from-source flags and config overrides in the recipe; AUR packages through `bundle` | a recipe that is the whole environment |
-| u16 | `ghost`: run package hooks and scriptlets inside the namespace; AUR packages (built first) | caches, schemas, `ldconfig` |
-| u17 | `linkcheck --symbols`: in the plan preview; symbol versions | the check where the decision is made |
+| [u13](./u13-speed-upgrade-plan.md) | speed: the upgrade plan from 1.4 s to 0.8 s, and `perfmark` measures install and upgrade plans | measured, then fixed |
+| u14 | `confevolve`: TOML and JSONC readers that keep comments and layout | Waybar, many tools' own configs |
+| u15 | `confevolve`: a rewrite is a transaction in the history that `undo` reverts | today it has its own log |
+| u16 | `capsule`: from-source flags and config overrides in the recipe; AUR packages through `bundle` | a recipe that is the whole environment |
+| u17 | `ghost`: run package hooks and scriptlets inside the namespace; AUR packages (built first) | caches, schemas, `ldconfig` |
+| u18 | `linkcheck --symbols`: in the plan preview; symbol versions | the check where the decision is made |
 
 Then the three that were planned first: `which` and `files sync`, release-notes links and a
 watch-list, signed-commit trust for the AUR (u14 to u16).

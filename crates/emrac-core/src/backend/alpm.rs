@@ -278,7 +278,15 @@ impl AlpmBackend {
         };
         let repos = pacman_conf_list("--repo-list")?;
 
-        let handle = Alpm::new(root, db_path).map_err(Error::AlpmInit)?;
+        let mut handle = Alpm::new(root, db_path).map_err(Error::AlpmInit)?;
+
+        // what pacman leaves out of an upgrade: `IgnorePkg` and `IgnoreGroup`
+        for name in pacman_conf_list("IgnorePkg").unwrap_or_default() {
+            let _ = handle.add_ignorepkg(name);
+        }
+        for group in pacman_conf_list("IgnoreGroup").unwrap_or_default() {
+            let _ = handle.add_ignoregroup(group);
+        }
 
         for repo in repos {
             handle
@@ -1752,6 +1760,20 @@ mod tests {
         };
         let none: Vec<String> = Vec::new();
         assert_eq!(ours(&none), pacman(&none));
+        // the plan of a full upgrade takes its names from a libalpm simulation: the same list, in pacman's order
+        let print: Vec<String> = {
+            let out = std::process::Command::new("pacman")
+                .args(["-Su", "--print", "--print-format", "%n"])
+                .output()
+                .unwrap();
+            String::from_utf8_lossy(&out.stdout)
+                .lines()
+                .map(str::to_string)
+                .collect()
+        };
+        if let Ok(sim) = AlpmBackend::simulate(None, SimOp::Upgrade { ignore: &none }) {
+            assert_eq!(sim.adds, print);
+        }
         if let Some(first) = pacman(&none).into_iter().next() {
             let held = vec![first];
             assert_eq!(ours(&held), pacman(&held));

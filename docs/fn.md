@@ -1340,73 +1340,73 @@ Functions (69)
 - `pub AlpmBackend::init_with_dbpath()` :262
 - `AlpmBackend::init_with()` :266
 - `AlpmBackend::open_handle()` :273
-- `pub AlpmBackend::simulate()` :302
-- `pub AlpmBackend::pending_upgrade_names()` :438
-- `pub AlpmBackend::uninstalled_repo_dependencies()` :463
-- `pub AlpmBackend::search()` :477
-- `pub AlpmBackend::info()` :510
-- `pub AlpmBackend::sync_resolved()` :542
-- `pub AlpmBackend::sync_download_url()` :562
-- `pub AlpmBackend::local_resolved()` :586
-- `pub AlpmBackend::config_files()` :604
-- `pub AlpmBackend::pending_config()` :627
-- `pub AlpmBackend::verify_installed()` :650
-- `pub AlpmBackend::hook_dirs()` :680
-- `pub AlpmBackend::hook_facts()` :692
-- `AlpmBackend::file_list_handle()` :754
-- `pub AlpmBackend::config_inputs()` :768
-- `pub AlpmBackend::root()` :825
-- `pub AlpmBackend::recorded_files()` :832
-- `pub AlpmBackend::installed_node()` :848
-- `pub AlpmBackend::sync_entry()` :859
-- `pub AlpmBackend::sync_closure()` :874
-- `pub AlpmBackend::sync_version()` :903
-- `pub AlpmBackend::upgradable_names()` :914
-- `pub AlpmBackend::sync_repo_names()` :933
-- `pub AlpmBackend::installed_size()` :943
-- `pub(crate) AlpmBackend::new_dependencies_since()` :950
-- `pub AlpmBackend::file_record()` :977
-- `pub AlpmBackend::no_upgrade_patterns()` :1003
-- `pub AlpmBackend::hook_dependency_met()` :1013
-- `pub AlpmBackend::root_has()` :1020
-- `pub AlpmBackend::installed_provides()` :1028
-- `pub AlpmBackend::sync_provides()` :1037
-- `pub AlpmBackend::provided_by_other()` :1046
-- `pub AlpmBackend::installed_version()` :1056
-- `pub AlpmBackend::unsatisfied_dependencies()` :1066
-- `pub AlpmBackend::package_counts()` :1082
-- `pub AlpmBackend::installed_snapshot()` :1090
-- `pub AlpmBackend::dependencies()` :1107
-- `pub AlpmBackend::repo_shape()` :1134
-- `pub AlpmBackend::repo_meta()` :1149
-- `pub AlpmBackend::installed_compat()` :1223
-- `pub AlpmBackend::sync_dependency_names()` :1268
-- `pub AlpmBackend::installed_dependency_names()` :1289
-- `pub AlpmBackend::sync_names()` :1306
-- `pub AlpmBackend::catalog()` :1316
-- `pub AlpmBackend::installed_names()` :1356
-- `pub AlpmBackend::installed_optional_names()` :1369
-- `pub AlpmBackend::package_info()` :1386
-- `pub AlpmBackend::package_files()` :1396
-- `pub AlpmBackend::is_explicit()` :1410
-- `pub AlpmBackend::dependents()` :1418
-- `pub AlpmBackend::orphans()` :1428
-- `pub AlpmBackend::foreign_package_names()` :1490
-- `pub AlpmBackend::installed_detail()` :1507
-- `pub AlpmBackend::foreign_details()` :1524
-- `pub AlpmBackend::installed_source()` :1550
-- `pub version_is_newer()` :1576
-- `pub(crate) observe()` :1615
-- `pacman_conf()` :1671
-- `pacman_conf_list()` :1695
+- `pub AlpmBackend::simulate()` :310
+- `pub AlpmBackend::pending_upgrade_names()` :446
+- `pub AlpmBackend::uninstalled_repo_dependencies()` :471
+- `pub AlpmBackend::search()` :485
+- `pub AlpmBackend::info()` :518
+- `pub AlpmBackend::sync_resolved()` :550
+- `pub AlpmBackend::sync_download_url()` :570
+- `pub AlpmBackend::local_resolved()` :594
+- `pub AlpmBackend::config_files()` :612
+- `pub AlpmBackend::pending_config()` :635
+- `pub AlpmBackend::verify_installed()` :658
+- `pub AlpmBackend::hook_dirs()` :688
+- `pub AlpmBackend::hook_facts()` :700
+- `AlpmBackend::file_list_handle()` :762
+- `pub AlpmBackend::config_inputs()` :776
+- `pub AlpmBackend::root()` :833
+- `pub AlpmBackend::recorded_files()` :840
+- `pub AlpmBackend::installed_node()` :856
+- `pub AlpmBackend::sync_entry()` :867
+- `pub AlpmBackend::sync_closure()` :882
+- `pub AlpmBackend::sync_version()` :911
+- `pub AlpmBackend::upgradable_names()` :922
+- `pub AlpmBackend::sync_repo_names()` :941
+- `pub AlpmBackend::installed_size()` :951
+- `pub(crate) AlpmBackend::new_dependencies_since()` :958
+- `pub AlpmBackend::file_record()` :985
+- `pub AlpmBackend::no_upgrade_patterns()` :1011
+- `pub AlpmBackend::hook_dependency_met()` :1021
+- `pub AlpmBackend::root_has()` :1028
+- `pub AlpmBackend::installed_provides()` :1036
+- `pub AlpmBackend::sync_provides()` :1045
+- `pub AlpmBackend::provided_by_other()` :1054
+- `pub AlpmBackend::installed_version()` :1064
+- `pub AlpmBackend::unsatisfied_dependencies()` :1074
+- `pub AlpmBackend::package_counts()` :1090
+- `pub AlpmBackend::installed_snapshot()` :1098
+- `pub AlpmBackend::dependencies()` :1115
+- `pub AlpmBackend::repo_shape()` :1142
+- `pub AlpmBackend::repo_meta()` :1157
+- `pub AlpmBackend::installed_compat()` :1231
+- `pub AlpmBackend::sync_dependency_names()` :1276
+- `pub AlpmBackend::installed_dependency_names()` :1297
+- `pub AlpmBackend::sync_names()` :1314
+- `pub AlpmBackend::catalog()` :1324
+- `pub AlpmBackend::installed_names()` :1364
+- `pub AlpmBackend::installed_optional_names()` :1377
+- `pub AlpmBackend::package_info()` :1394
+- `pub AlpmBackend::package_files()` :1404
+- `pub AlpmBackend::is_explicit()` :1418
+- `pub AlpmBackend::dependents()` :1426
+- `pub AlpmBackend::orphans()` :1436
+- `pub AlpmBackend::foreign_package_names()` :1498
+- `pub AlpmBackend::installed_detail()` :1515
+- `pub AlpmBackend::foreign_details()` :1532
+- `pub AlpmBackend::installed_source()` :1558
+- `pub version_is_newer()` :1584
+- `pub(crate) observe()` :1623
+- `pacman_conf()` :1679
+- `pacman_conf_list()` :1703
 
 Tests (5)
 
 - `a_swap_is_likely_safe_only_when_everything_provided_is_still_provided()` :83
 - `the_message_names_both_packages_the_dependent_and_the_command()` :90
 - `an_unclear_swap_says_what_is_missing_and_is_not_offered_as_safe()` :104
-- `pending_upgrade_names_agree_with_pacman_on_this_machine()` :1726
-- `observe_and_classify_against_a_temp_root()` :1765
+- `pending_upgrade_names_agree_with_pacman_on_this_machine()` :1734
+- `observe_and_classify_against_a_temp_root()` :1787
 
 Test helpers (1)
 
@@ -3281,40 +3281,40 @@ Functions (19)
 - `pub Measured::wall()` :100
 - `pub Measured::cpu()` :103
 - `pub Measured::peak_kib()` :106
-- `pub subcommand()` :176
-- `pub allowed()` :183
-- `pub child_args()` :216
-- `pub default_suite()` :228
-- `pub perf_dir()` :258
-- `pub saved_path()` :272
-- `pub valid_name()` :284
-- `pub compare()` :309
-- `pub ms_text()` :325
-- `pub spark()` :341
-- `pub robust_spread()` :369
-- `pub steadiness()` :382
-- `pub slow_runs()` :395
+- `pub subcommand()` :178
+- `pub allowed()` :190
+- `pub child_args()` :228
+- `pub default_suite()` :240
+- `pub perf_dir()` :272
+- `pub saved_path()` :286
+- `pub valid_name()` :298
+- `pub compare()` :323
+- `pub ms_text()` :339
+- `pub spark()` :355
+- `pub robust_spread()` :383
+- `pub steadiness()` :396
+- `pub slow_runs()` :409
 
 Tests (14)
 
-- `the_statistics_of_a_few_runs()` :415
-- `one_slow_run_does_not_move_the_median()` :430
-- `only_commands_that_read_are_measured()` :437
-- `what_would_use_the_network_is_run_offline()` :460
-- `every_command_in_the_default_suite_may_be_measured()` :471
-- `a_change_is_a_change_only_beyond_the_noise()` :481
-- `times_are_worded_for_a_glance()` :493
-- `the_runs_are_drawn_from_fastest_to_slowest()` :503
-- `steadiness_is_said_in_words()` :516
-- `one_odd_run_is_an_outlier_not_noise()` :526
-- `a_saved_run_is_found_in_the_directory_by_its_name()` :539
-- `the_directory_is_emracs_own_unless_configured()` :553
-- `a_name_for_a_saved_run_must_be_a_name()` :575
-- `a_report_survives_being_saved_and_read()` :584
+- `the_statistics_of_a_few_runs()` :429
+- `one_slow_run_does_not_move_the_median()` :444
+- `only_commands_that_read_are_measured()` :451
+- `what_would_use_the_network_is_run_offline()` :479
+- `every_command_in_the_default_suite_may_be_measured()` :490
+- `a_change_is_a_change_only_beyond_the_noise()` :500
+- `times_are_worded_for_a_glance()` :512
+- `the_runs_are_drawn_from_fastest_to_slowest()` :522
+- `steadiness_is_said_in_words()` :535
+- `one_odd_run_is_an_outlier_not_noise()` :545
+- `a_saved_run_is_found_in_the_directory_by_its_name()` :558
+- `the_directory_is_emracs_own_unless_configured()` :572
+- `a_name_for_a_saved_run_must_be_a_name()` :594
+- `a_report_survives_being_saved_and_read()` :603
 
 Test helpers (1)
 
-- `a()` :410
+- `a()` :424
 
 ### `crates/emrac-core/src/pins.rs`
 
@@ -4459,131 +4459,131 @@ Functions (165)
 - `pub Sources::plan_upgrade()` :1677
 - `Sources::pins()` :1688
 - `Sources::plan_full_upgrade()` :1692
-- `Sources::upgrade_view()` :1788
-- `pub Sources::sync_db_age_days()` :1816
-- `Sources::plan_targeted_upgrade()` :1832
-- `pub Sources::upgrade_official()` :1900
-- `Sources::official_upgrade_packages()` :1914
-- `pub Sources::plan_remove()` :1947
-- `pub Sources::installed_names_set()` :1959
-- `pub Sources::timeline()` :1967
-- `pub Sources::score_facts()` :1985
-- `Sources::score_outside()` :2135
-- `pub Sources::bundle_create()` :2306
-- `pub Sources::installed_pairs()` :2433
-- `pub Sources::execute_bundle()` :2442
-- `pub Sources::export()` :2447
-- `pub Sources::import_report()` :2464
-- `pub Sources::stats()` :2488
-- `pub Sources::benchmark_targets()` :2500
-- `pub Sources::official_build()` :2522
-- `pub Sources::ghost_plan()` :2583
-- `pub Sources::ghost_file()` :2622
-- `pub Sources::capsule_recipe()` :2684
-- `pub Sources::capsule_files()` :2734
-- `pub Sources::build_tools_since()` :2769
-- `pub Sources::preview()` :2781
-- `pub Sources::advice()` :2793
-- `pub Sources::policy_preview()` :2838
-- `pub Sources::config_preview()` :2897
-- `pub Sources::hook_preview()` :2985
-- `pub Sources::verify()` :3010
-- `pub Sources::installed_version()` :3041
-- `pub Sources::plan_rollback()` :3049
-- `pub Sources::plan_redo()` :3054
-- `Sources::plan_reversal()` :3058
-- `pub Sources::rehearse_undo()` :3097
-- `Sources::locate_file()` :3111
-- `Sources::locate_remote()` :3125
-- `Sources::fetch_downloads()` :3156
-- `pub Sources::plan_downgrade()` :3175
-- `pub Sources::list_versions()` :3251
-- `Sources::local_versions()` :3271
-- `pub Sources::execute_downgrade()` :3284
-- `pub Sources::plan_reinstall()` :3294
-- `pub Sources::execute_reinstall()` :3425
-- `pub Sources::execute_rollback()` :3442
-- `pub Sources::pin()` :3463
-- `pub Sources::doctor()` :3486
-- `pub Sources::vuln_report()` :3496
-- `Sources::vuln_doctor_check()` :3511
-- `pub Sources::vuln_check_plan()` :3595
-- `pub Sources::doctor_env()` :3711
-- `pub Sources::doctor_markdown()` :3734
-- `pub Sources::bug_report()` :3754
-- `Sources::doctor_inputs()` :3779
-- `pub Sources::deps()` :4124
-- `pub Sources::rdeps()` :4142
-- `pub Sources::why()` :4155
-- `Sources::dependency_children()` :4177
-- `pub Sources::stale_builds()` :4198
-- `pub Sources::stale_builds_split()` :4204
-- `pub Sources::rebuild_ack()` :4244
-- `pub Sources::upgrade_facts()` :4293
-- `pub Sources::status_facts()` :4359
-- `pub Sources::failed_units_now()` :4379
-- `pub Sources::plan_rebuild()` :4385
-- `pub Sources::preflight()` :4430
-- `Sources::partial_upgrade_facts()` :4476
-- `pub Sources::tree()` :4500
-- `pub Sources::graph()` :4513
-- `pub Sources::cycles()` :4523
-- `pub Sources::impact_remove()` :4529
-- `pub Sources::orphans()` :4589
-- `pub Sources::create_snapshot()` :4594
-- `pub Sources::auto_snapshot()` :4600
-- `pub Sources::plan_restore()` :4617
-- `pub Sources::bisect_timeline()` :4623
-- `pub Sources::bisect_missing()` :4634
-- `pub Sources::restore_side_removals()` :4680
-- `pub Sources::plan_restore_snapshot()` :4689
-- `pub Sources::execute_restore()` :4777
-- `pub Sources::remove()` :4864
-- `pub Sources::plan_purge()` :4871
-- `pub Sources::purge()` :4881
-- `build_plan()` :4890
-- `undo_needs()` :4932
-- `srcinfo_dependencies()` :4976
-- `dependency_conflict_for()` :4996
-- `attach_removals()` :5014
-- `pub audit_path()` :5040
-- `collect_extras()` :5069
-- `walk()` :5070
-- `pub is_package_file_name()` :5129
-- `pub inspect_package()` :5148
-- `pub(crate) action_word_of()` :5178
-- `action_word()` :5182
-- `read_trimmed()` :5193
-- `enabled_units()` :5203
-- `on_path()` :5224
-- `service_start()` :5238
-- `failed_units()` :5260
-- `pub(crate) pacnew_count()` :5270
-- `find_pacnew()` :5274
-- `walk()` :5275
-- `md5_of()` :5306
-- `dir_size()` :5320
-- `pub(crate) source_policy_waiting_now()` :5611
+- `Sources::upgrade_view()` :1797
+- `pub Sources::sync_db_age_days()` :1825
+- `Sources::plan_targeted_upgrade()` :1841
+- `pub Sources::upgrade_official()` :1909
+- `Sources::official_upgrade_packages()` :1923
+- `pub Sources::plan_remove()` :1956
+- `pub Sources::installed_names_set()` :1968
+- `pub Sources::timeline()` :1976
+- `pub Sources::score_facts()` :1994
+- `Sources::score_outside()` :2144
+- `pub Sources::bundle_create()` :2315
+- `pub Sources::installed_pairs()` :2442
+- `pub Sources::execute_bundle()` :2451
+- `pub Sources::export()` :2456
+- `pub Sources::import_report()` :2473
+- `pub Sources::stats()` :2497
+- `pub Sources::benchmark_targets()` :2509
+- `pub Sources::official_build()` :2531
+- `pub Sources::ghost_plan()` :2592
+- `pub Sources::ghost_file()` :2631
+- `pub Sources::capsule_recipe()` :2693
+- `pub Sources::capsule_files()` :2743
+- `pub Sources::build_tools_since()` :2778
+- `pub Sources::preview()` :2790
+- `pub Sources::advice()` :2802
+- `pub Sources::policy_preview()` :2847
+- `pub Sources::config_preview()` :2906
+- `pub Sources::hook_preview()` :2994
+- `pub Sources::verify()` :3019
+- `pub Sources::installed_version()` :3050
+- `pub Sources::plan_rollback()` :3058
+- `pub Sources::plan_redo()` :3063
+- `Sources::plan_reversal()` :3067
+- `pub Sources::rehearse_undo()` :3106
+- `Sources::locate_file()` :3120
+- `Sources::locate_remote()` :3134
+- `Sources::fetch_downloads()` :3165
+- `pub Sources::plan_downgrade()` :3184
+- `pub Sources::list_versions()` :3260
+- `Sources::local_versions()` :3280
+- `pub Sources::execute_downgrade()` :3293
+- `pub Sources::plan_reinstall()` :3303
+- `pub Sources::execute_reinstall()` :3434
+- `pub Sources::execute_rollback()` :3451
+- `pub Sources::pin()` :3472
+- `pub Sources::doctor()` :3495
+- `pub Sources::vuln_report()` :3505
+- `Sources::vuln_doctor_check()` :3520
+- `pub Sources::vuln_check_plan()` :3604
+- `pub Sources::doctor_env()` :3720
+- `pub Sources::doctor_markdown()` :3743
+- `pub Sources::bug_report()` :3763
+- `Sources::doctor_inputs()` :3788
+- `pub Sources::deps()` :4133
+- `pub Sources::rdeps()` :4151
+- `pub Sources::why()` :4164
+- `Sources::dependency_children()` :4186
+- `pub Sources::stale_builds()` :4207
+- `pub Sources::stale_builds_split()` :4213
+- `pub Sources::rebuild_ack()` :4253
+- `pub Sources::upgrade_facts()` :4302
+- `pub Sources::status_facts()` :4368
+- `pub Sources::failed_units_now()` :4388
+- `pub Sources::plan_rebuild()` :4394
+- `pub Sources::preflight()` :4439
+- `Sources::partial_upgrade_facts()` :4485
+- `pub Sources::tree()` :4509
+- `pub Sources::graph()` :4522
+- `pub Sources::cycles()` :4532
+- `pub Sources::impact_remove()` :4538
+- `pub Sources::orphans()` :4598
+- `pub Sources::create_snapshot()` :4603
+- `pub Sources::auto_snapshot()` :4609
+- `pub Sources::plan_restore()` :4626
+- `pub Sources::bisect_timeline()` :4632
+- `pub Sources::bisect_missing()` :4643
+- `pub Sources::restore_side_removals()` :4689
+- `pub Sources::plan_restore_snapshot()` :4698
+- `pub Sources::execute_restore()` :4786
+- `pub Sources::remove()` :4873
+- `pub Sources::plan_purge()` :4880
+- `pub Sources::purge()` :4890
+- `build_plan()` :4899
+- `undo_needs()` :4941
+- `srcinfo_dependencies()` :4985
+- `dependency_conflict_for()` :5005
+- `attach_removals()` :5023
+- `pub audit_path()` :5049
+- `collect_extras()` :5078
+- `walk()` :5079
+- `pub is_package_file_name()` :5138
+- `pub inspect_package()` :5157
+- `pub(crate) action_word_of()` :5187
+- `action_word()` :5191
+- `read_trimmed()` :5202
+- `enabled_units()` :5212
+- `on_path()` :5233
+- `service_start()` :5247
+- `failed_units()` :5269
+- `pub(crate) pacnew_count()` :5279
+- `find_pacnew()` :5283
+- `walk()` :5284
+- `md5_of()` :5315
+- `dir_size()` :5329
+- `pub(crate) source_policy_waiting_now()` :5620
 
 Tests (11)
 
-- `a_list_refreshed_today_or_yesterday_is_fresh()` :5339
-- `anything_older_or_of_unknown_age_is_stale_and_keeps_the_reason()` :5351
-- `undoing_needs_the_old_versions_of_only_what_the_record_really_changed()` :5410
-- `dependencies_come_from_every_dependency_key_once()` :5453
-- `only_a_failed_dependency_step_is_explained()` :5463
-- `removals_are_listed_with_their_reason_and_their_space_is_subtracted()` :5501
-- `provider_choices_are_carried_into_the_plan_in_pacmans_order()` :5523
-- `nothing_found_leaves_the_plan_untouched()` :5547
-- `a_failed_simulation_is_said_not_silently_dropped()` :5556
-- `plans_without_extras_serialize_without_the_empty_fields()` :5566
-- `package_files_are_told_from_package_names()` :5587
+- `a_list_refreshed_today_or_yesterday_is_fresh()` :5348
+- `anything_older_or_of_unknown_age_is_stale_and_keeps_the_reason()` :5360
+- `undoing_needs_the_old_versions_of_only_what_the_record_really_changed()` :5419
+- `dependencies_come_from_every_dependency_key_once()` :5462
+- `only_a_failed_dependency_step_is_explained()` :5472
+- `removals_are_listed_with_their_reason_and_their_space_is_subtracted()` :5510
+- `provider_choices_are_carried_into_the_plan_in_pacmans_order()` :5532
+- `nothing_found_leaves_the_plan_untouched()` :5556
+- `a_failed_simulation_is_said_not_silently_dropped()` :5565
+- `plans_without_extras_serialize_without_the_empty_fields()` :5575
+- `package_files_are_told_from_package_names()` :5596
 
 Test helpers (3)
 
-- `record()` :5378
-- `empty_plan()` :5479
-- `removal()` :5491
+- `record()` :5387
+- `empty_plan()` :5488
+- `removal()` :5500
 
 ### `crates/emrac-core/src/stale_builds.rs`
 

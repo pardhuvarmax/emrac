@@ -1696,14 +1696,26 @@ impl Sources {
         // stale list it would leave out everything published since.
         let view = self.upgrade_view(offline);
         let dbpath = view.dbpath.as_deref();
-        let names = self.pacman.resolve_full_upgrade(&ignore, dbpath)?;
+        // One libalpm run in this process says what would be upgraded (and, below, what it would
+        // remove). It is what `pacman -Su --print` prints, in the same order, without starting pacman,
+        // its keyring check and a second read of every database (about 0.8 s); if libalpm cannot
+        // prepare the transaction, pacman is asked as before and words the failure.
+        let simulation = AlpmBackend::simulate(dbpath, SimOp::Upgrade { ignore: &ignore });
+        let names = match &simulation {
+            Ok(sim) => sim.adds.clone(),
+            Err(_) => self.pacman.resolve_full_upgrade(&ignore, dbpath)?,
+        };
         let mut held_names: Vec<String> = if ignore.is_empty() {
             Vec::new()
         } else {
             // What would be upgraded without the pins: the difference is
             // what they hold back.
-            let all = self.pacman.resolve_full_upgrade(&[], dbpath)?;
-            all.into_iter().filter(|n| ignore.contains(n)).collect()
+            let sync_view = view.alpm.as_ref().unwrap_or(&self.alpm);
+            sync_view
+                .pending_upgrade_names(&[])
+                .into_iter()
+                .filter(|n| ignore.contains(n))
+                .collect()
         };
         let (mut packages, total_download_size, total_installed_size_delta) =
             self.official_upgrade_packages(&names, view.alpm.as_ref().unwrap_or(&self.alpm));
@@ -1755,10 +1767,7 @@ impl Sources {
         };
         // What `-Syu` would remove to resolve conflicts and replacements,
         // worked out against the same (fresh) databases as the plan itself.
-        attach_removals(
-            &mut plan,
-            AlpmBackend::simulate(dbpath, SimOp::Upgrade { ignore: &ignore }),
-        );
+        attach_removals(&mut plan, simulation);
         // An AUR rebuild whose dependencies would remove something still
         // required stops mid-build; say so now.
         let sync_view = view.alpm.as_ref().unwrap_or(&self.alpm);
