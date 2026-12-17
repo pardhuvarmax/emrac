@@ -1,0 +1,20 @@
+  <h2 id="maintainers">For AUR maintainers</h2>
+  <p>Emrac also helps with publishing. It runs the pre-submission checks in a clean sandbox before anything is pushed. Credentials stay with you: you configure your own SSH key, and only the push step can read it.</p>
+  <div class="box checks" id="checks">
+    <div class="bh">Pre-submission checklist<span>click to mark</span></div>
+    <label><input type="checkbox"><div><b>Lint the PKGBUILD</b><small>Static analysis, without executing the script.</small></div></label>
+    <label><input type="checkbox"><div><b>Clean-room build</b><small>Build and run <code>check()</code> in the sandbox.</small></div></label>
+    <label><input type="checkbox"><div><b>Verify .SRCINFO</b><small>Regenerated and compared, so the two cannot drift.</small></div></label>
+    <label><input type="checkbox"><div><b>Install and upgrade test</b><small>Fresh install, then an upgrade from the previous version.</small></div></label>
+    <label><input type="checkbox"><div><b>Review and push</b><small>The diff is shown and the push needs explicit confirmation.</small></div></label>
+    <div class="result"><span id="resText">0 of 5 steps verified</span><span class="tag mute" id="resTag">not ready</span></div>
+  </div>
+  <div class="box">
+    <div class="bh">~/.config/emrac/config.toml<span>keys are referenced, never stored</span></div>
+<pre class="term"><span class="k">[aur]</span>
+user = "aur"
+
+<span class="k">[aur.ssh]</span>
+identity_file = "~/.ssh/aur_ed25519"
+use_agent = true</pre>
+  </div>

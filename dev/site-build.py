@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
-"""Builds the project site's pages from `site/source.html`.
+"""Builds the project site's pages from the files in `site/`.
 
-`site/source.html` is the one document that is edited by hand and that `dev/site-sync.py`
-keeps in step with the changelog. This script cuts it at each section heading (`<h2>`) into
-one page per section, all with the same header, tabs, sidebar and footer, and the shared
-`assets/site.css` and `assets/site.js`:
+    site/shell.html          the header, tabs, sidebar, footer, styles and scripts every page shares
+    site/pages/<page>.html   the content of one page each (what goes inside its <main>)
+
+These are what you edit by hand and what `dev/site-sync.py` keeps in step with the changelog.
+This script puts a page's content into the shell and writes the page to the repo root, where
+GitHub Pages serves it, with the shared `assets/site.css` and `assets/site.js`:
 
     python3 dev/site-build.py            write the pages, sitemap.xml and robots.txt
     python3 dev/site-build.py --check    exit 1, and say which, if a generated file is out of date
     python3 dev/site-build.py --root DIR work on another tree
 
-Links of the form `#id` in the source are rewritten to point at the page that holds `id`.
-To add a page, give its section an `<h2 id="...">` in the source and a line in PAGES.
+Links of the form `#id` in a page's source are rewritten to point at the page that holds `id`.
+To add a page, add a file to `site/pages/`, a line in PAGES and a tab. (`assemble` and `disassemble`
+turn the files into one document and back; the first heading of each page file, `<h2 id="...">`,
+is what the cut is made at.)
 """
 import base64
 import hashlib
@@ -45,6 +49,7 @@ PAGES = [
 # pages made by other scripts that belong in the tabs and the sitemap
 EXTRA_TABS = [("rolling.html", "Rolling"), ("paper.html", "Paper")]
 
+MARK = "<!--content-->"
 NAV = re.compile(r'(<div id="nav">\s*<ul>\n)(.*?)(\n    <li class="push">)', re.S)
 
 
@@ -55,12 +60,35 @@ def split(source):
     marks = [(0, None)]
     for key, *_ in PAGES[1:]:
         at = body.index(f'<h2 id="{key}">')
+        at = body.rindex("\n", 0, at) + 1  # from the start of the line, so the indentation stays with the heading
         marks.append((at, key))
     chunks = []
     for i, (at, key) in enumerate(marks):
         stop = marks[i + 1][0] if i + 1 < len(marks) else len(body)
         chunks.append(body[at:stop].rstrip() + "\n")
     return head, chunks, tail
+
+
+def assemble(root):
+    """The shell and the page files as one document (what site-sync.py edits)."""
+    root = Path(root)
+    shell = (root / "site" / "shell.html").read_text(encoding="utf-8")
+    parts = [(root / "site" / "pages" / f).read_text(encoding="utf-8") for _, f, *_ in PAGES]
+    return shell.replace(MARK, "\n".join(parts), 1)
+
+
+def disassemble(root, text):
+    """Write a document made by `assemble` back to the shell and the page files."""
+    root = Path(root)
+    head, chunks, tail = split(text)
+    files = {"shell.html": head + MARK + tail}
+    for (_, f, *_), chunk in zip(PAGES, chunks):
+        files["pages/" + f] = chunk
+    for name, body in files.items():
+        p = root / "site" / name
+        if not p.exists() or p.read_text(encoding="utf-8") != body:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(body, encoding="utf-8")
 
 
 def style_and_script(head, tail):
@@ -75,7 +103,7 @@ def ids_of(text):
 
 def build(root, given=None):
     given = given or {}
-    source = (root / "site" / "source.html").read_text(encoding="utf-8")
+    source = assemble(root)
     head, chunks, tail = split(source)
     css, js = style_and_script(head, tail)
     out = {"assets/site.css": css, "assets/site.js": js}

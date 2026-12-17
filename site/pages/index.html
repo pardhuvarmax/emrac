@@ -1,0 +1,89 @@
+
+  <h2>Emrac</h2>
+  <p class="lead">Emrac is a package management platform for Arch Linux that works on top of pacman, libalpm, makepkg, and PKGBUILD. For each package it decides whether a local source build is worth it or the binary is the better choice, shows you the plan, and records the change as a transaction you can roll back.</p>
+  <ul class="pts">
+    <li><b>Hybrid by design.</b> Build from source when it pays off, install the binary when it does not. You can always override with <code>--source</code> or <code>--binary</code>. A source build is not a one-off: the repository ships its binary again with the next version, so emrac records the choice as a policy and rebuilds after each upgrade (<a href="#source">how</a>).</li>
+    <li><b>One interface.</b> Official repositories, the AUR, and local repositories are searched, inspected, and installed the same way.</li>
+    <li><b>Plan first.</b> Every change is previewed with sizes, time estimates, conflicts, and the reasons behind each decision.</li>
+    <li><b>Reversible.</b> Builds run in a sandbox, transactions are logged, and rollback is built in.</li>
+  </ul>
+  <p><b>Where it stands.</b> The core commands and everything under <a href="#built">Available now</a> work today, including the updates that make up release r4 and the thirteen that came after it (recommendation and explanation of source or binary, time estimates, building official packages from Arch&rsquo;s packaging source, a source-build policy that upgrades honour, security data, the package score, mirror ranking, previews of hooks and config files, pacman&rsquo;s transaction in emrac&rsquo;s own style). Build profiles, the build queue and the terminal interface under <a href="#features">Planned features</a> are design goals, not shipped.</p>
+  <p><a class="btn" href="#built">What works today</a> &nbsp; <a class="btn alt" href="#changes">What changed</a></p>
+
+  <h3>What it does</h3>
+  <table class="box resp">
+    <tbody>
+      <tr><td>Source or binary</td><td>Scores each package for a local build from build cost, expected gain, update frequency and dependency weight, and shows the reasoning (<code>recommend</code>, <code>explain</code>, <code>score</code>). What you build from source is kept as a policy that upgrades honour (<a href="#source">how</a>).</td></tr>
+      <tr><td>One interface</td><td>Official repositories (through libalpm), the AUR and local package files are searched, inspected and installed the same way. <code>find</code> narrows them as you type.</td></tr>
+      <tr><td>Plans that match pacman</td><td>The plan comes from a fresh copy of the databases, so it lists what <code>pacman -Syu</code> will really do: sizes, time estimates, conflicts, the packages that will also go, and why.</td></tr>
+      <tr><td>Safer AUR builds</td><td>A PKGBUILD is read for risky code before anything runs (<code>audit</code>), and builds happen in a sandbox that leaves no artifacts on the host when they fail.</td></tr>
+      <tr><td>Undo</td><td>Every executed transaction goes into an append-only history. <code>undo</code>, <code>redo</code>, <code>downgrade</code> and <code>snapshot</code> / <code>restore</code> reverse a change, with files taken from the pacman cache, the AUR build folder, the repositories or the Arch Linux Archive.</td></tr>
+      <tr><td>Health</td><td><code>status</code> tells you in a few lines what needs attention, <code>doctor</code> runs read-only checks with a fix for each finding, and <code>pacnew</code> merges <code>.pacnew</code> files without losing your edits.</td></tr>
+      <tr><td>Still pacman</td><td>The verified package is installed by pacman itself, so pacman&rsquo;s own conflict and safety logic stays in charge. Emrac does not replace it.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>How a change flows</h3>
+  <table class="box resp">
+    <thead><tr><th>Step</th><th>What happens</th></tr></thead>
+    <tbody>
+      <tr><td><b>1. Plan</b></td><td>A virtual transaction is worked out in memory: files, sizes, disk impact, services. Nothing is written.</td></tr>
+      <tr><td><b>2. Preview</b></td><td>You see the plan with its reasons, including source or binary for each package. <code>--dry-run</code> stops here.</td></tr>
+      <tr><td><b>3. Confirm</b></td><td>Nothing proceeds without a yes; silence on standard input is never consent. Declining changes nothing.</td></tr>
+      <tr><td><b>4. Execute</b></td><td>Source builds run in the sandbox; pacman installs the result. Packages built from source are rebuilt after an upgrade, against the updated system.</td></tr>
+      <tr><td><b>5. Record</b></td><td>The transaction is logged, so <code>emrac undo</code> can reverse it. A failure is reported as found; emrac does not claim an untouched system it has not verified.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Try the planner</h3>
+  <div class="box" id="planner">
+    <div class="bh">emrac install<span>real output</span></div>
+    <div class="seg" role="group" aria-label="Choose a package to plan">
+      <button type="button" data-pkg="ripgrep" aria-pressed="true">ripgrep</button>
+      <button type="button" data-pkg="gimp" aria-pressed="false">gimp</button>
+    </div>
+    <pre class="term" id="term" aria-live="polite"></pre>
+    <div class="hint">What <code>emrac install</code> printed for each package, captured from emrac r3 on an Arch Linux machine and left at its question (nothing is installed). Sizes, times and versions change with the repositories and the machine.</div>
+  </div>
+
+  <h3>A first session</h3>
+  <p>These are real commands. Most of them only read; the ones that change the system show a plan and ask first.</p>
+  <pre class="term"><span class="k"># what needs your attention, from what is already on this machine</span>
+emrac status
+
+<span class="k"># search the repositories and the AUR together, or find as you type</span>
+emrac search ripgrep
+emrac find
+
+<span class="k"># should this be built here, and why</span>
+emrac recommend firefox
+emrac explain firefox
+
+<span class="k"># read a PKGBUILD for risky code without running it</span>
+emrac audit ./PKGBUILD
+
+<span class="k"># preview, confirm, run; --dry-run changes nothing</span>
+emrac install --dry-run ripgrep
+emrac install --source ripgrep
+emrac upgrade
+
+<span class="k"># something failed, or you changed your mind</span>
+emrac oops
+emrac undo
+emrac doctor</pre>
+  <p>Seventy-odd commands in all; <code>emrac &lt;command&gt; --help</code> says more about each, and the full list is on <a href="#all-commands">Available now</a>.</p>
+
+  <h3>Where to go next</h3>
+  <table class="box resp">
+    <tbody>
+      <tr><td><a href="#built">Available now</a></td><td>Everything that runs today, grouped by what you want to do, with every command listed.</td></tr>
+      <tr><td><a href="#features">Planned</a></td><td>Design goals that are not built yet: source builds end to end, build profiles and a queue, recovery, maintainer pipelines, a terminal interface.</td></tr>
+      <tr><td><a href="#source">Source or binary</a></td><td>How a package is scored, with a worked comparison of two packages.</td></tr>
+      <tr><td><a href="#safety">Safety</a></td><td>Transactions, the four layers between a request and your system, and what a source-build policy guarantees and does not.</td></tr>
+      <tr><td><a href="#maintainers">Maintainers</a></td><td>For people who publish AUR packages: checks before you submit, an upstream watcher, a safe push.</td></tr>
+      <tr><td><a href="#theming">Theming</a></td><td>Themes and backgrounds, with the config that sets them.</td></tr>
+      <tr><td><a href="#changes">Changes</a></td><td>Every release and update, newest first.</td></tr>
+      <tr><td><a href="#install">Download</a></td><td>The install script, the AUR, pacman or from source.</td></tr>
+      <tr><td><a href="rolling.html">Rolling</a> &middot; <a href="paper.html">Paper</a></td><td>Signed builds of each update before the next release, and the technical paper.</td></tr>
+    </tbody>
+  </table>

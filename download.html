@@ -41,7 +41,7 @@
 
 <div class="wrap" id="page">
 <main id="top">
-<h2 id="install">Download</h2>
+  <h2 id="install">Download</h2>
   <p>Emrac is at release r4. The install script builds a pacman package from the release tarball (after checking its checksum) and installs it with pacman, so <code>pacman -Rns emrac</code> removes it. The AUR and a binary repository are not published yet, so those tabs show the intended commands. Read a script before you run it.</p>
   <p><b>Releases and rolling builds.</b> Releases (r) are the stable cycle and the default channel follows only them. Between releases, every update (u) that passes CI is also built and signed as a <a href="rolling.html">rolling build</a>, without a tag: <code>emrac config set self.channel rolling</code>, then <code>emrac self sync</code> and <code>emrac self upgrade</code>; <code>emrac config set self.channel stable</code> goes back. A rolling signature means the build came out of the project's pipeline after CI passed; no person approves it, as one does a release. The release index and rules feed are signed by one key, <code>694F740987F3AC93866B1C40051CEA2E7380B04A</code>; rolling builds, and the release after r4, have a copy of it built in and require the signature by default.</p>
   <div class="tabs" role="tablist" aria-label="Installation method">

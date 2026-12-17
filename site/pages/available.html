@@ -1,0 +1,203 @@
+  <h2 id="built">Available now</h2>
+  <p>Release <b>r4</b> is tagged, and thirteen updates have followed it; the sections marked <em>since r2</em> arrived with release r3. Everything below runs today. Each command that changes the system was also tried against a real pacman in a container, and <a href="#changes">the change list</a> says what was seen for each slice.</p>
+  <h3>Everyday commands</h3>
+  <table class="box resp">
+    <tbody>
+      <tr><td><code>search</code> / <code>info</code></td><td>Official repositories (libalpm) and the AUR (RPC, with retries) behind one interface. <code>--official</code>, <code>--aur</code>, <code>--offline</code>, <code>--json</code>.</td></tr>
+      <tr><td><code>install</code> / <code>remove</code> / <code>upgrade</code></td><td>Preview, confirm, run. <code>upgrade</code> covers official packages and the AUR, holds back pins, and can save a snapshot first. <code>--dry-run</code> changes nothing.</td></tr>
+      <tr><td><code>build &lt;pkg|dir&gt;</code></td><td>Builds an AUR package or a local PKGBUILD folder without installing it, in the sandbox.</td></tr>
+      <tr><td><code>config</code> / <code>completion</code></td><td>Persisted defaults in <code>~/.config/emrac/config.toml</code>; bash, zsh and fish completion.</td></tr>
+    </tbody>
+  </table>
+  <h3>Plans that match what pacman does</h3>
+  <table class="box resp">
+    <tbody>
+      <tr><td>Fresh previews</td><td>The upgrade plan comes from a throwaway copy of the databases synced just now, so it lists what <code>pacman -Syu</code> will really do. An old package list is called out; an empty plan is never reported as &ldquo;up to date&rdquo; from stale data.</td></tr>
+      <tr><td>What will also go</td><td>Packages removed to resolve conflicts or replacements, and which provider pacman will pick for a dependency, are listed before you confirm, and recorded in the history.</td></tr>
+      <tr><td>pacman&rsquo;s own questions</td><td>Without <code>--yes</code> pacman asks its own questions. Silence on standard input is never consent: a closed terminal declines.</td></tr>
+      <tr><td>Dependency conflicts</td><td>When an AUR build stops because one package conflicts with another that something still requires, emrac explains which, why, and whether the swap looks safe &mdash; and offers it, default no. The plan warns beforehand.</td></tr>
+    </tbody>
+  </table>
+  <h3>Building AUR packages safely</h3>
+  <table class="box resp">
+    <tbody>
+      <tr><td><code>audit</code></td><td>Reads a PKGBUILD, its scriptlets and shipped files, and inspects any built package file. Findings are info, warning, <b>high</b> (a default-no prompt that <code>--yes</code> does not answer; <code>--accept-risks</code> does) or <b>critical</b> (refused, no override).</td></tr>
+      <tr><td>Package manifest</td><td>The built package is inspected before <code>pacman -U</code>: setuid files, hooks, sudoers, accounts, units, scripts, and which installed packages it would remove.</td></tr>
+      <tr><td>Sandbox</td><td>bubblewrap: read-only root, empty home, cleared environment, no network unless you allow it. Dependencies and sources are fetched on the host (signatures checked with your keyring); extraction, build and packaging run inside. <code>--no-sandbox</code> exists as a flag only, never a config key.</td></tr>
+      <tr><td>Limits</td><td>Memory, process count, temporary size and time are capped (<code>build.*</code> in the config); the kernel&rsquo;s own counters say which limit stopped a build.</td></tr>
+      <tr><td>Real-world fixes</td><td>Split packages are fetched from their base&rsquo;s repository; fakeroot works inside the sandbox; a failed build offers a retry with the network on only when its output shows a blocked download.</td></tr>
+    </tbody>
+  </table>
+  <h3>Undo, downgrade and restore</h3>
+  <table class="box resp">
+    <tbody>
+      <tr><td><code>history</code></td><td>An append-only log of every executed transaction, failures and conflict removals included.</td></tr>
+      <tr><td><code>rollback</code> / <code>undo</code> / <code>redo</code></td><td>Reverse and re-apply recorded transactions. Files come from the pacman cache, the AUR build folder, the repositories or the Arch Linux Archive; the current state is checked first.</td></tr>
+      <tr><td><code>downgrade</code> / <code>reinstall</code> / <code>purge</code></td><td>One package back to an older version; the same version again; remove a package with its modified configs.</td></tr>
+      <tr><td><code>snapshot</code> / <code>restore</code></td><td>Named restore points of the installed package set (not files), optionally saved before every <code>upgrade</code>.</td></tr>
+      <tr><td><code>pin</code> / <code>unpin</code></td><td>Hold a package back from <code>upgrade</code> with a reason and an expiry.</td></tr>
+    </tbody>
+  </table>
+  <h3>Health and housekeeping</h3>
+  <table class="box resp">
+    <tbody>
+      <tr><td><code>status</code></td><td>What needs your attention, in a few lines, from what is already on this machine (no network, no root): packages behind and how old the databases are, unread and critical Arch news, held packages, source rebuilds waiting, orphans, <code>.pacnew</code> files, a reboot, a cut-off transaction. <code>--all</code> adds what is fine; <code>--short</code> is one line for a prompt or a bar and prints nothing when all is well; <code>--json</code> is data.</td></tr>
+      <tr><td><code>doctor</code></td><td>Read-only checks with a fix for each finding: dependencies, databases, pending upgrades against fresh repositories, kernel, disk, caches, orphans, <code>.pacnew</code> files, failed units, pins, tools, sandbox. <code>--report</code> writes a sanitized bug report.</td></tr>
+      <tr><td><code>verify</code> &middot; <code>deps</code> / <code>rdeps</code> / <code>why</code> / <code>orphans</code></td><td>Installed files against pacman&rsquo;s record; read-only dependency inspection.</td></tr>
+      <tr><td><code>pacnew</code></td><td>Finds <code>.pacnew</code> and <code>.pacsave</code> files and compares the file the old package shipped, your live file and the new one, so your edits are told from upstream&rsquo;s. Keep, take, merge or edit each; the result is checked first (sudoers, sshd_config, pacman.conf, fstab, mirrorlist, JSON, shell files), both files are saved, every change is recorded and <code>pacnew revert</code> puts it back.</td></tr>
+      <tr><td><code>cache</code></td><td>Source, build, binary and pacman caches: list, stats, clean, trim, purge (<code>cc</code> and <code>cs</code> shortcuts). <code>clean</code> keeps what <code>undo</code> needs; <code>--lean</code> keeps one rollback set and drops the rest.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Before a change, and after <small>since r2</small></h3>
+  <table class="box resp">
+    <tbody>
+      <tr><td>Pre-flight checks</td><td>Before anything is asked or changed: free space on <code>/</code>, for the downloads, on <code>/boot</code> and the EFI partition; the battery; that a mirror answers; and for a kernel upgrade, that another kernel is installed, the fallback initramfs exists and the bootloader names the image. Removing the last kernel is refused. <code>/boot</code> is often readable by root only; those checks then say so instead of guessing.</td></tr>
+      <tr><td>Partial-upgrade gate</td><td>Installing or upgrading only some packages while others have upgrades waiting is refused, with the packages named and <code>emrac upgrade</code> as the fix; <code>--allow-partial</code> lets one run through. A plan that would install an older version than the one you have is refused too.</td></tr>
+      <tr><td>Plan ids</td><td>Every plan shows an id (<code>digest</code> in <code>--json</code>). <code>--expect-plan</code> runs only that plan, and a plan you looked at for half a minute or more is made again just before it commits and must be the same. The id is kept in your history.</td></tr>
+      <tr><td>Update risk, and the report</td><td>An upgrade plan says LOW, MEDIUM or HIGH and why (a new kernel, glibc, systemd, pacman, the bootloader, critical news&hellip;). Afterwards, and with <code>emrac report</code>: whether to reboot, services still running old files, new failed units, AUR packages the upgrade broke, new <code>.pacnew</code> files.</td></tr>
+      <tr><td>pacman&rsquo;s own database</td><td>A small backup of the local package database before each transaction, <code>pacman -Dk</code> before and after, the restore command if it came out worse, and a warning when a repository serves data older than you have seen.</td></tr>
+    </tbody>
+  </table>
+  <h3>Trust <small>since r2</small></h3>
+  <table class="box resp">
+    <tbody>
+      <tr><td>AUR trust signals</td><td>In the review and in <code>info</code>: a name one letter from a real package, orphaned or very new packages, a changed maintainer, sources or checksums that changed under the same version, a new source host, changed signing keys. The serious ones ask a default-no question.</td></tr>
+      <tr><td><code>news</code></td><td>The Arch Linux news, with what you have not seen marked, shown under every upgrade plan. A breaking change, a request for manual intervention, or news touching the kernel, bootloader, glibc, systemd, pacman or drivers stops the upgrade until you have read it (<code>news ack</code>, or <code>--ack-news</code> once); the rest only warns.</td></tr>
+    </tbody>
+  </table>
+  <h3>History you can check, and emrac itself <small>since r2</small></h3>
+  <table class="box resp">
+    <tbody>
+      <tr><td><code>history</code> &middot; <code>ledger</code></td><td>Every record is chained to the one before by a hash, so <code>history verify</code> finds an edit; old records can be archived and failures acknowledged. A second, root-owned append-only copy (the ledger) is kept through <code>sudo</code>; <code>history verify</code> compares them and can rebuild the history from it, and optional kernel audit rules report what else touched it. A short <code>history anchor</code> code kept elsewhere shows a rewrite or a cut-off tail. It does not stop root, and says so.</td></tr>
+      <tr><td>Cut-off transactions</td><td>A journal written before pacman runs and locked while it does: after a power cut or a killed terminal the next run, or <code>history recover</code>, reads pacman&rsquo;s log, says which packages were done and which were not reached, and records it.</td></tr>
+      <tr><td><code>rebuild</code></td><td>Builds installed AUR packages again from source through the same audit, after a library, Python or Qt update broke them; <code>--check</code> says which ones, and why. Binary (<code>-bin</code>) packages are named and left alone, since rebuilding them fixes nothing.</td></tr>
+      <tr><td><code>tree</code> &middot; <code>graph</code> &middot; <code>impact</code> &middot; <code>cycles</code></td><td>A package&rsquo;s dependencies as a tree or Graphviz source; what removing, installing or upgrading it would affect, with services and desktop entries; packages that require each other.</td></tr>
+      <tr><td><code>self</code></td><td><code>check</code> and <code>diagnose</code> look at emrac&rsquo;s own installation; <code>sync</code> and <code>news</code> keep a checked copy of the release index; <code>upgrade</code> and <code>downgrade</code> download a release, verify it, build a package and install it with pacman. Only a copy a pacman package owns is ever changed.</td></tr>
+      <tr><td><code>config</code></td><td>The settings file is framed and documented (what each key does, its default, what changed); <code>config refresh</code> brings an older file up to that form.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Source or binary <small>since r3</small></h3>
+  <table class="box resp">
+    <tbody>
+      <tr><td>Time estimates</td><td>Every install and upgrade plan ends with how long it will take, how sure that is and what it rests on; <code>emrac eta</code> says it for packages you name. A build is estimated from earlier builds of the same package here, scaled for the cores; the download from earlier transactions; a first build of something large gets no number, not a guess. The build screen shows the time left beside its clock, and a record of how close estimates came is kept.</td></tr>
+      <tr><td><code>strays</code> &middot; <code>linkcheck</code></td><td><code>emrac strays</code> lists the files under <code>/usr</code> and <code>/opt</code> that no package owns and what they look like they came from (pip, npm, a package&rsquo;s directory&hellip;); read only. <code>emrac linkcheck</code>, and a line under every upgrade or removal plan, names the programs nobody packaged (<code>/usr/local</code>, <code>~/.local</code>, <code>/opt</code>) that would lose a shared library to the change, with the package change that causes it.</td></tr>
+      <tr><td><code>bisect</code></td><td>Something worked last week and does not now: <code>emrac bisect --good tx-12 --test '&hellip;'</code> restores the states the machine really had, halves the range each time, and names the first transaction after which it is broken. It searches transactions, never packages, so no state is a partial upgrade. It never changes a protected package (the kernel, glibc, systemd, pacman, the shell and base tools, the boot and storage tools) on a live host, and says so when the culprit hides behind one; every package file is checked to exist first, a snapshot is saved, and the end state is checked against the exact list taken at the start.</td></tr>
+      <tr><td>Recommend and explain</td><td>Source or binary for a package, from stated rules, with the reasoning input by input and what would change it. Builds are timed, so the estimates improve.</td></tr>
+      <tr><td><code>install --source</code> / <code>--binary</code></td><td><code>--source</code> builds an official package from Arch&rsquo;s packaging source at the tag of the repository&rsquo;s version: audited, built in the sandbox, the result inspected, then installed with <code>pacman -U</code>. <code>--binary</code> compiles nothing and refuses a package that exists only as source, naming its <code>-bin</code> one. <code>install.prefer = recommend</code> lets <code>recommend</code> choose when you do not.</td></tr>
+      <tr><td><code>from-source</code></td><td>What you asked to build from source is a recorded policy, apart from pins. An upgrade marks those packages, installs the repository&rsquo;s binaries first, then rebuilds each from the new packaging source. A failed rebuild keeps the binary and the policy, marks it pending, and makes the upgrade exit non-zero; it never falls back silently. <code>list</code>, <code>add</code>, <code>drop</code>, <code>rebuild</code>.</td></tr>
+      <tr><td>Origin is checked</td><td>&ldquo;Built here&rdquo; is not claimed from the version alone: emrac compares the build date and packager pacman recorded. It says <i>source verified</i>, <i>repository file detected</i> (after <code>pacman -S</code> or <code>reinstall</code>), <i>origin unverified</i>, <i>rebuild pending</i> or <i>policy mismatch</i>; <code>doctor</code> and every plan list a policy that is not being honoured. A record that cannot be read stops upgrades instead of reading as &ldquo;no policy&rdquo;.</td></tr>
+      <tr><td>Score and advice</td><td><code>score</code> is a report card for a package (reproducibility, provenance, compatibility, packaging quality, upstream health, an overall number and weights you can set); the advisor gives advice under a big plan; <code>vulns</code> shows Arch security data, with a gate before installs.</td></tr>
+    </tbody>
+  </table>
+  <h3>Previews, policy and mirrors <small>since r3</small></h3>
+  <table class="box resp">
+    <tbody>
+      <tr><td>Previews</td><td>A plan lists the pacman hooks that will run (and which could stop it), the config files you edited that will get a <code>.pacnew</code> or <code>.pacsave</code>, and the files you overrode or diverted that it touches. <code>override</code> and <code>divert</code> keep those choices across upgrades, reinstalls and removals.</td></tr>
+      <tr><td>After a failure</td><td>What pacman leaves behind when a transaction fails is found and reported; the tools an AUR build installed only to build are offered for removal.</td></tr>
+      <tr><td><code>mirrors</code></td><td>Mirror Intelligence: measure, rank, write and apply.</td></tr>
+      <tr><td>Machines</td><td><code>export</code> and <code>import</code>: a file of the machine and a report; only what is safe is applied. <code>bundle</code>: carry packages on a drive to a machine without a network, verified before they are used.</td></tr>
+    </tbody>
+  </table>
+  <h3>How it looks and what it shows <small>since r3</small></h3>
+  <table class="box resp">
+    <tbody>
+      <tr><td>Terminal output</td><td>On a terminal, pacman&rsquo;s transaction is drawn by emrac (a table for the database sync, downloads that animate in place); pacman still runs, asks and prints its prompts. AUR builds and reviews show phases, a live line, errors and the log. Piped or <code>--json</code> output stays plain.</td></tr>
+      <tr><td>Themes</td><td>Marks, boxes, tables, heat-coloured bars and sparklines, themes, animations, and a designed <code>--version</code>; every help page is in colour.</td></tr>
+      <tr><td>Views</td><td><code>timeline</code> shows transactions, snapshots and build times on one line; <code>stats</code> and <code>benchmark</code> give build statistics and a binary-versus-source comparison; <code>graph</code> draws dependency graphs in the terminal.</td></tr>
+      <tr><td><code>perfmark</code></td><td>Measures emrac itself: commands that only read are run several times as separate processes, offline, and the table gives emrac&rsquo;s own median time, the total seen from outside, the fastest and the 95th percentile, CPU, peak memory and each run as a glyph. <code>--save NAME</code> keeps a run by itself in an <code>emrac-perf/</code> directory in emrac&rsquo;s own directory and <code>--against NAME</code> compares a later one with it (<code>same</code>, or <code>N % faster</code> / <code>slower</code>, beyond the noise); <code>--list</code> says what is kept; <code>--json</code> is the data. Commands that change the system are refused.</td></tr>
+      <tr><td>Timing line</td><td>On a terminal every run ends with one line (help and usage errors too), <code>&#10004; status in 0.26 s &middot; cpu 0.21 s &middot; 14 MiB</code>: how long emrac itself took, the CPU it used and its peak memory. What it waited for (pacman, a build, a download, your answer) is left out and, from a second, said as <code>waited 3 min 12 s</code>. Piped it prints nothing; <code>clui.timing</code> is <code>auto</code>, <code>always</code> or <code>never</code>.</td></tr>
+      <tr><td>Help pages</td><td><code>man</code>, <code>docs</code>, <code>license</code>, <code>credits</code>, <code>support</code>, <code>feedback</code> and <code>bug-report</code> inside the program, and <code>man emrac</code>. <code>emrac install</code> also takes package files, as <code>pacman -U</code> does.</td></tr>
+    </tbody>
+  </table>
+
+
+  <h3 id="all-commands">Every command</h3>
+  <!-- sync:commands -->
+  <p>Every command the program has today, read from its own command list (73 of them; <code>emrac &lt;command&gt; --help</code> says more).</p>
+  <table class="box resp">
+    <tbody>
+      <tr><td colspan="2"><b>Everyday</b></td></tr>
+      <tr><td><code>status</code></td><td>What needs your attention, in a few lines.</td></tr>
+      <tr><td><code>search</code></td><td>Search official repositories and the AUR by package name or description.</td></tr>
+      <tr><td><code>find</code> / <code>fz</code></td><td>Find a package as you type, in the manner of fzf.</td></tr>
+      <tr><td><code>oops</code></td><td>Say what went wrong with the last command that failed, offer the fix (a stale lock, a misspelt package) and run it again.</td></tr>
+      <tr><td><code>info</code></td><td>Show detailed metadata for a package, official repos or the AUR.</td></tr>
+      <tr><td><code>install</code></td><td>Install one or more packages from official repositories or the AUR, or package files on this machine (<code>emrac install ./foo-1.0-1-x86_64.pkg.tar.zst</code>, what <code>pacman -U</code> does, with the same plan, audit and history).</td></tr>
+      <tr><td><code>remove</code></td><td>Remove one or more installed packages.</td></tr>
+      <tr><td><code>purge</code></td><td>Remove packages and delete their config files instead of keeping modified ones as .pacsave.</td></tr>
+      <tr><td><code>upgrade</code></td><td>Upgrade installed packages, official repos and the AUR alike.</td></tr>
+      <tr><td><code>reinstall</code></td><td>Put the installed version of one or more packages back (repair).</td></tr>
+      <tr><td><code>downgrade</code></td><td>Go back to an older version of an installed package.</td></tr>
+      <tr><td><code>build</code></td><td>Build AUR packages or a local PKGBUILD directory in the sandbox and show what the result would change, without installing anything.</td></tr>
+      <tr><td><code>ghost</code></td><td>Try packages without installing them.</td></tr>
+      <tr><td colspan="2"><b>Dependencies</b></td></tr>
+      <tr><td><code>deps</code> / <code>depends</code></td><td>Show a package's dependencies.</td></tr>
+      <tr><td><code>rdeps</code> / <code>required-by</code></td><td>Show which installed packages need a package.</td></tr>
+      <tr><td><code>why</code></td><td>Explain why an installed package is on this system.</td></tr>
+      <tr><td><code>orphans</code></td><td>List dependencies nothing needs any more.</td></tr>
+      <tr><td><code>tree</code></td><td>Show a package's dependencies as a tree (installed packages).</td></tr>
+      <tr><td><code>graph</code></td><td>The dependency graph of a package, as text, Graphviz <code>dot</code> or JSON.</td></tr>
+      <tr><td><code>impact</code></td><td>What a change to a package would affect (default.</td></tr>
+      <tr><td><code>cycles</code></td><td>Find installed packages that require each other in a ring.</td></tr>
+      <tr><td colspan="2"><b>Source and policy</b></td></tr>
+      <tr><td><code>recommend</code></td><td>Source or binary? A recommendation from stated rules, with the reasons.</td></tr>
+      <tr><td><code>explain</code></td><td>How the recommendation for a package was reached, rule by rule, and what would change it.</td></tr>
+      <tr><td><code>score</code></td><td>A report card for a package.</td></tr>
+      <tr><td><code>eta</code></td><td>How long installing these packages (or the upgrade that is waiting) would take, and what the estimate is based on.</td></tr>
+      <tr><td><code>from-source</code> / <code>fs</code></td><td>The packages you build from source (<code>install --source</code>).</td></tr>
+      <tr><td><code>rebuild</code></td><td>Build installed AUR packages again from source (after a library, Python or Qt update broke them).</td></tr>
+      <tr><td><code>pin</code></td><td>Hold installed packages back from <code>upgrade</code> (no packages.</td></tr>
+      <tr><td><code>unpin</code></td><td>Let held packages upgrade again.</td></tr>
+      <tr><td><code>override</code></td><td>Keep the mode and owner of a packaged file across upgrades.</td></tr>
+      <tr><td><code>divert</code></td><td>Keep your own version of a packaged file across upgrades.</td></tr>
+      <tr><td><code>policy</code></td><td>The local file policy (overrides and diversions).</td></tr>
+      <tr><td><code>stats</code></td><td>What emrac has built and installed here, and how long builds took.</td></tr>
+      <tr><td><code>benchmark</code></td><td>Measure what an installed package costs to start (runs its programs with <code>--version</code>, after asking).</td></tr>
+      <tr><td colspan="2"><b>Safety and recovery</b></td></tr>
+      <tr><td><code>audit</code></td><td>Read a PKGBUILD for risky code without running it (AUR package or path).</td></tr>
+      <tr><td><code>news</code></td><td>The Arch Linux news.</td></tr>
+      <tr><td><code>vulns</code></td><td>Installed packages against the Arch Security Tracker.</td></tr>
+      <tr><td><code>verify</code> / <code>check</code></td><td>Check that installed packages' files still match pacman's record.</td></tr>
+      <tr><td><code>history</code> / <code>transactions</code></td><td>Show past install/remove/upgrade transactions, newest first.</td></tr>
+      <tr><td><code>rollback</code></td><td>Reverse a recorded transaction (default.</td></tr>
+      <tr><td><code>undo</code></td><td>Reverse the most recent transaction that can still be rolled back.</td></tr>
+      <tr><td><code>redo</code></td><td>Re-apply the most recent rollback.</td></tr>
+      <tr><td><code>snapshot</code></td><td>Save, list, show or delete named restore points of the installed package set (no subcommand.</td></tr>
+      <tr><td><code>restore</code></td><td>Make the installed packages match a snapshot.</td></tr>
+      <tr><td><code>bisect</code></td><td>Find the transaction that broke something.</td></tr>
+      <tr><td><code>ledger</code></td><td>Look at the ledger.</td></tr>
+      <tr><td><code>report</code></td><td>What the last upgrade left to do.</td></tr>
+      <tr><td><code>pacnew</code></td><td>Find, explain and resolve .pacnew / .pacsave files (no subcommand.</td></tr>
+      <tr><td colspan="2"><b>Diagnostics</b></td></tr>
+      <tr><td><code>doctor</code></td><td>Check this system for common problems (read-only).</td></tr>
+      <tr><td><code>strays</code></td><td>Files under /usr and /opt that no package owns (left by <code>make install</code>, <code>pip</code> as root, a script that copied something in), grouped by what they look like they came from.</td></tr>
+      <tr><td><code>linkcheck</code></td><td>Programs nobody packaged (/usr/local, ~/.local, unowned files under /opt) and the libraries they need.</td></tr>
+      <tr><td><code>timeline</code></td><td>What happened to the system, day by day.</td></tr>
+      <tr><td><code>perfmark</code></td><td>Measure emrac itself.</td></tr>
+      <tr><td><code>bug-report</code></td><td>A report to paste into an issue.</td></tr>
+      <tr><td colspan="2"><b>Setup and data</b></td></tr>
+      <tr><td><code>config</code></td><td>View or change persisted defaults (~/.config/emrac/config.toml).</td></tr>
+      <tr><td><code>cache</code></td><td>See, clean, trim and purge what emrac and pacman keep on disk (no subcommand.</td></tr>
+      <tr><td><code>cc</code></td><td>Shortcut for <code>cache clean</code>.</td></tr>
+      <tr><td><code>cs</code></td><td>Shortcut for <code>cache stats</code>.</td></tr>
+      <tr><td><code>mirrors</code></td><td>Your mirrors, measured and ranked from a history, not a one-time test.</td></tr>
+      <tr><td><code>bundle</code></td><td>Packages on a drive for a machine without network.</td></tr>
+      <tr><td><code>capsule</code></td><td>An environment as a recipe of exact packages, rebuilt as a private root without root and entered with no network.</td></tr>
+      <tr><td><code>confevolve</code></td><td>Settings in your config files that an installed package removed or renamed.</td></tr>
+      <tr><td><code>export</code></td><td>Describe this machine in one small file.</td></tr>
+      <tr><td><code>import</code></td><td>Compare an exchange file with this machine, then apply each part you agree to (--dry-run.</td></tr>
+      <tr><td><code>self</code></td><td>Look after emrac itself.</td></tr>
+      <tr><td><code>completion</code></td><td>Print a shell completion script to stdout.</td></tr>
+      <tr><td><code>ui</code></td><td>Every element of the look in this terminal and theme.</td></tr>
+      <tr><td colspan="2"><b>About</b></td></tr>
+      <tr><td><code>man</code></td><td>The manual page of a command (a subcommand as a second word), or all of them.</td></tr>
+      <tr><td><code>docs</code></td><td>Where the documentation is.</td></tr>
+      <tr><td><code>license</code></td><td>The licence (GPL-3.0-or-later).</td></tr>
+      <tr><td><code>credits</code></td><td>Who made emrac and what it is built on.</td></tr>
+      <tr><td><code>support</code></td><td>Where to get help, and what to run first.</td></tr>
+      <tr><td><code>feedback</code></td><td>Where to send an idea or a complaint.</td></tr>
+    </tbody>
+  </table>
+  <!-- /sync:commands -->

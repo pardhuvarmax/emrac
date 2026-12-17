@@ -1,0 +1,13 @@
+  <h2 id="features">Planned features</h2>
+  <p>The design goals. Those not listed under <a href="#built">Available now</a> are not built yet; the full list, in the order it is planned, is under <a href="#planned">Under development</a>.</p>
+  <table class="box resp">
+    <tbody>
+      <tr><td>Source builds, end to end</td><td>Build-only for official packages, provenance and an artifact store, clean-chroot builds at the target state, and <code>upgrade --build-first</code>: build everything, then one coordinated transaction. The default upgrade stays two-phase. These are different risk policies, and the docs say so.</td></tr>
+      <tr><td>Build profiles</td><td>Reusable profiles for compiler, linker, optimization level, LTO, PGO, and CPU tuning. Profiles can inherit from other profiles; recipes.</td></tr>
+      <tr><td>Build queue</td><td>Queue, pause, and resume builds, with live progress. Time estimates already ship (<code>emrac eta</code>).</td></tr>
+      <tr><td>Search and inspect</td><td>Fast local index, fuzzy and regex search, file ownership lookup, and changelogs in <code>info</code>.</td></tr>
+      <tr><td>Recovery</td><td>Filesystem snapshots, an automatic rollback when a post-upgrade check fails, and resuming a cut-off transaction.</td></tr>
+      <tr><td>Maintainer pipelines</td><td>For people who publish packages, not only install them: a pre-submit check (lint, regenerated <code>.SRCINFO</code>, clean-sandbox build and tests, AUR guideline checks) before any push, an upstream watcher that prepares a version bump for approval, and a dashboard for out-of-date flags and rebuilds. Ideas so far, not designed or built; how they are grouped (<code>emrac maintain</code>) is still open.</td></tr>
+      <tr><td>Terminal interface</td><td>A full TUI with a package browser, dependency explorer, build monitor, news reader, and a built-in modal editor for PKGBUILDs. The CLI exposes the same functions.</td></tr>
+    </tbody>
+  </table>

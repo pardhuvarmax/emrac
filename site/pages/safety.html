@@ -1,0 +1,45 @@
+  <h2 id="safety">Safety</h2>
+  <h3>Every change is a transaction</h3>
+  <div class="box">
+    <div class="flow" role="list">
+      <span class="s" role="listitem">Planned</span><span class="a">&rarr;</span>
+      <span class="s" role="listitem">Previewed</span><span class="a">&rarr;</span>
+      <span class="s" role="listitem">Confirmed</span><span class="a">&rarr;</span>
+      <span class="s" role="listitem">Executing</span><span class="a">&rarr;</span>
+      <span class="s end" role="listitem">Committed</span>
+    </div>
+    <div class="flownote"><b>Declined or <code>--dry-run</code>:</b> nothing is changed. <b>Failed:</b> roll back with <code>emrac undo</code> (resuming an interrupted step is planned).</div>
+  </div>
+
+  <h3>Four layers between a request and your system</h3>
+  <div class="box">
+    <dl class="layers">
+      <div><dt>Plan<small>in memory</small></dt><dd>A virtual transaction tree is computed first: files, sizes, disk impact, and services. Nothing is written.</dd></div>
+      <div><dt>Sandbox build<small>isolated</small></dt><dd>Sources are built in an isolated overlay. A failed build leaves no artifacts on the host.</dd></div>
+      <div><dt>Snapshot<small>Btrfs or ZFS</small></dt><dd>Planned: where supported, a filesystem snapshot before commit as a fallback for power loss or a failed write. Today <code>emrac snapshot</code> saves the installed package set, not files.</dd></div>
+      <div><dt>Commit<small>pacman</small></dt><dd>The verified package is installed by pacman itself, so pacman's own conflict and safety logic stays in charge.</dd></div>
+    </dl>
+  </div>
+
+  <h3>A source build is a policy, not an accident</h3>
+  <div class="box">
+    <dl class="layers">
+      <div><dt>Intent<small>recorded</small></dt><dd>What you asked to be built from source is kept in emrac&rsquo;s own state, apart from pins, across upgrades, reboots and emrac updates. A record that cannot be read stops upgrades; it is never read as &ldquo;none&rdquo;.</dd></div>
+      <div><dt>Upgrade<small>two phases</small></dt><dd>The binary system upgrade is one pacman transaction; each source-policy package is rebuilt after it against the updated system. Until a rebuild is done the system is not called fully consistent. A failure keeps the binary, keeps the policy and exits non-zero.</dd></div>
+      <div><dt>Origin<small>checked</small></dt><dd>Intent is not proof. The installed package&rsquo;s build date and packager are compared with what was recorded, so a repository file of the same version is detected rather than reported as built here.</dd></div>
+      <div><dt>Limits<small>stated</small></dt><dd>A failed pacman commit can still leave changes; emrac reports what it finds and does not claim an untouched system it has not verified. Running <code>pacman -Syu</code> by hand bypasses the policy and installs the repository&rsquo;s binary over the source build; emrac detects and reports it, and <code>from-source rebuild</code> restores it. The register of guarantees and gaps is in <code>docs/design/safety-invariants.md</code>.</dd></div>
+    </dl>
+  </div>
+
+  <h3>Recent transactions</h3>
+  <div class="box">
+    <table class="resp">
+      <thead><tr><th>ID</th><th>Operation</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td>TX-4208</td><td>upgrade mesa, linux</td><td><span class="tag ok">committed</span></td></tr>
+        <tr><td>TX-4207</td><td>install neovim (source)</td><td><span class="tag ok">committed</span></td></tr>
+        <tr><td>TX-4206</td><td>install chromium</td><td><span class="tag bad">rolled back</span></td></tr>
+        <tr><td>TX-4205</td><td>remove discord</td><td><span class="tag ok">committed</span></td></tr>
+      </tbody>
+    </table>
+  </div>

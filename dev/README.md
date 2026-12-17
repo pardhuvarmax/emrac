@@ -36,7 +36,14 @@ A git hook: a commit that touches `CHANGELOG.md`, `releases.json` or `docs/tests
 
 ## site-build.py
 
-The project site is one document you edit, `site/source.html`, and nine pages made from it: `site-build.py` cuts it at each section heading into `index.html`, `available.html`, `planned.html`, `source-or-binary.html`, `safety.html`, `maintainers.html`, `theming.html`, `changes.html` and `download.html`, with the same header, tabs, sidebar and footer, the shared `assets/site.css` and `assets/site.js`, the inline pictures lifted into `assets/img/`, a `sitemap.xml` and a `robots.txt`. Links like `#built` in the source become `available.html`. `rolling.html` and `paper.html` are written by `rolling.py` and `paper-page.py`, which hand their content to `site-build.py` so they get the same header, tabs and sidebar; `site-build.py` wraps them again whenever the shell changes. Edit `site/source.html` (or let `site-sync.py` do it), then run `python3 dev/site-build.py`; `--check` fails if a generated file is stale, and CI runs it. The pre-commit hook rebuilds the pages when it brings the source in step.
+The project site is edited in `site/`, and `site-build.py` builds the pages from it into the repo root, where GitHub Pages serves them:
+
+- `site/shell.html`: what every page shares (the header, the tabs, the sidebar, the footer, the styles and the scripts).
+- `site/pages/<page>.html`: the content of one page each: `index`, `available`, `planned`, `source-or-binary`, `safety`, `maintainers`, `theming`, `changes`, `download`.
+
+The output is `index.html`, `available.html`, `planned.html`, `source-or-binary.html`, `safety.html`, `maintainers.html`, `theming.html`, `changes.html` and `download.html` at the root, the shared `assets/site.css` and `assets/site.js`, the inline pictures lifted into `assets/img/`, a `sitemap.xml` and a `robots.txt`. Links like `#built` in a page's source become `available.html`. `rolling.html` and `paper.html` are written by `rolling.py` and `paper-page.py`, which hand their content to `site-build.py` so they get the same shell; it wraps them again whenever the shell changes.
+
+Edit the files in `site/` (or let `site-sync.py` do it), then run `python3 dev/site-build.py`. Do not edit the pages at the root: they are overwritten. `--check` fails if one is stale, and CI runs it. The pre-commit hook rebuilds the pages when it brings the site in step. To add a page: a file in `site/pages/`, a line in `PAGES` in `site-build.py`, and a heading `<h2 id="...">` at its top.
 
 ## site-sync.py
 

@@ -18,7 +18,7 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 0
 fi
 cd "$root" || exit 0
-targets="site/source.html README.md FEATURE_STATUS.rst docs/feats/feats.md"
+targets="site README.md FEATURE_STATUS.rst docs/feats/feats.md"
 clean=""
 dirty=""
 for f in $targets; do

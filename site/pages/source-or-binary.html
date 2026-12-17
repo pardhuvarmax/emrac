@@ -1,0 +1,15 @@
+  <h2 id="source">Source or binary, decided per package</h2>
+  <p>Emrac scores each package for local compilation using build cost, expected performance gain, update frequency, and dependency weight. It then shows its reasoning, not just the verdict. <code>recommend</code> and <code>explain</code> work today; the figures below are a sample. Choosing is yours: <code>install --source</code> builds from Arch&rsquo;s packaging source, <code>--binary</code> never compiles, and what you ask to build from source is kept as a policy that upgrades honour. Without that policy a source build would not last: it has the repository&rsquo;s version, so the next <code>pacman -Syu</code> replaces it with the prebuilt binary. Pinning the package to prevent that holds it back from the rest of the system, which is a partial upgrade and unsupported on Arch. Emrac does neither: it upgrades everything, then rebuilds the package from source.</p>
+  <div class="box">
+    <table class="resp">
+      <thead><tr><th>Criterion</th><th>firefox</th><th>ripgrep</th></tr></thead>
+      <tbody>
+        <tr><td>Compile time</td><td>54 min</td><td>38 s</td></tr>
+        <tr><td>Gain from local build</td><td>1.8%</td><td>9.4%</td></tr>
+        <tr><td>Update frequency</td><td>High</td><td>Low</td></tr>
+        <tr><td>Dependency tree</td><td>Large</td><td>Minimal</td></tr>
+        <tr><td>Source suitability</td><td><span class="meter"><i style="width:12%"></i></span>12 / 100</td><td><span class="meter g"><i style="width:84%"></i></span>84 / 100</td></tr>
+        <tr><td>Recommendation</td><td><span class="tag info">binary</span> 97% confidence</td><td><span class="tag ok">source</span> 91% confidence</td></tr>
+      </tbody>
+    </table>
+  </div>
