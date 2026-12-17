@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Keeps what follows from the changelog, `releases.json` and the test list in step.
 
-The project page (`index.html`), the README, `FEATURE_STATUS.rst` and `docs/feats/feats.md`
+The project page (`site/source.html`, which `dev/site-build.py` cuts into the pages), the README, `FEATURE_STATUS.rst` and `docs/feats/feats.md`
 carry numbers and lists that used to be edited by hand with every slice and every release.
 This script derives them, so a new `## Slice uNN (after rK) - date - title` entry in
 `CHANGELOG.md`, a new release in `releases.json` or a new count in the test list is enough.
@@ -354,7 +354,7 @@ def sync_feats(text, st):
 
 
 FILES = {
-    "index.html": None,
+    "site/source.html": None,
     "README.md": sync_readme,
     "FEATURE_STATUS.rst": sync_status,
     "docs/feats/feats.md": sync_feats,
@@ -370,7 +370,7 @@ def run(root, write):
     notes, changed = [], []
     for name, fn in FILES.items():
         old = read(root, name)
-        new = sync_page(old, st, notes) if name == "index.html" else fn(old, st)
+        new = sync_page(old, st, notes) if name == "site/source.html" else fn(old, st)
         if new != old:
             changed.append(name)
             if write:
@@ -397,7 +397,7 @@ def self_test(root):
         first = log.index("## Slice u")
         (scratch / "CHANGELOG.md").write_text(log[:first] + entry + log[first:], encoding="utf-8")
         _, changed, notes = run(scratch, write=True)
-        page = read(scratch, "index.html")
+        page = read(scratch, "site/source.html")
         assert f'<b class="k-u">u{n}</b>' in page and "A <code>new</code> thing is here" in page, "no row for the new slice"
         assert f"u1&ndash;u{n}</b>" in page, "the sidebar range did not move"
         assert f"the {words(n)} that came after it" in page, "the sentence did not move"
@@ -422,7 +422,7 @@ def self_test(root):
         })
         (scratch / "releases.json").write_text(json.dumps(data), encoding="utf-8")
         _, changed, notes = run(scratch, write=True)
-        page = read(scratch, "index.html")
+        page = read(scratch, "site/source.html")
         readme = read(scratch, "README.md")
         assert f"Status: **Slice r{nxt}** (version 0.{nxt}.0, released 2030-02-03; the release notes are in [`docs/releases/r{nxt}.md`]" in readme, "the README status did not move"
         assert f"`r{nxt - 1}` is in [`docs/releases/r{nxt - 1}.md`]" in readme, "the README does not point at the previous release"
@@ -441,7 +441,7 @@ def self_test(root):
         first = log.index("## Slice u")
         (scratch / "CHANGELOG.md").write_text(log[:first] + entry + log[first:], encoding="utf-8")
         _, changed, _ = run(scratch, write=True)
-        page = read(scratch, "index.html")
+        page = read(scratch, "site/source.html")
         assert f'<b class="k-u">u1</b> <small>since r{nxt}</small>' in page and f"updates since r{nxt}" in page
         assert "the one that came after it" in page or "the one that came" in page, "the sentence did not come back"
         _, changed, _ = run(scratch, write=True)

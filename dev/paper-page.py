@@ -109,24 +109,14 @@ def human(n):
     return f"{n / 1048576:.1f}\u00a0MiB" if n >= 1048576 else f"{n / 1024:.0f}\u00a0KiB"
 
 
-CSS = """:root{color-scheme:dark;--bg:#101317;--box:#171b21;--box2:#1c2128;--line:#2a313a;--head:#e8ebf0;--text:#c6ccd4;--muted:#8a929d;--link:#1793D1;--linkh:#52b6ec;--onlink:#04121A;
---sans:Verdana,"DejaVu Sans",Tahoma,"Segoe UI",system-ui,sans-serif;--mono:"DejaVu Sans Mono","Liberation Mono",Menlo,Consolas,monospace}
-@media (prefers-color-scheme:light){:root{color-scheme:light;--bg:#f3f6f9;--box:#fff;--box2:#eef2f6;--line:#d5dce4;--head:#11161c;--text:#2a323b;--muted:#5d6672;--link:#0b6fa8;--linkh:#084f78;--onlink:#fff}}
-body{margin:0;background:var(--bg);color:var(--text);font:14px/1.65 var(--sans)}
-a{color:var(--link);text-decoration:none}a:hover{color:var(--linkh);text-decoration:underline}
-main{max-width:1000px;margin:0 auto;padding:28px clamp(16px,3vw,40px) 64px}
-h1{color:var(--head);font-size:28px;margin:.2em 0 .15em}h2{color:var(--head);font-size:17px;margin:1.8em 0 .5em}
-code{font-family:var(--mono);background:var(--box2);border:1px solid var(--line);padding:1px 5px;font-size:12.5px;color:var(--head)}
-.muted{color:var(--muted)}.sub{font-size:15px;color:var(--text);margin:.2em 0 1em}
+CSS = """.sub{font-size:15px;color:var(--text);margin:.2em 0 1em}
 .top{display:grid;grid-template-columns:minmax(0,230px) 1fr;gap:28px;align-items:start;margin-top:14px}
 .cover{display:block;width:100%;height:auto;border:1px solid var(--line);background:var(--box)}
-dl{margin:.6em 0 1.2em;display:grid;grid-template-columns:max-content 1fr;gap:3px 16px}dt{color:var(--muted)}dd{margin:0;color:var(--head)}
+.top dl{margin:.6em 0 1.2em;display:grid;grid-template-columns:max-content 1fr;gap:3px 16px}.top dt{color:var(--muted)}.top dd{margin:0;color:var(--head)}
 .btns{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0}
-.btn{display:inline-block;padding:8px 16px;border:1px solid var(--link);color:var(--link);font-weight:600}
-.btn.primary{background:var(--link);color:var(--onlink)}.btn:hover{text-decoration:none;border-color:var(--linkh);color:var(--linkh)}.btn.primary:hover{background:var(--linkh);color:var(--onlink)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:.4em 0}.chips span{border:1px solid var(--line);background:var(--box);padding:1px 9px;font-size:12.5px}
 ol.toc{padding-left:0;list-style:none;columns:2;column-gap:32px;margin:.4em 0}ol.toc li{break-inside:avoid;padding:2px 0}ol.toc b{display:inline-block;width:1.9em;color:var(--muted);font-weight:600}
-.abs p{max-width:78ch}
+.abs p{max-width:78ch}.muted{color:var(--muted)}
 @media (max-width:760px){.top{grid-template-columns:1fr}.cover{max-width:230px}ol.toc{columns:1}}"""
 
 
@@ -149,47 +139,39 @@ def render(meta, abs_paras, kws, chaps, pages, size, light_size, has_cover):
     kw = "".join(f"<span>{k}</span>" for k in kws)
     abs_html = "\n".join(f"<p>{p}</p>" for p in abs_paras)
     light = (f'<a class="btn" href="{LIGHT}">Print version (light), {human(light_size)}</a>' if light_size else "")
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Emrac: {html.escape(title)}</title>
-<meta name="description" content="{html.escape(re.sub('<[^>]+>', '', meta.get('subtitle') or ''))}">
-<style>
-{CSS}
-</style>
-</head>
-<body>
-<main>
-<p><a href="./">&larr; Emrac</a></p>
-<h1>Emrac: {title}</h1>
+    desc = html.escape(re.sub('<[^>]+>', '', meta.get('subtitle') or ''))
+    content = f"""<h2>Emrac: {title}</h2>
 <p class="sub">{meta.get('subtitle') or ''}</p>
 <div class="top">
 {cover}
 <div>
 <dl>{dl}</dl>
-<div class="btns"><a class="btn primary" href="{PDF}">Download the PDF, {human(size)}</a>{light}<a class="btn" href="{SOURCE_URL}">LaTeX source</a></div>
+<div class="btns"><a class="btn" href="{PDF}">Download the PDF, {human(size)}</a>{light}<a class="btn alt" href="{SOURCE_URL}">LaTeX source</a></div>
 </div>
 </div>
 
-<h2>Abstract</h2>
+<h3>Abstract</h3>
 <div class="abs">
 {abs_html}
 </div>
 <div class="chips">{kw}</div>
 
-<h2>Contents</h2>
+<h3>Contents</h3>
 <ol class="toc">
 {toc}
 </ol>
 
-<h2>About this document</h2>
-<p class="muted">The paper is written in LaTeX and kept in the project's repository (<a href="{SOURCE_URL}">paper/</a>). A workflow compiles it with XeLaTeX whenever its source changes and publishes the PDF, and this page is written from the same source, so the abstract, the contents and the numbers here are those of the file you download. What it says about the software is as of the release named above; the <a href="./#changes">change list</a> on the project page is current.</p>
-</main>
-</body>
-</html>
-"""
+<h3>About this document</h3>
+<p class="muted">The paper is written in LaTeX and kept in the project's repository (<a href="{SOURCE_URL}">paper/</a>). A workflow compiles it with XeLaTeX whenever its source changes and publishes the PDF, and this page is written from the same source, so the abstract, the contents and the numbers here are those of the file you download. What it says about the software is as of the release named above; the <a href="changes.html">change list</a> on the project page is current.</p>"""
+    return _site_build().extra_page(ROOT, "paper.html", f"Emrac: {html.escape(title)}", desc, content, CSS)
+
+
+def _site_build():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("site_build", ROOT / "dev" / "site-build.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def build():
@@ -233,7 +215,7 @@ def self_test():
     assert re.search(r"r\d+", meta["release"] or ""), meta
     assert len(keywords(real)) >= 4
     page = render(meta, abstract(real), keywords(real), ch, 54, 1382791, 1300000, True)
-    assert "Download the PDF" in page and "paper/cover.png" in page and page.count("<li>") == len(ch)
+    assert "Download the PDF" in page and "paper/cover.png" in page and page.count("<li><b>") == len(ch)
     print("paper-page self-test ok")
 
 

@@ -37,8 +37,10 @@ SLICE = re.compile(r"^## Slice u(\d+) \(after (r\d+)\) " + DASH + r" (\d{4}-\d{2
 # and the builds themselves
 # docs, the changelog and the site are not needed to compile or to pass the tests (checked: all of
 # them pass without), and every build stays in git's history for good, so a build is kept small
-EXCLUDE_DIRS = ("assets/", "research/", "rolling/", "docs/", "paper/", "papers/")
-EXCLUDE_FILES = ("CHANGELOG.md", "FEATURE_STATUS.rst", "index.html", "rolling.html", "paper.html")
+EXCLUDE_DIRS = ("assets/", "site/", "research/", "rolling/", "docs/", "paper/", "papers/")
+EXCLUDE_FILES = ("CHANGELOG.md", "FEATURE_STATUS.rst", "index.html", "rolling.html", "paper.html", "available.html", "planned.html",
+                 "source-or-binary.html", "safety.html", "maintainers.html", "theming.html", "changes.html",
+                 "download.html", "sitemap.xml", "robots.txt")
 EXCLUDE_PREFIXES = ("releases.json", "migrations.toml")
 EXCLUDE_EXT = (".png", ".gif", ".mp4", ".webm", ".jpg", ".jpeg")
 
@@ -147,51 +149,34 @@ def entry_for(p, sha256, date, state_schema):
             "tarball": f"{SITE}/rolling/emrac-{p['tag']}.tar.gz", "sha256": sha256}
 
 
-PAGE = """<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Emrac rolling builds</title>
-<style>
-:root{{color-scheme:dark;--bg:#101317;--box:#171b21;--box2:#1c2128;--line:#2a313a;--head:#e8ebf0;--text:#c6ccd4;--muted:#8a929d;--link:#1793D1;--linkh:#52b6ec;--ok:#3DDC84;
---sans:Verdana,"DejaVu Sans",Tahoma,"Segoe UI",system-ui,sans-serif;--mono:"DejaVu Sans Mono","Liberation Mono",Menlo,Consolas,monospace}}
-@media (prefers-color-scheme:light){{:root{{color-scheme:light;--bg:#f3f6f9;--box:#fff;--box2:#eef2f6;--line:#d5dce4;--head:#11161c;--text:#2a323b;--muted:#5d6672;--link:#0b6fa8;--linkh:#084f78;--ok:#16813e}}}}
-body{{margin:0;background:var(--bg);color:var(--text);font:14px/1.65 var(--sans)}}
-a{{color:var(--link);text-decoration:none}}a:hover{{color:var(--linkh);text-decoration:underline}}
-main{{max-width:1100px;margin:0 auto;padding:28px clamp(16px,3vw,40px) 64px}}
-h1{{color:var(--head);font-size:26px;margin:.2em 0 .1em}}h2{{color:var(--head);font-size:17px;margin:1.6em 0 .4em}}
-code,pre,.mono{{font-family:var(--mono)}}code{{background:var(--box2);border:1px solid var(--line);padding:1px 5px;font-size:12.5px;color:var(--head)}}
-pre{{background:var(--box);border:1px solid var(--line);padding:12px 14px;overflow:auto}}
-table{{width:100%;border-collapse:collapse;background:var(--box);border:1px solid var(--line)}}
-th,td{{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}}th{{color:var(--muted);font-weight:600;font-size:12.5px}}
-tr.latest{{background:var(--box2);box-shadow:inset 3px 0 0 var(--ok)}}tr.latest td:first-child b{{color:var(--ok)}}
+TITLE = "Rolling builds: Emrac"
+DESC = "Every update that lands on main becomes a signed Emrac build you can follow without waiting for the next release."
+CSS = """tr.latest td{{background:var(--box2)}}tr.latest td:first-child{{box-shadow:inset 3px 0 0 var(--ok)}}tr.latest td:first-child b{{color:var(--ok)}}
 .tag{{display:inline-block;margin-left:8px;padding:0 7px;border:1px solid var(--ok);color:var(--ok);font-size:11.5px}}
-.muted{{color:var(--muted)}}small{{color:var(--muted)}}
-</style>
-</head>
-<body>
-<main>
-<p><a href="./">&larr; Emrac</a></p>
-<h1>Rolling builds</h1>
-<p class="muted">Every update (<b>u</b>) that lands on main becomes a signed build you can follow, without waiting for the next release. Releases (<b>r</b>) stay the stable cycle releases.</p>
+.muted{{color:var(--muted)}}small{{color:var(--muted)}}"""
+PAGE = """<h2>Rolling builds</h2>
+<p class="lead">Every update (<b>u</b>) that lands on main becomes a signed build you can follow, without waiting for the next release. Releases (<b>r</b>) stay the stable cycle releases.</p>
 
-<h2>What the signature means</h2>
+<h3>What the signature means</h3>
 <p>A rolling build is signed by the release key when it comes out of this project's pipeline: a push to <code>main</code> added an update and CI passed. <b>No person reviews or approves it</b>, which a release (<b>r</b>) always gets. So the signature says &ldquo;this came from the project's repository and pipeline&rdquo;, not &ldquo;someone looked at it&rdquo;. Whatever lands on <code>main</code> and passes CI is signed, so use <code>rolling</code> only if you accept that; the default channel, <code>stable</code>, gets releases only.</p>
 
-<h2>Follow them</h2>
+<h3>Follow them</h3>
 <pre>emrac config set self.channel rolling
 emrac self sync
 emrac self upgrade</pre>
 <p>The default channel, <code>stable</code>, ignores these builds. Go back with <code>emrac config set self.channel stable</code>. Each build is built from source on your machine by <code>emrac self upgrade</code>, after its SHA-256 is checked against the signed index (<a href="releases.json">releases.json</a>, <a href="releases.json.asc">releases.json.asc</a>). A build is the source of main at that update, without pictures, documentation and research notes (about 0.9&nbsp;MiB); its version is <code>0.&lt;cycle&gt;.&lt;update&gt;</code>, newer than the release it follows and older than the next one.</p>
 
-<h2>The newest {count} builds</h2>
+<h3>The newest {count} builds</h3>
 {table}
-<p><small>Older builds are removed from this page and from the index; the stable releases are listed on the <a href="./#releases">project page</a>.</small></p>
-</main>
-</body>
-</html>
-"""
+<p><small>Older builds are removed from this page and from the index; the stable releases are listed on the <a href="changes.html">Changes page</a>.</small></p>"""
+
+
+def _site_build():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("site_build", ROOT / "dev" / "site-build.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def render_page(index):
@@ -209,9 +194,10 @@ def render_page(index):
                 f'<td>{html.escape(r["date"])}</td><td>{html.escape(r["summary"])}</td>'
                 f'<td><a href="{html.escape(r["tarball"])}">tar.gz</a><br><small class="mono">{html.escape(r["sha256"][:16])}&hellip;</small></td></tr>'
             )
-        table = ("<table><thead><tr><th>Build</th><th>Date</th><th>What changed</th><th>Archive</th></tr></thead><tbody>\n"
+        table = ('<table class="box resp"><thead><tr><th>Build</th><th>Date</th><th>What changed</th><th>Archive</th></tr></thead><tbody>\n'
                  + "\n".join(rows) + "\n</tbody></table>")
-    return PAGE.format(count=len(rolling), table=table)
+    return _site_build().extra_page(ROOT, "rolling.html", TITLE, DESC, PAGE.format(count=len(rolling), table=table),
+                                    CSS.format())
 
 
 def run(cmd, **kw):

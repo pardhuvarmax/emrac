@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="arch" data-bg="scan">
+<head>
+<meta charset="utf-8">
+<meta name="google-site-verification" content="GFGlR0p3vwgkmfHACUAbXrBk1ZvsBqgE5WtAD2zkC2w" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>For AUR maintainers: Emrac</title>
+<meta name="description" content="What Emrac offers people who publish AUR packages: a pre-submit check, an upstream watcher and a safe push.">
+<link rel="canonical" href="https://pardhuvarmax.github.io/emrac/maintainers.html">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<div id="bgfx" aria-hidden="true"><canvas id="fxc"></canvas></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<div id="btwfx" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11.39.605C10.376 3.092 9.764 4.72 8.635 7.132c.693.734 1.543 1.589 2.923 2.554-1.484-.61-2.496-1.224-3.252-1.86C6.86 10.842 4.596 15.138 0 23.395c3.612-2.085 6.412-3.37 9.021-3.862a6.61 6.61 0 01-.171-1.547l.003-.115c.058-2.315 1.261-4.095 2.687-3.973 1.426.12 2.534 2.096 2.478 4.409a6.52 6.52 0 01-.146 1.243c2.58.505 5.352 1.787 8.914 3.844-.702-1.293-1.33-2.459-1.929-3.57-.943-.73-1.926-1.682-3.933-2.713 1.38.359 2.367.772 3.137 1.234-6.09-11.334-6.582-12.84-8.67-17.74z"/></svg><div class="t" data-t="We use Arch btw">We use Arch btw</div></div>
+
+<div id="hdr">
+  <div class="wrap">
+    <a class="logo" href="./" aria-label="Emrac home">
+      <span class="mark"><i style="-webkit-mask-image:url(assets/img/b0abde5500.png);mask-image:url(assets/img/b0abde5500.png)"></i><img src="assets/img/73a05a0478.png" width="368" height="168" alt="Emrac: a hybrid next-generation package management platform for Arch Linux"></span>
+    </a>
+  </div>
+</div>
+<div id="nav">
+  <ul>
+    <li><a href="./">Home</a></li>
+    <li><a href="available.html">Available now</a></li>
+    <li><a href="planned.html">Planned</a></li>
+    <li><a href="source-or-binary.html">Source or binary</a></li>
+    <li><a href="safety.html">Safety</a></li>
+    <li><a class="cur" aria-current="page" href="maintainers.html">Maintainers</a></li>
+    <li><a href="theming.html">Theming</a></li>
+    <li><a href="changes.html">Changes</a></li>
+    <li><a href="download.html">Download</a></li>
+    <li><a href="rolling.html">Rolling</a></li>
+    <li><a href="paper.html">Paper</a></li>
+    <li class="push"><button type="button" id="themeBtn" aria-expanded="false" aria-controls="themePanel"><i aria-hidden="true"></i>Theme</button></li>
+  </ul>
+  <div id="themePanel" hidden></div>
+</div>
+
+<div class="wrap" id="page">
+<main id="top">
+<h2 id="maintainers">For AUR maintainers</h2>
+  <p>Emrac also helps with publishing. It runs the pre-submission checks in a clean sandbox before anything is pushed. Credentials stay with you: you configure your own SSH key, and only the push step can read it.</p>
+  <div class="box checks" id="checks">
+    <div class="bh">Pre-submission checklist<span>click to mark</span></div>
+    <label><input type="checkbox"><div><b>Lint the PKGBUILD</b><small>Static analysis, without executing the script.</small></div></label>
+    <label><input type="checkbox"><div><b>Clean-room build</b><small>Build and run <code>check()</code> in the sandbox.</small></div></label>
+    <label><input type="checkbox"><div><b>Verify .SRCINFO</b><small>Regenerated and compared, so the two cannot drift.</small></div></label>
+    <label><input type="checkbox"><div><b>Install and upgrade test</b><small>Fresh install, then an upgrade from the previous version.</small></div></label>
+    <label><input type="checkbox"><div><b>Review and push</b><small>The diff is shown and the push needs explicit confirmation.</small></div></label>
+    <div class="result"><span id="resText">0 of 5 steps verified</span><span class="tag mute" id="resTag">not ready</span></div>
+  </div>
+  <div class="box">
+    <div class="bh">~/.config/emrac/config.toml<span>keys are referenced, never stored</span></div>
+<pre class="term"><span class="k">[aur]</span>
+user = "aur"
+
+<span class="k">[aur.ssh]</span>
+identity_file = "~/.ssh/aur_ed25519"
+use_agent = true</pre>
+  </div>
+</main>
+
+<aside>
+  <div class="box">
+    <div class="dl">
+      <a class="btn" href="download.html#install">Download Emrac</a>
+      <p>Release r4</p>
+      <p class="rolllink"><a href="rolling.html">Rolling builds</a><br><small>signed, after every update</small></p>
+      <p class="rolllink"><a href="paper.html">Technical paper</a><br><small>54 pages, PDF</small></p>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="bh">Releases</div>
+    <ul>
+      <li><div class="kv"><b class="k-i">i1</b><span>incubation</span></div><small>Read-only search and info against official repositories</small></li>
+      <li><div class="kv"><b class="k-r"><a href="https://github.com/pardhuvarmax/emrac/releases/tag/r1">r1</a></b><span>first release</span></div><small>search, info, install, remove, upgrade; official repositories and AUR</small></li>
+      <li><div class="kv"><b class="k-u">u1&ndash;u30</b><span>updates</span></div><small>History and rollback, audit and sandbox, doctor, plans that match pacman, pacnew, cache</small></li>
+      <li><div class="kv"><b class="k-r"><a href="https://github.com/pardhuvarmax/emrac/releases/tag/r2">r2</a></b><span>second release</span></div><small>r1 plus u1&ndash;u30, made safe for a real machine</small></li>
+      <li><div class="kv"><b class="k-u">u1&ndash;u20</b><span>updates</span></div><small>Checkable history and ledger, a journal for cut-off transactions, pre-flight checks, plan ids, AUR trust and the Arch news, rebuild, emrac updating itself</small></li>
+      <li><div class="kv"><b class="k-r"><a href="https://github.com/pardhuvarmax/emrac/releases/tag/r3">r3</a></b><span>third release</span></div><small>r2 plus u1&ndash;u20</small></li>
+      <li><div class="kv"><b class="k-u">u1&ndash;u40</b><span>updates</span></div><small>Recommend and explain, hook and config-file previews, override and divert, timeline, export, import and bundle, the Package Advisor, mirror ranking, the package score, Arch security data, pacman and builds in emrac&rsquo;s style, source or binary on install, a source-build policy. u27&ndash;u30 close r3.</small></li>
+      <li><div class="kv"><b class="k-r"><a href="https://github.com/pardhuvarmax/emrac/releases/tag/r4">r4</a></b><span>fourth release</span></div><small>r3 plus u1&ndash;u40</small></li>
+      <li><div class="kv"><b class="k-u">u1&ndash;u13</b><span>updates since r4</span></div><small>Each is in the Changes section below.</small></li>
+    </ul>
+  </div>
+
+  <div class="box">
+    <div class="bh">Status<span>sample</span></div>
+    <ul>
+      <li><div class="kv"><span>System</span><b style="color:var(--ok)">nominal</b></div></li>
+      <li><div class="kv"><span>Repositories</span><b>core, extra, aur</b></div></li>
+      <li><div class="kv"><span>Transactions</span><b>4,208</b></div></li>
+      <li><div class="kv"><span>Telemetry</span><b>none</b></div></li>
+    </ul>
+  </div>
+
+  <div class="box">
+    <div class="bh">Links</div>
+    <ul>
+      <li><a href="available.html#built">Available now</a></li>
+      <li><a href="#planned">Planned, not built</a></li>
+      <li><a href="changes.html#changes">Changes</a></li>
+      <li><a href="planned.html#features">Planned features</a></li>
+      <li><a href="safety.html#safety">How safety works</a></li>
+      <li><a href="#maintainers">Publishing to the AUR</a></li>
+      <li><a href="theming.html#theming">Themes</a></li>
+      <li><a href="./">Documentation</a></li>
+      <li><a href="./">Report a bug</a></li>
+    </ul>
+  </div>
+
+  <div class="devzone" id="planned" role="group" aria-label="Under development">
+    <div class="tape" aria-hidden="true"></div>
+    <div class="devhead"><b>Under development</b><span>Planned, not built yet: 54 items, in the order they are planned. Decided against: AI features, telemetry, scripting, committing through libalpm instead of pacman.</span></div>
+    <details open><summary>Next, in the order planned <em>4</em></summary>
+      <ul>
+        <li>Notifications <small>(a desktop notification or a webhook when a long build ends; <code>emrac status</code> and <code>--short</code> are built)</small></li>
+        <li>Build profiles and recipes with inheritance; compiler, linker and optimization flags <small>(LTO, PGO, CPU tuning)</small></li>
+        <li>Safety hardening: fail-closed verification chain, rescue binary <small>(<code>emrac-rescue</code>)</small>, privilege separation</li>
+        <li>Release closeout: docs, the full container suite, the release</li>
+      </ul>
+    </details>
+    <details open><summary>Source builds: safety fixes first <em>1</em></summary>
+      <ul>
+        <li>Policy record: a schema version and a <code>failed</code> state with the reason <small>(the lock against two emrac processes, the check of an unknown PGP key under <code>--yes</code> and the detection of changes made by <code>pacman</code> directly are built)</small></li>
+      </ul>
+    </details>
+    <details open><summary>Source builds: the system plan <em>6</em></summary>
+      <ul>
+        <li><code>build --source</code> for official packages <small>(build and validate, no install)</small></li>
+        <li>Provenance and artifact store: recipe hash, source checksums, build dependencies, package hash; <code>source status</code>, <code>inspect</code>, <code>rebuild</code></li>
+        <li>Clean-chroot builds at the target state <small>(devtools)</small></li>
+        <li><code>upgrade --build-first</code>: build everything, then one coordinated transaction <small>(the default stays two-phase)</small></li>
+        <li>Build order and ABI-impact decisions among source-managed packages</li>
+        <li>Structured events shared by the CLI and the TUI</li>
+      </ul>
+    </details>
+    <details><summary>Build system <em>7</em></summary>
+      <ul>
+        <li>Build queue <small>(background, pause, resume, cancel)</small></li>
+        <li>Persistent build cache keyed by PKGBUILD hash and flags; ccache, sccache, distcc</li>
+        <li>Smoke test: start the built binary in the sandbox</li>
+        <li>Reproducible-build check completed <small>(build twice, compare)</small>; build diff and benchmark completed</li>
+        <li>Local repository of verified builds; shared artifact library; compile farm</li>
+        <li>Per-package build environment, user patches on every build, <code>emrac patch new</code></li>
+        <li>Keep-going, resume, jobs and load-average limits; build failure bundle</li>
+      </ul>
+    </details>
+    <details><summary>Safety and recovery <em>9</em></summary>
+      <ul>
+        <li>Filesystem snapshots <small>(Btrfs, ZFS, snapper)</small>, bootable snapshots, staged upgrades, rollback rehearsal</li>
+        <li>Automatic rollback when a post-upgrade check fails <small>(the checks and the report are built)</small></li>
+        <li>DKMS and kernel-module test; boot test in a throwaway VM</li>
+        <li><code>bisect --isolate</code>: protected transitions tested in a disposable VM or root; a remediation workflow after a culprit is found <small>(report, recommend, remediate, verify)</small></li>
+        <li>Resume an interrupted transaction <small>(it is found and recorded, not resumed)</small></li>
+        <li>Saved plans <small>(<code>plan</code>, <code>apply</code>, plan diff)</small>; <code>emrac.lock</code>; time-travel installs</li>
+        <li><code>/etc</code> change tracking per transaction; a signed log; SBOM and provenance per build</li>
+        <li>Update cooldown <small>(soak time)</small>; transaction notes and known-good markers; safe unattended updates</li>
+        <li>Landlock layer; orphan lifecycle; install-reasons ledger; cleanup simulation</li>
+      </ul>
+    </details>
+    <details><summary>Packages and repositories <em>8</em></summary>
+      <ul>
+        <li><code>locate</code>: which package owns a file or command; fuzzy and regex search; changelogs in <code>info</code></li>
+        <li><code>lock</code> / <code>unlock</code>; provider preferences; lockstep groups</li>
+        <li>Repository management: custom, local and git repositories; package collections; workspace mode</li>
+        <li>Declarative system profile, machine manifest and bootstrap, machine diff, remote apply</li>
+        <li>Foreign-package inventory; driver and firmware doctor; <code>emrac try</code>; metered and flaky-network mode</li>
+        <li><code>pachooks</code>: a validating editor for pacman hooks</li>
+        <li>Git-style <code>log</code>, <code>show</code>, <code>diff</code>, <code>revert</code>, <code>blame</code>; <code>vercmp</code>; <code>query --format</code></li>
+        <li>Export to containers and images; Flatpak and systemd-unit backends</li>
+      </ul>
+    </details>
+    <details><summary>Interface and setup <em>5</em></summary>
+      <ul>
+        <li>Terminal interface <small>(package browser, dependency explorer, build monitor, news reader, PKGBUILD editor, cache manager, command palette)</small></li>
+        <li>First-run <code>setup</code> wizard; <code>self-test</code>; <code>sandbox shell</code></li>
+        <li>Layered config <small>(system, user, per-project)</small>; <code>config export</code>, <code>import</code>, <code>migrate</code>, <code>diff</code>; presets</li>
+        <li>Shell <code>alias</code> and <code>integrate</code>; <code>env</code>, <code>paths</code>, <code>diagnostics</code>; keybindings</li>
+        <li>Structured per-transaction logs; headless JSON API; clean uninstall</li>
+      </ul>
+    </details>
+    <details><summary>AUR defense and forensics (r4) <em>5</em></summary>
+      <ul>
+        <li>Soak time and diff review ledger; isolated build with behavior tracing</li>
+        <li>Install detonation; observe mode <small>(<code>try --observe</code>)</small>; post-install audit and incident response</li>
+        <li>Signed blocklist and advisory feed; VM isolation tier</li>
+        <li><code>forensics</code>: timeline, provenance, persistence, delta, baseline, capture, offline analysis</li>
+        <li>AUR history as evidence; VCS package pinning</li>
+      </ul>
+    </details>
+    <details><summary>For AUR maintainers <em>4</em></summary>
+      <ul>
+        <li><code>maintain check</code>: lint, <code>.SRCINFO</code>, clean-room build, install and upgrade tests, guideline checks</li>
+        <li>Upstream watcher <small>(bump, checksums, test build)</small>; maintainer dashboard</li>
+        <li>Safe push: your own SSH key by reference, agent, host-key pinning, confirmation</li>
+        <li>CI template generation; local test repository; orphan adoption and flag handling; verified-provenance marker</li>
+      </ul>
+    </details>
+    <details><summary>Platform, later <em>5</em></summary>
+      <ul>
+        <li>Plugin system <small>(WASM, capability-based, with security checks)</small> and a backend plugin interface</li>
+        <li>Wandrover: cross-distro <code>search</code>, <code>resolve</code>, <code>alternatives</code>, <code>map</code>, <code>audit</code>; migration mode</li>
+        <li>Remote build workers; distributed compilation</li>
+        <li>Analytics: build, install and download statistics, resource reports; a search index</li>
+        <li>Signed, shareable config presets</li>
+      </ul>
+    </details>
+    <div class="tape" aria-hidden="true"></div>
+  </div>
+</aside>
+</div>
+
+<div id="ftr">
+  <div class="wrap">
+    <p>No telemetry. No advertising. All operations are logged locally.</p>
+    <p>Copyright &copy; 2026 Emrac contributors. Emrac is free software under the GNU GPL, version 3 or later. Emrac is an independent project. Arch Linux is a trademark of its respective owners.</p>
+  </div>
+</div>
+
+<script src="assets/site.js"></script>
+</body>
+</html>

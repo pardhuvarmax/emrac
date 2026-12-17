@@ -310,6 +310,13 @@ aside .dl p{margin:8px 0 0;color:var(--muted);font-size:12px}
 table.box tr:has(.k-i) td:first-child,.cycles tr:has(.k-i) td:first-child{box-shadow:inset 3px 0 0 color-mix(in srgb,var(--k-i) 45%,transparent)}
 table.box tr:has(.k-u) td:first-child,.cycles tr:has(.k-u) td:first-child{box-shadow:inset 3px 0 0 color-mix(in srgb,var(--k-u) 40%,transparent)}
 table.box tr:has(.k-r) td:first-child,.cycles tr:has(.k-r) td:first-child{box-shadow:inset 3px 0 0 color-mix(in srgb,var(--k-r) 55%,transparent)}
+
+/* home: the Arch logo as a faint watermark behind the introduction, in the theme's link colour */
+#top.home{position:relative}
+#top.home::before{content:"";position:absolute;top:-6px;right:0;width:clamp(240px,30vw,460px);aspect-ratio:1;background:var(--link);opacity:.07;transform:rotate(-14deg);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M11.39.605C10.376%203.092%209.764%204.72%208.635%207.132c.693.734%201.543%201.589%202.923%202.554-1.484-.61-2.496-1.224-3.252-1.86C6.86%2010.842%204.596%2015.138%200%2023.395c3.612-2.085%206.412-3.37%209.021-3.862a6.61%206.61%200%2001-.171-1.547l.003-.115c.058-2.315%201.261-4.095%202.687-3.973%201.426.12%202.534%202.096%202.478%204.409a6.52%206.52%200%2001-.146%201.243c2.58.505%205.352%201.787%208.914%203.844-.702-1.293-1.33-2.459-1.929-3.57-.943-.73-1.926-1.682-3.933-2.713%201.38.359%202.367.772%203.137%201.234-6.09-11.334-6.582-12.84-8.67-17.74z%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M11.39.605C10.376%203.092%209.764%204.72%208.635%207.132c.693.734%201.543%201.589%202.923%202.554-1.484-.61-2.496-1.224-3.252-1.86C6.86%2010.842%204.596%2015.138%200%2023.395c3.612-2.085%206.412-3.37%209.021-3.862a6.61%206.61%200%2001-.171-1.547l.003-.115c.058-2.315%201.261-4.095%202.687-3.973%201.426.12%202.534%202.096%202.478%204.409a6.52%206.52%200%2001-.146%201.243c2.58.505%205.352%201.787%208.914%203.844-.702-1.293-1.33-2.459-1.929-3.57-.943-.73-1.926-1.682-3.933-2.713%201.38.359%202.367.772%203.137%201.234-6.09-11.334-6.582-12.84-8.67-17.74z%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;pointer-events:none}
+#top.home>*{position:relative}
+@media (max-width:900px){#top.home::before{opacity:.05;width:220px}}
 </style>
 </head>
 <body>
@@ -353,8 +360,33 @@ table.box tr:has(.k-r) td:first-child,.cycles tr:has(.k-r) td:first-child{box-sh
     <li><b>Plan first.</b> Every change is previewed with sizes, time estimates, conflicts, and the reasons behind each decision.</li>
     <li><b>Reversible.</b> Builds run in a sandbox, transactions are logged, and rollback is built in.</li>
   </ul>
-  <p><b>Where it stands.</b> The core commands and everything under <a href="#built">Available now</a> work today, including the updates that make up release r4 and the twelve that came after it (recommendation and explanation of source or binary, time estimates, building official packages from Arch&rsquo;s packaging source, a source-build policy that upgrades honour, security data, the package score, mirror ranking, previews of hooks and config files, pacman&rsquo;s transaction in emrac&rsquo;s own style). Build profiles, the build queue and the terminal interface under <a href="#features">Planned features</a> are design goals, not shipped.</p>
+  <p><b>Where it stands.</b> The core commands and everything under <a href="#built">Available now</a> work today, including the updates that make up release r4 and the thirteen that came after it (recommendation and explanation of source or binary, time estimates, building official packages from Arch&rsquo;s packaging source, a source-build policy that upgrades honour, security data, the package score, mirror ranking, previews of hooks and config files, pacman&rsquo;s transaction in emrac&rsquo;s own style). Build profiles, the build queue and the terminal interface under <a href="#features">Planned features</a> are design goals, not shipped.</p>
   <p><a class="btn" href="#built">What works today</a> &nbsp; <a class="btn alt" href="#changes">What changed</a></p>
+
+  <h3>What it does</h3>
+  <table class="box resp">
+    <tbody>
+      <tr><td>Source or binary</td><td>Scores each package for a local build from build cost, expected gain, update frequency and dependency weight, and shows the reasoning (<code>recommend</code>, <code>explain</code>, <code>score</code>). What you build from source is kept as a policy that upgrades honour (<a href="#source">how</a>).</td></tr>
+      <tr><td>One interface</td><td>Official repositories (through libalpm), the AUR and local package files are searched, inspected and installed the same way. <code>find</code> narrows them as you type.</td></tr>
+      <tr><td>Plans that match pacman</td><td>The plan comes from a fresh copy of the databases, so it lists what <code>pacman -Syu</code> will really do: sizes, time estimates, conflicts, the packages that will also go, and why.</td></tr>
+      <tr><td>Safer AUR builds</td><td>A PKGBUILD is read for risky code before anything runs (<code>audit</code>), and builds happen in a sandbox that leaves no artifacts on the host when they fail.</td></tr>
+      <tr><td>Undo</td><td>Every executed transaction goes into an append-only history. <code>undo</code>, <code>redo</code>, <code>downgrade</code> and <code>snapshot</code> / <code>restore</code> reverse a change, with files taken from the pacman cache, the AUR build folder, the repositories or the Arch Linux Archive.</td></tr>
+      <tr><td>Health</td><td><code>status</code> tells you in a few lines what needs attention, <code>doctor</code> runs read-only checks with a fix for each finding, and <code>pacnew</code> merges <code>.pacnew</code> files without losing your edits.</td></tr>
+      <tr><td>Still pacman</td><td>The verified package is installed by pacman itself, so pacman&rsquo;s own conflict and safety logic stays in charge. Emrac does not replace it.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>How a change flows</h3>
+  <table class="box resp">
+    <thead><tr><th>Step</th><th>What happens</th></tr></thead>
+    <tbody>
+      <tr><td><b>1. Plan</b></td><td>A virtual transaction is worked out in memory: files, sizes, disk impact, services. Nothing is written.</td></tr>
+      <tr><td><b>2. Preview</b></td><td>You see the plan with its reasons, including source or binary for each package. <code>--dry-run</code> stops here.</td></tr>
+      <tr><td><b>3. Confirm</b></td><td>Nothing proceeds without a yes; silence on standard input is never consent. Declining changes nothing.</td></tr>
+      <tr><td><b>4. Execute</b></td><td>Source builds run in the sandbox; pacman installs the result. Packages built from source are rebuilt after an upgrade, against the updated system.</td></tr>
+      <tr><td><b>5. Record</b></td><td>The transaction is logged, so <code>emrac undo</code> can reverse it. A failure is reported as found; emrac does not claim an untouched system it has not verified.</td></tr>
+    </tbody>
+  </table>
 
   <h3>Try the planner</h3>
   <div class="box" id="planner">
@@ -367,8 +399,50 @@ table.box tr:has(.k-r) td:first-child,.cycles tr:has(.k-r) td:first-child{box-sh
     <div class="hint">What <code>emrac install</code> printed for each package, captured from emrac r3 on an Arch Linux machine and left at its question (nothing is installed). Sizes, times and versions change with the repositories and the machine.</div>
   </div>
 
+  <h3>A first session</h3>
+  <p>These are real commands. Most of them only read; the ones that change the system show a plan and ask first.</p>
+  <pre class="term"><span class="k"># what needs your attention, from what is already on this machine</span>
+emrac status
+
+<span class="k"># search the repositories and the AUR together, or find as you type</span>
+emrac search ripgrep
+emrac find
+
+<span class="k"># should this be built here, and why</span>
+emrac recommend firefox
+emrac explain firefox
+
+<span class="k"># read a PKGBUILD for risky code without running it</span>
+emrac audit ./PKGBUILD
+
+<span class="k"># preview, confirm, run; --dry-run changes nothing</span>
+emrac install --dry-run ripgrep
+emrac install --source ripgrep
+emrac upgrade
+
+<span class="k"># something failed, or you changed your mind</span>
+emrac oops
+emrac undo
+emrac doctor</pre>
+  <p>Seventy-odd commands in all; <code>emrac &lt;command&gt; --help</code> says more about each, and the full list is on <a href="#all-commands">Available now</a>.</p>
+
+  <h3>Where to go next</h3>
+  <table class="box resp">
+    <tbody>
+      <tr><td><a href="#built">Available now</a></td><td>Everything that runs today, grouped by what you want to do, with every command listed.</td></tr>
+      <tr><td><a href="#features">Planned</a></td><td>Design goals that are not built yet: source builds end to end, build profiles and a queue, recovery, maintainer pipelines, a terminal interface.</td></tr>
+      <tr><td><a href="#source">Source or binary</a></td><td>How a package is scored, with a worked comparison of two packages.</td></tr>
+      <tr><td><a href="#safety">Safety</a></td><td>Transactions, the four layers between a request and your system, and what a source-build policy guarantees and does not.</td></tr>
+      <tr><td><a href="#maintainers">Maintainers</a></td><td>For people who publish AUR packages: checks before you submit, an upstream watcher, a safe push.</td></tr>
+      <tr><td><a href="#theming">Theming</a></td><td>Themes and backgrounds, with the config that sets them.</td></tr>
+      <tr><td><a href="#changes">Changes</a></td><td>Every release and update, newest first.</td></tr>
+      <tr><td><a href="#install">Download</a></td><td>The install script, the AUR, pacman or from source.</td></tr>
+      <tr><td><a href="rolling.html">Rolling</a> &middot; <a href="paper.html">Paper</a></td><td>Signed builds of each update before the next release, and the technical paper.</td></tr>
+    </tbody>
+  </table>
+
   <h2 id="built">Available now</h2>
-  <p>Release <b>r4</b> is tagged, and twelve updates have followed it; the sections marked <em>since r2</em> arrived with release r3. Everything below runs today. Each command that changes the system was also tried against a real pacman in a container, and <a href="#changes">the change list</a> says what was seen for each slice.</p>
+  <p>Release <b>r4</b> is tagged, and thirteen updates have followed it; the sections marked <em>since r2</em> arrived with release r3. Everything below runs today. Each command that changes the system was also tried against a real pacman in a container, and <a href="#changes">the change list</a> says what was seen for each slice.</p>
   <h3>Everyday commands</h3>
   <table class="box resp">
     <tbody>
@@ -680,10 +754,11 @@ use_agent = true</pre>
   <h2 id="changes">Changes</h2>
   <p>Emrac numbers its work in slices, not semver: <b>i</b> for incubation before a release, <b>r</b> for releases, <b>u</b> for updates within one. Releases are the stable cycle; every update is also published as a signed <a href="rolling.html">rolling build</a>. Each release and the updates that led to it are in a drawer, newest first. 1089 automated tests run on every change, and each command that changes the system was also run against a real pacman in a container.</p>
   <div class="cycles box">
-    <details open><summary><span>After r4 <small>toward r5, in progress</small></span><em>12</em></summary>
+    <details open><summary><span>After r4 <small>toward r5, in progress</small></span><em>13</em></summary>
       <table class="resp">
         <thead><tr><th>Slice</th><th>Date</th><th>Change</th></tr></thead>
         <tbody>
+        <tr><td><b class="k-u">u13</b> <small>since r4</small></td><td>2026-12-17</td><td>speed: the upgrade plan from 1.4 s to 0.8 s, and <code>perfmark</code> measures plans</td></tr>
         <tr><td><b class="k-u">u12</b> <small>since r4</small></td><td>2026-12-17</td><td>speed: the install plan from 1.7 s to 0.3 s</td></tr>
         <tr><td><b class="k-u">u11</b> <small>since r4</small></td><td>2026-12-17</td><td><code>emrac oops</code>: fix what just failed, and run it again</td></tr>
         <tr><td><b class="k-u">u10</b> <small>since r4</small></td><td>2026-12-17</td><td><code>emrac find</code>: an fzf-style package finder</td></tr>
@@ -868,7 +943,7 @@ use_agent = true</pre>
       <li><div class="kv"><b class="k-r"><a href="https://github.com/pardhuvarmax/emrac/releases/tag/r3">r3</a></b><span>third release</span></div><small>r2 plus u1&ndash;u20</small></li>
       <li><div class="kv"><b class="k-u">u1&ndash;u40</b><span>updates</span></div><small>Recommend and explain, hook and config-file previews, override and divert, timeline, export, import and bundle, the Package Advisor, mirror ranking, the package score, Arch security data, pacman and builds in emrac&rsquo;s style, source or binary on install, a source-build policy. u27&ndash;u30 close r3.</small></li>
       <li><div class="kv"><b class="k-r"><a href="https://github.com/pardhuvarmax/emrac/releases/tag/r4">r4</a></b><span>fourth release</span></div><small>r3 plus u1&ndash;u40</small></li>
-      <li><div class="kv"><b class="k-u">u1&ndash;u12</b><span>updates since r4</span></div><small>Each is in the Changes section below.</small></li>
+      <li><div class="kv"><b class="k-u">u1&ndash;u13</b><span>updates since r4</span></div><small>Each is in the Changes section below.</small></li>
     </ul>
   </div>
 
@@ -1014,7 +1089,7 @@ use_agent = true</pre>
   function esc(s){return String(s).replace(/[&<>]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c];});}
   function pad(s,n){s=String(s);while(s.length<n){s+=" ";}return s;}
   var term = document.getElementById("term");
-  function renderPlan(key){ term.innerHTML = PLANS[key] || ""; }
+  function renderPlan(key){ if(term){ term.innerHTML = PLANS[key] || ""; } }
   document.querySelectorAll("#planner .seg button").forEach(function(b){
     b.addEventListener("click",function(){
       document.querySelectorAll("#planner .seg button").forEach(function(x){x.setAttribute("aria-pressed","false");});
@@ -1028,6 +1103,7 @@ use_agent = true</pre>
   var resText = document.getElementById("resText"), resTag = document.getElementById("resTag");
   function upd(){
     var n = 0; boxes.forEach(function(b){ if(b.checked){n++;} });
+    if(!resText){ return; }
     resText.textContent = n + " of " + boxes.length + " steps verified";
     var ready = n === boxes.length;
     resTag.textContent = ready ? "ready to submit" : "not ready";
@@ -1092,7 +1168,7 @@ use_agent = true</pre>
         + '<div class="pv" style="background:'+t.bg+';border-color:'+t.line+'"><b style="background:'+t.link+'"></b><u style="background:'+t.text+'"></u><u style="background:'+t.text+'"></u><u style="background:'+t.link+'"></u></div>'
         + '<strong>'+esc(t.name)+'</strong><small>'+esc(t.note)+'</small></button>';
   });
-  cards.innerHTML = ch;
+  if(cards){ cards.innerHTML = ch; }
 
   function applyUI(save){
     var t = findT(ui.theme);
@@ -1105,8 +1181,8 @@ use_agent = true</pre>
     document.querySelectorAll("[data-bg-pick]").forEach(function(b){
       b.setAttribute("aria-pressed", b.getAttribute("data-bg-pick")===ui.bg ? "true" : "false");
     });
-    toml.innerHTML = '<span class="k">[ui]</span>\ntheme = "'+ui.theme+'"\nbackground = "'+ui.bg+'"\n\n'
-      + '<span class="k"># a custom theme inherits from a built-in one</span>\n<span class="k">[theme.mine]</span>\ninherits = "'+ui.theme+'"\naccent = "'+t.link+'"';
+    if(toml){ toml.innerHTML = '<span class="k">[ui]</span>\ntheme = "'+ui.theme+'"\nbackground = "'+ui.bg+'"\n\n'
+      + '<span class="k"># a custom theme inherits from a built-in one</span>\n<span class="k">[theme.mine]</span>\ninherits = "'+ui.theme+'"\naccent = "'+t.link+'"'; }
     syncFx();
     if(save){ try{ localStorage.setItem("emrac-ui", JSON.stringify(ui)); }catch(e){} }
   }
@@ -1281,7 +1357,7 @@ use_agent = true</pre>
   };
   var current = "script", codeText = document.getElementById("codeText");
   function setTab(k){
-    current = k; codeText.innerHTML = CODE[k];
+    current = k; if(codeText){ codeText.innerHTML = CODE[k]; }
     document.querySelectorAll(".tabs button").forEach(function(b){
       b.setAttribute("aria-selected", b.getAttribute("data-tab")===k ? "true" : "false");
     });
@@ -1289,17 +1365,17 @@ use_agent = true</pre>
   document.querySelectorAll(".tabs button").forEach(function(b){
     b.addEventListener("click",function(){ setTab(b.getAttribute("data-tab")); });
   });
-  setTab("script");
+  if(codeText){ setTab("script"); }
 
   var copyBtn = document.getElementById("copyBtn");
-  copyBtn.addEventListener("click",function(){
+  if(copyBtn){ copyBtn.addEventListener("click",function(){
     var done = function(ok){ copyBtn.textContent = ok ? "Copied" : "Copy failed"; setTimeout(function(){copyBtn.textContent="Copy";},1600); };
     try{
       if(navigator.clipboard && navigator.clipboard.writeText){
         navigator.clipboard.writeText(PLAIN[current]).then(function(){done(true);},function(){done(false);});
       } else { done(false); }
     }catch(e){ done(false); }
-  });
+  }); }
 })();
 </script>
 </body>

@@ -18,7 +18,7 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 0
 fi
 cd "$root" || exit 0
-targets="index.html README.md FEATURE_STATUS.rst docs/feats/feats.md"
+targets="site/source.html README.md FEATURE_STATUS.rst docs/feats/feats.md"
 clean=""
 dirty=""
 for f in $targets; do
@@ -32,6 +32,7 @@ fi
 case "$out" in
 *changed:*)
     echo "$out"
+    python3 dev/site-build.py >/dev/null && git add -- *.html assets sitemap.xml robots.txt 2>/dev/null
     for f in $clean; do git add -- "$f"; done
     for f in $dirty; do
         git diff --quiet -- "$f" 2>/dev/null || echo "pre-commit: $f has changes of yours that were not staged, so it was brought in step but not added" >&2
