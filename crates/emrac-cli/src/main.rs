@@ -89,6 +89,7 @@ fn main() {
     let mut failed = false;
     match run(&cli) {
         Ok(()) => {
+            commands::oops::succeeded();
             // The transaction was committed (and recorded as such), but a hook that
             // runs after it failed: the run is not a success.
             let hooks = emrac_core::hook_watch::take();
@@ -112,6 +113,7 @@ fn main() {
         Err(err) => {
             emrac_core::say_err!(err.voice(), "{err}");
             // a mistyped package name may be offered back, corrected (it ends the run itself on a yes)
+            commands::oops::remember(&name, &err);
             didyoumean::offer_package(&err);
             failed = true;
         }
@@ -363,6 +365,10 @@ fn run(cli: &Cli) -> Result<()> {
     } = &cli.command
     {
         return commands::find::run(query.as_deref(), *installed, *print);
+    }
+
+    if let Commands::Oops = &cli.command {
+        return commands::oops::run(cli.dry_run);
     }
 
     if let Commands::LedgerAppend = &cli.command {
@@ -970,6 +976,7 @@ fn run(cli: &Cli) -> Result<()> {
         | Commands::Emracfetch
         | Commands::Perfmark { .. }
         | Commands::Find { .. }
+        | Commands::Oops
         | Commands::LedgerAppend => {
             unreachable!("handled above")
         }

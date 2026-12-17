@@ -22,18 +22,18 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 949
+     - 956
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
-     - 83
+     - 84
    * - emrac command line, integration tests
      - ``crates/emrac-cli/tests``
-     - 47
+     - 48
    * - **Automated total**
      -
-     - **1079**
+     - **1088**
 
-emrac-core library (949)
+emrac-core library (956)
 ------------------------
 
 ``abi::tests`` (8)
@@ -746,6 +746,17 @@ emrac-core library (949)
 * ``the_summary_takes_medians_over_successes_and_remembers_the_last_error``
 * ``urls_are_built_the_way_pacman_builds_them``
 
+``oops::tests`` (7)
+~~~~~~~~~~~~~~~~~~~
+
+* ``a_dead_mirror_is_run_again_and_a_bad_signature_is_only_advice``
+* ``a_held_lock_offers_waiting_and_nothing_to_run``
+* ``a_long_message_is_cut_on_a_character_boundary``
+* ``a_missing_package_is_run_again_with_the_nearest_name``
+* ``a_stale_lock_is_removed_then_the_command_runs_again``
+* ``approvals_are_dropped_from_the_rerun``
+* ``no_rule_no_fix``
+
 ``pacman_db::fingerprint_tests`` (1)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -1393,7 +1404,7 @@ emrac-core library (949)
 * ``only_the_verb_is_coloured_and_only_when_asked``
 * ``problems_and_doubts_go_to_stderr_and_results_to_stdout``
 
-emrac command line, unit tests (83)
+emrac command line, unit tests (84)
 -----------------------------------
 
 ``cli::tests`` (5)
@@ -1457,6 +1468,11 @@ emrac command line, unit tests (83)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 * ``a_binary_replaced_while_it_runs_is_the_one_now_at_its_path``
+
+``commands::oops::tests`` (1)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* ``the_question_starts_with_a_capital``
 
 ``commands::plan_check::tests`` (3)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1547,10 +1563,10 @@ emrac command line, unit tests (83)
 * ``vulns_view_fixable_keeps_only_entries_with_a_fix_in_the_repositories``
 * ``vulns_view_hides_stale_entries_unless_asked``
 
-emrac command line, integration tests (47)
+emrac command line, integration tests (48)
 ------------------------------------------
 
-``(top level)`` (47)
+``(top level)`` (48)
 ~~~~~~~~~~~~~~~~~~~~
 
 * ``a_command_nothing_like_any_is_not_offered_a_correction``
@@ -1583,6 +1599,7 @@ emrac command line, integration tests (47)
 * ``history_archive_verify_and_ack``
 * ``history_is_empty_without_a_log_and_reads_one``
 * ``linkcheck_symbols_runs_and_cannot_be_combined_with_upgrade``
+* ``oops_with_nothing_failed_says_so_and_with_an_unknown_failure_does_not_guess``
 * ``perfmark_measures_commands_that_read_and_refuses_the_rest``
 * ``pins_list_and_unpin``
 * ``recommend_needs_a_package_and_only_source_or_binary_may_precede_it``

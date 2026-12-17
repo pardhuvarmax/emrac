@@ -48,6 +48,8 @@ fn shown(args: &[OsString]) -> String {
 
 /// Runs the same program again with `args`, replacing this process. Only returns if that failed.
 fn rerun(args: &[OsString]) {
+    // the failure this run recorded is being dealt with
+    emrac_core::oops::clear();
     let Ok(exe) = std::env::current_exe() else {
         return;
     };

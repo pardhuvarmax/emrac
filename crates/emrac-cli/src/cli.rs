@@ -100,6 +100,7 @@ pub const GROUPS: &[(&str, &[&str])] = &[
             "status",
             "search",
             "find",
+            "oops",
             "info",
             "install",
             "remove",
@@ -400,6 +401,10 @@ pub enum Commands {
         #[arg(long)]
         print: bool,
     },
+
+    /// Say what went wrong with the last command that failed, offer the fix (a stale lock, a
+    /// misspelt package) and run it again
+    Oops,
 
     /// Show detailed metadata for a package, official repos or the AUR
     Info { pkg: String },

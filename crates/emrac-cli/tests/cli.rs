@@ -2315,3 +2315,47 @@ fn a_command_nothing_like_any_is_not_offered_a_correction() {
     assert_eq!(out.status.code(), Some(2));
     assert!(!String::from_utf8_lossy(&out.stderr).contains("asks"));
 }
+
+#[test]
+fn oops_with_nothing_failed_says_so_and_with_an_unknown_failure_does_not_guess() {
+    let home = Home::new("oops");
+    let out = home
+        .command(&["oops"])
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    assert!(String::from_utf8_lossy(&out.stdout).contains("nothing has failed lately"));
+
+    // a failure no rule knows: shown, not guessed at, nothing run
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    fs::write(
+        home.data().join("last-failure.json"),
+        format!(r#"{{"args":["upgrade"],"message":"disk full","missing":[],"missing_installed":false,"time":{now}}}"#),
+    )
+    .unwrap();
+    let out = home
+        .command(&["oops"])
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains("emrac upgrade"), "{text}");
+    assert!(text.contains("no rule matches"), "{text}");
+
+    // an old record is shown but not acted on
+    fs::write(
+        home.data().join("last-failure.json"),
+        r#"{"args":["upgrade"],"message":"unable to lock database","missing":[],"missing_installed":false,"time":1}"#,
+    )
+    .unwrap();
+    let out = home
+        .command(&["oops"])
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&out.stdout).contains("too long to act on"));
+}

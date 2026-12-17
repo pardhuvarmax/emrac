@@ -30,6 +30,7 @@ pub mod linkcheck;
 pub mod mirrors;
 pub mod news;
 pub mod official_inspect;
+pub mod oops;
 pub mod pacnew;
 pub mod perfmark;
 pub mod pin;

@@ -43,6 +43,7 @@ pub mod ledger_watch;
 pub mod linkcheck;
 mod manifest;
 pub mod mirrors;
+pub mod oops;
 mod package;
 pub mod pacman_db;
 pub mod pacman_run;
