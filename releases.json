@@ -110,6 +110,17 @@
       "url": "https://pardhuvarmax.github.io/emrac/rolling.html#r4-u12",
       "tarball": "https://pardhuvarmax.github.io/emrac/rolling/emrac-r4-u12.tar.gz",
       "sha256": "244c2ab945ed82cbe938941b047ce1ee9e5bae8218dfe63a3b39be29abcff965"
+    },
+    {
+      "tag": "r4-u13",
+      "version": "0.4.13",
+      "date": "2026-12-17",
+      "channel": "rolling",
+      "state_schema": 1,
+      "summary": "speed: the upgrade plan from 1.4 s to 0.8 s, and perfmark measures plans",
+      "url": "https://pardhuvarmax.github.io/emrac/rolling.html#r4-u13",
+      "tarball": "https://pardhuvarmax.github.io/emrac/rolling/emrac-r4-u13.tar.gz",
+      "sha256": "2a8363ea934b4f357d6ae8969fac4c05b2801eceeeab37045e6a33fc61d025c1"
     }
   ],
   "news": [
