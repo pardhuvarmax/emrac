@@ -1,5 +1,5 @@
 # The emrac migration-rules feed. Signed; emrac uses it only when the signature is by the key you trust.
-serial = 5
+serial = 6
 
 # Settings that a package removed or renamed, checked against the project's own record.
 # `since` is the version that made the change; a rule applies at that version and above.
