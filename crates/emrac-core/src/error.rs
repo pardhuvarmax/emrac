@@ -418,6 +418,27 @@ impl Error {
         matches!(self, Error::BuildFailed { phase, .. } if phase == "dependencies and sources")
     }
 
+    /// The package names this error says were not found, and where they were looked for, for
+    /// "did you mean": `(names, true)` when they were looked for among the installed packages,
+    /// `(names, false)` among the repositories.
+    pub fn missing_names(&self) -> Option<(Vec<String>, bool)> {
+        let list = |s: &str| {
+            s.split(',')
+                .map(|n| n.trim().to_string())
+                .collect::<Vec<_>>()
+        };
+        match self {
+            Error::PackageNotFound(n)
+            | Error::PackageNotFoundAnywhere(n)
+            | Error::PackageNotFoundOffline(n)
+            | Error::PackageNotFoundInOfficial(n) => Some((vec![n.clone()], false)),
+            Error::PackagesNotFoundInOfficial(l) => Some((list(l), false)),
+            Error::PackageNotInstalled(n) => Some((vec![n.clone()], true)),
+            Error::PackagesNotInstalled(l) => Some((list(l), true)),
+            _ => None,
+        }
+    }
+
     pub fn voice(&self) -> crate::voice::Voice {
         match self {
             // A choice the person made, not something that went wrong.

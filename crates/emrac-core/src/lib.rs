@@ -83,6 +83,7 @@ pub mod status;
 pub mod status_gather;
 pub mod strays;
 pub mod style;
+pub mod suggest;
 pub mod timeline;
 pub mod upgrade_report;
 mod verify;

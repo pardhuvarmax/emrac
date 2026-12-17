@@ -352,7 +352,7 @@ table.box tr:has(.k-r) td:first-child,.cycles tr:has(.k-r) td:first-child{box-sh
     <li><b>Plan first.</b> Every change is previewed with sizes, time estimates, conflicts, and the reasons behind each decision.</li>
     <li><b>Reversible.</b> Builds run in a sandbox, transactions are logged, and rollback is built in.</li>
   </ul>
-  <p><b>Where it stands.</b> The core commands and everything under <a href="#built">Available now</a> work today, including the updates that make up release r4 and the eight that came after it (recommendation and explanation of source or binary, time estimates, building official packages from Arch&rsquo;s packaging source, a source-build policy that upgrades honour, security data, the package score, mirror ranking, previews of hooks and config files, pacman&rsquo;s transaction in emrac&rsquo;s own style). Build profiles, the build queue and the terminal interface under <a href="#features">Planned features</a> are design goals, not shipped.</p>
+  <p><b>Where it stands.</b> The core commands and everything under <a href="#built">Available now</a> work today, including the updates that make up release r4 and the nine that came after it (recommendation and explanation of source or binary, time estimates, building official packages from Arch&rsquo;s packaging source, a source-build policy that upgrades honour, security data, the package score, mirror ranking, previews of hooks and config files, pacman&rsquo;s transaction in emrac&rsquo;s own style). Build profiles, the build queue and the terminal interface under <a href="#features">Planned features</a> are design goals, not shipped.</p>
   <p><a class="btn" href="#built">What works today</a> &nbsp; <a class="btn alt" href="#changes">What changed</a></p>
 
   <h3>Try the planner</h3>
@@ -588,12 +588,13 @@ use_agent = true</pre>
   <p>Backgrounds are separate from themes: <code>peaks</code>, <code>grid</code>, <code>schematic</code>, <code>scan</code>, or <code>none</code>. Choose one from the Theme menu. There are a few more that are not listed.</p>
 
   <h2 id="changes">Changes</h2>
-  <p>Emrac numbers its work in slices, not semver: <b>i</b> for incubation before a release, <b>r</b> for releases, <b>u</b> for updates within one. Releases are the stable cycle; every update is also published as a signed <a href="rolling.html">rolling build</a>. Each release and the updates that led to it are in a drawer, newest first. 1055 automated tests run on every change, and each command that changes the system was also run against a real pacman in a container.</p>
+  <p>Emrac numbers its work in slices, not semver: <b>i</b> for incubation before a release, <b>r</b> for releases, <b>u</b> for updates within one. Releases are the stable cycle; every update is also published as a signed <a href="rolling.html">rolling build</a>. Each release and the updates that led to it are in a drawer, newest first. 1064 automated tests run on every change, and each command that changes the system was also run against a real pacman in a container.</p>
   <div class="cycles box">
-    <details open><summary><span>After r4 <small>toward r5, in progress</small></span><em>8</em></summary>
+    <details open><summary><span>After r4 <small>toward r5, in progress</small></span><em>9</em></summary>
       <table class="resp">
         <thead><tr><th>Slice</th><th>Date</th><th>Change</th></tr></thead>
         <tbody>
+        <tr><td><b class="k-u">u9</b> <small>since r4</small></td><td>2026-12-17</td><td>"did you mean": a mistyped command or package name is offered back, corrected</td></tr>
         <tr><td><b class="k-u">u8</b> <small>since r4</small></td><td>2026-12-16</td><td><code>audit</code> closes four evasions that evaluating it found</td></tr>
         <tr><td><b class="k-u">u7</b> <small>since r4</small></td><td>2026-12-15</td><td><code>confevolve</code> rules know which section a setting is in, and can change a value</td></tr>
         <tr><td><b class="k-u">u6</b> <small>since r4</small></td><td>2026-12-14</td><td><code>ghost</code> explains why it cannot run, in colour</td></tr>
@@ -774,7 +775,7 @@ use_agent = true</pre>
       <li><div class="kv"><b class="k-r"><a href="https://github.com/pardhuvarmax/emrac/releases/tag/r3">r3</a></b><span>third release</span></div><small>r2 plus u1&ndash;u20</small></li>
       <li><div class="kv"><b class="k-u">u1&ndash;u40</b><span>updates</span></div><small>Recommend and explain, hook and config-file previews, override and divert, timeline, export, import and bundle, the Package Advisor, mirror ranking, the package score, Arch security data, pacman and builds in emrac&rsquo;s style, source or binary on install, a source-build policy. u27&ndash;u30 close r3.</small></li>
       <li><div class="kv"><b class="k-r"><a href="https://github.com/pardhuvarmax/emrac/releases/tag/r4">r4</a></b><span>fourth release</span></div><small>r3 plus u1&ndash;u40</small></li>
-      <li><div class="kv"><b class="k-u">u1&ndash;u8</b><span>updates since r4</span></div><small>Each is in the Changes section below.</small></li>
+      <li><div class="kv"><b class="k-u">u1&ndash;u9</b><span>updates since r4</span></div><small>Each is in the Changes section below.</small></li>
     </ul>
   </div>
 

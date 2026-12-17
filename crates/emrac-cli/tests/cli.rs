@@ -2286,3 +2286,32 @@ fn confevolve_rules_can_name_a_section_and_change_a_value_and_only_those_lines_a
         stderr(&out)
     );
 }
+
+#[test]
+fn a_mistyped_command_is_never_run_without_a_terminal() {
+    // piped, so nothing may be asked and nothing run: clap's message, exit status 2, and the word
+    // that was typed is not turned into a command behind the person's back
+    let home = Home::new("typo");
+    let out = home
+        .command(&["isntall", "ripgrep"])
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("unrecognized subcommand 'isntall'"), "{err}");
+    assert!(err.contains("'install'"), "{err}");
+    assert!(!err.contains("asks"), "{err}");
+}
+
+#[test]
+fn a_command_nothing_like_any_is_not_offered_a_correction() {
+    let home = Home::new("far");
+    let out = home
+        .command(&["banana"])
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(!String::from_utf8_lossy(&out.stderr).contains("asks"));
+}

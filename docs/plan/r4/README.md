@@ -13,11 +13,13 @@ with a terminal).
 | [u6](./u6-ghost-explains.md) | `ghost` says why it cannot run here (no overlay module after a kernel update, user namespaces off) before anything is downloaded, in colour | the raw bwrap error told a person nothing |
 | [u7](./u7-confevolve-sections.md) | `confevolve`: section-aware rules and value changes | a rule that must hold in one section only, and `old = true` becoming `[new] enabled = true` |
 | [u8](./u8-audit-evasions.md) | `audit` closes four evasions that an evaluation against reconstructed attack techniques found | the analyser's own claims, measured |
-| u9 | `confevolve`: TOML and JSONC readers that keep comments and layout | Waybar, many tools' own configs |
-| u10 | `confevolve`: a rewrite is a transaction in the history that `undo` reverts | today it has its own log |
-| u11 | `capsule`: from-source flags and config overrides in the recipe; AUR packages through `bundle` | a recipe that is the whole environment |
-| u12 | `ghost`: run package hooks and scriptlets inside the namespace; AUR packages (built first) | caches, schemas, `ldconfig` |
-| u13 | `linkcheck --symbols`: in the plan preview; symbol versions | the check where the decision is made |
+| [u9](./u9-did-you-mean.md) | "did you mean": a mistyped command or package name is offered back, corrected, and re-run on a yes | the `thefuck` habit, built in |
+| u10 | `oops`: re-run the last failed command with a fix (stale lock, keyring, dead mirror) | typos are not the only slip |
+| u11 | `confevolve`: TOML and JSONC readers that keep comments and layout | Waybar, many tools' own configs |
+| u12 | `confevolve`: a rewrite is a transaction in the history that `undo` reverts | today it has its own log |
+| u13 | `capsule`: from-source flags and config overrides in the recipe; AUR packages through `bundle` | a recipe that is the whole environment |
+| u14 | `ghost`: run package hooks and scriptlets inside the namespace; AUR packages (built first) | caches, schemas, `ldconfig` |
+| u15 | `linkcheck --symbols`: in the plan preview; symbol versions | the check where the decision is made |
 
 Then the three that were planned first: `which` and `files sync`, release-notes links and a
 watch-list, signed-commit trust for the AUR (u14 to u16).

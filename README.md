@@ -110,7 +110,7 @@ Errors go to stderr as `emrac found: …` (something you can fix) or `emrac says
 - **Caches you can trim safely.** `emrac cache` shows the source, build, binary and pacman caches; `clean` keeps what `undo` needs, and `--lean` keeps one rollback set instead of every file pacman downloaded.
 - **Health checks with a fix for each finding.** `emrac doctor` checks dependencies, databases, pending upgrades against fresh repositories, the running kernel, disk, caches, orphans, `.pacnew` files, failed units, pins and the sandbox, and can write a sanitized bug report.
 - **Holds that remember why.** `pin` holds a package back from `upgrade` with a reason and an expiry date.
-- **Tested against a real pacman.** 1055 automated tests run on every change, and each command that changes the system was also run against a real pacman in a container; the changelog says what was seen for each slice.
+- **Tested against a real pacman.** 1064 automated tests run on every change, and each command that changes the system was also run against a real pacman in a container; the changelog says what was seen for each slice.
 - **No telemetry.** emrac talks only to your mirrors, the AUR and the Arch Linux Archive, and only when a command needs them.
 - **Source Suitability Score & ETA engine** — `recommend`, `explain`, `score` and `eta` estimate build time, download size and performance gain per package before you commit, refined by local build history. Still planned: per-phase estimates for builds with no history.
 - **One interface, every source** — official repos and the AUR are searched, inspected, and installed the same way today; local/custom repos and locally built packages *(planned)*.

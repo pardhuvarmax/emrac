@@ -22,18 +22,18 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 938
+     - 942
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
-     - 72
+     - 75
    * - emrac command line, integration tests
      - ``crates/emrac-cli/tests``
-     - 45
+     - 47
    * - **Automated total**
      -
-     - **1055**
+     - **1064**
 
-emrac-core library (938)
+emrac-core library (942)
 ------------------------
 
 ``abi::tests`` (8)
@@ -1320,6 +1320,14 @@ emrac-core library (938)
 * ``unicode_is_the_default_and_ascii_the_fallback``
 * ``warn_and_ok_and_problem_do_not_rely_on_red_against_green``
 
+``suggest::tests`` (4)
+~~~~~~~~~~~~~~~~~~~~~~
+
+* ``a_swap_is_one_step_and_the_rest_is_ordinary``
+* ``case_is_ignored_and_a_prefix_counts``
+* ``near_words_are_offered_and_far_ones_are_not``
+* ``only_the_best_distance_is_kept_and_the_word_itself_never``
+
 ``timeline::tests`` (8)
 ~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -1370,7 +1378,7 @@ emrac-core library (938)
 * ``only_the_verb_is_coloured_and_only_when_asked``
 * ``problems_and_doubts_go_to_stderr_and_results_to_stdout``
 
-emrac command line, unit tests (72)
+emrac command line, unit tests (75)
 -----------------------------------
 
 ``cli::tests`` (5)
@@ -1448,6 +1456,13 @@ emrac command line, unit tests (72)
 * ``the_gallery_says_what_regular_means``
 * ``the_gallery_shows_every_part_in_every_theme_and_fits_the_width``
 
+``didyoumean::tests`` (3)
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* ``flags_that_answer_or_silence_turn_the_question_off``
+* ``only_a_whole_word_is_replaced_and_only_once``
+* ``what_is_shown_starts_with_emrac_not_the_path``
+
 ``output::tests`` (3)
 ~~~~~~~~~~~~~~~~~~~~~
 
@@ -1505,12 +1520,14 @@ emrac command line, unit tests (72)
 * ``vulns_view_fixable_keeps_only_entries_with_a_fix_in_the_repositories``
 * ``vulns_view_hides_stale_entries_unless_asked``
 
-emrac command line, integration tests (45)
+emrac command line, integration tests (47)
 ------------------------------------------
 
-``(top level)`` (45)
+``(top level)`` (47)
 ~~~~~~~~~~~~~~~~~~~~
 
+* ``a_command_nothing_like_any_is_not_offered_a_correction``
+* ``a_mistyped_command_is_never_run_without_a_terminal``
 * ``a_runaway_build_is_stopped_by_its_limits_and_the_reason_is_named``
 * ``an_anchor_taken_earlier_catches_a_cut_off_tail``
 * ``audit_grades_pkgbuilds_by_severity_and_exit_code``

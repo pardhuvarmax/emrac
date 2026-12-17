@@ -1,5 +1,6 @@
 mod cli;
 mod commands;
+mod didyoumean;
 mod output;
 mod prompt;
 mod review_view;
@@ -54,6 +55,10 @@ fn main() {
             Err(e) => {
                 use clap::error::ErrorKind;
                 let code = e.exit_code();
+                // a mistyped command may be offered back, corrected (it ends the run itself on a yes)
+                if e.kind() == clap::error::ErrorKind::InvalidSubcommand {
+                    didyoumean::offer_command(&e);
+                }
                 let _ = e.print();
                 // a help page shown, even for a bare `emrac` (exit status 2), is not a failure
                 let helped = matches!(
@@ -106,6 +111,8 @@ fn main() {
         }
         Err(err) => {
             emrac_core::say_err!(err.voice(), "{err}");
+            // a mistyped package name may be offered back, corrected (it ends the run itself on a yes)
+            didyoumean::offer_package(&err);
             failed = true;
         }
     }
