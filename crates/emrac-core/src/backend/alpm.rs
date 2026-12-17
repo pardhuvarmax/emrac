@@ -239,6 +239,8 @@ impl std::fmt::Display for DependencyConflict {
 pub struct Simulation {
     pub removals: Vec<Removal>,
     pub providers: Vec<Providers>,
+    /// the names of the packages the transaction would install or upgrade
+    pub adds: Vec<String>,
 }
 
 /// A package a simulated transaction removes, and why.
@@ -413,11 +415,46 @@ impl AlpmBackend {
             })
             .collect();
         let providers = decisions.1.clone();
+        let adds: Vec<String> = handle
+            .trans_add()
+            .iter()
+            .map(|pkg| pkg.name().to_string())
+            .collect();
         let _ = handle.trans_release();
         Ok(Simulation {
             removals,
             providers,
+            adds,
         })
+    }
+
+    /// The installed packages that have a newer version in the repositories, left out the ones pacman
+    /// would leave out of `pacman -Su`: `IgnorePkg` and `IgnoreGroup` from pacman.conf, and `ignore`
+    /// (the pins). Read from the databases in this process: a version comparison per installed package,
+    /// a few milliseconds, where `pacman -Su --print` (or a libalpm upgrade simulation) works out the
+    /// whole transaction, and on a machine with one large package waiting reads its file list (about
+    /// 0.5 s) to do it. What it leaves out is what a plan needs and this does not: new dependencies
+    /// and `replaces`. For counting and membership, not for display.
+    pub fn pending_upgrade_names(&self, ignore: &[String]) -> Vec<String> {
+        let mut ignored: std::collections::HashSet<String> = ignore.iter().cloned().collect();
+        ignored.extend(pacman_conf_list("IgnorePkg").unwrap_or_default());
+        let groups: std::collections::HashSet<String> = pacman_conf_list("IgnoreGroup")
+            .unwrap_or_default()
+            .into_iter()
+            .collect();
+        let syncdbs = self.handle.syncdbs();
+        let mut out: Vec<String> = self
+            .handle
+            .localdb()
+            .pkgs()
+            .into_iter()
+            .filter(|p| !ignored.contains(p.name()))
+            .filter(|p| !p.groups().iter().any(|g| groups.contains(g)))
+            .filter(|p| p.sync_new_version(syncdbs).is_some())
+            .map(|p| p.name().to_string())
+            .collect();
+        out.sort();
+        out
     }
 
     /// Which of `deps` are not installed but can be had from the
@@ -1683,6 +1720,43 @@ fn pacman_conf_list(arg: &str) -> Result<Vec<String>> {
 
 #[cfg(test)]
 mod tests {
+    /// Skips itself where there is no Arch machine to ask (no pacman, no synced databases).
+    /// The installed packages with a newer version must be the ones `pacman -Su --print` upgrades.
+    #[test]
+    fn pending_upgrade_names_agree_with_pacman_on_this_machine() {
+        let Ok(backend) = AlpmBackend::init() else {
+            return;
+        };
+        if backend.sync_names().is_empty()
+            || std::process::Command::new("pacman")
+                .arg("-V")
+                .output()
+                .is_err()
+        {
+            return;
+        }
+        let pacman = |ignore: &[String]| -> std::collections::BTreeSet<String> {
+            let mut cmd = std::process::Command::new("pacman");
+            cmd.args(["-Su", "--print", "--print-format", "%n"]);
+            for n in ignore {
+                cmd.args(["--ignore", n]);
+            }
+            let out = cmd.output().unwrap();
+            String::from_utf8_lossy(&out.stdout)
+                .lines()
+                .map(str::to_string)
+                .collect()
+        };
+        let ours = |ignore: &[String]| -> std::collections::BTreeSet<String> {
+            backend.pending_upgrade_names(ignore).into_iter().collect()
+        };
+        let none: Vec<String> = Vec::new();
+        assert_eq!(ours(&none), pacman(&none));
+        if let Some(first) = pacman(&none).into_iter().next() {
+            let held = vec![first];
+            assert_eq!(ours(&held), pacman(&held));
+        }
+    }
     use super::*;
     use crate::purge::ConfigState;
     use std::{env, fs};

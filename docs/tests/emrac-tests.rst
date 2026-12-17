@@ -22,7 +22,7 @@ Totals
      - Passing
    * - emrac-core library
      - ``crates/emrac-core``
-     - 956
+     - 957
    * - emrac command line, unit tests
      - ``crates/emrac-cli/src``
      - 84
@@ -31,9 +31,9 @@ Totals
      - 48
    * - **Automated total**
      -
-     - **1088**
+     - **1089**
 
-emrac-core library (956)
+emrac-core library (957)
 ------------------------
 
 ``abi::tests`` (8)
@@ -143,10 +143,11 @@ emrac-core library (956)
 * ``an_unclear_swap_says_what_is_missing_and_is_not_offered_as_safe``
 * ``the_message_names_both_packages_the_dependent_and_the_command``
 
-``backend::alpm::tests`` (1)
+``backend::alpm::tests`` (2)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 * ``observe_and_classify_against_a_temp_root``
+* ``pending_upgrade_names_agree_with_pacman_on_this_machine``
 
 ``backend::archive::tests`` (5)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

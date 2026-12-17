@@ -310,8 +310,21 @@ impl Sources {
         let mut total_installed_size_delta = 0i64;
         let mut warnings = Vec::new();
 
+        // libalpm works the install out in this process; the same list `pacman -S --print` gives (pacman
+        // reads it from libalpm too) without starting pacman, its keyring check and a second read of
+        // every database, about 0.45 s. A name libalpm cannot resolve (a group, `repo/name`) or any
+        // error from it falls back to pacman, which words the failure as it always did. The simulation
+        // is also what the removals are read from below, so it runs once.
+        let simulation = if binary.is_empty() {
+            None
+        } else {
+            Some(AlpmBackend::simulate(None, SimOp::Install(&binary)))
+        };
         if !binary.is_empty() {
-            let names = self.pacman.resolve_install(&binary)?;
+            let names = match &simulation {
+                Some(Ok(sim)) if !sim.adds.is_empty() => sim.adds.clone(),
+                _ => self.pacman.resolve_install(&binary)?,
+            };
             let resolved = self.alpm.sync_resolved(&names);
             let mut official_plan = build_plan(PlanAction::Install, &binary, resolved, 1);
             // What is installed at the moment of the plan is part of the plan: a package
@@ -370,11 +383,8 @@ impl Sources {
             warnings,
             provider_choices: Vec::new(),
         };
-        if !binary.is_empty() {
-            attach_removals(
-                &mut plan,
-                AlpmBackend::simulate(None, SimOp::Install(&binary)),
-            );
+        if let Some(simulation) = simulation {
+            attach_removals(&mut plan, simulation);
         }
         Ok((plan, by_source))
     }
@@ -4466,8 +4476,15 @@ impl Sources {
     fn partial_upgrade_facts(&self, plan: &Plan) -> Result<crate::preflight::Partial> {
         let (active, _) = self.pins()?;
         let ignore: Vec<String> = active.iter().map(|p| p.name.clone()).collect();
-        let all = self.pacman.resolve_full_upgrade(&[], None)?;
-        let kept = self.pacman.resolve_full_upgrade(&ignore, None)?;
+        // Which installed packages have a newer version, read from the databases in this process
+        // (each `pacman -Su --print` costs about 0.8 s: pacman starts, checks its keyring, reads every
+        // database and works out the whole transaction). A plan needs only the names here.
+        let all = self.alpm.pending_upgrade_names(&[]);
+        let kept = if ignore.is_empty() {
+            all.clone()
+        } else {
+            self.alpm.pending_upgrade_names(&ignore)
+        };
         let planned: std::collections::HashSet<&str> =
             plan.packages.iter().map(|p| p.name.as_str()).collect();
         Ok(crate::preflight::Partial {
@@ -5491,6 +5508,7 @@ mod removal_tests {
                     removal("old", 50, "replaced by new"),
                 ],
                 providers: Vec::new(),
+                adds: Vec::new(),
             }),
         );
         assert_eq!(plan.total_installed_size_delta, 650);
@@ -5512,6 +5530,7 @@ mod removal_tests {
                     dependency: "jack".into(),
                     providers: vec!["jack2".into(), "pipewire-jack".into()],
                 }],
+                adds: Vec::new(),
             }),
         );
         assert_eq!(plan.provider_choices.len(), 1);
