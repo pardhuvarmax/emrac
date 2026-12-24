@@ -1,0 +1,42 @@
+\chapter{Formats of the State Files}
+\label{app:formats}
+
+The examples below are \emph{illustrative}: the field names and value forms are those of the Rust types that
+serialise them, and the values are made up. Every file is written atomically (temporary file, \code{fsync},
+rename).
+
+\paragraph{A history line} One \code{TransactionRecord} with its chain fields (\file{history.jsonl}); only
+transactions that actually ran are recorded---dry runs, declined confirmations and empty plans are not.
+
+\begin{terminal}[history.jsonl (one line, wrapped for print)]
+{"seq":44,"prev":"9e1c...41d0","id":"tx-44","timestamp":1765703523,"action":"upgrade",
+ "packages":[{"name":"ripgrep","version":"16.0.0-1","repo":"extra","explicit":true,
+              "previous_version":"15.1.0-2"}],
+ "removed":[],"status":"committed","error":null,"rollback_of":null,
+ "plan_digest":"598d4b442e13..."}
+\end{terminal}
+
+\paragraph{The journal} One \code{journal::Entry} while a transaction runs (\file{journal.json}):
+
+\begin{terminal}[journal.json]
+{"started":1765703520,"action":"upgrade",
+ "packages":[{"name":"ripgrep","version":"16.0.0-1","repo":"extra","explicit":true,
+              "previous_version":"15.1.0-2"}],
+ "removals":[],"pacman_log_offset":5320114,"emrac_version":"0.4.13",
+ "last_tx":43,"plan_digest":"598d4b442e13..."}
+\end{terminal}
+
+\paragraph{The AUR trust record} Per package, what was seen at the last build the user went ahead with
+(\file{aur-trust.json}):
+
+\begin{terminal}[aur-trust.json (one entry)]
+{"snav-bin":{"maintainer":"<maintainer>","hosts":["github.com"],"keys":[]}}
+\end{terminal}
+
+\paragraph{The last failure} What \cmd{oops} reads (\file{last-failure.json}); kept locally, never sent:
+
+\begin{terminal}[last-failure.json]
+{"args":["install","ripgrpe"],"message":"target not found: ripgrpe","missing":["ripgrpe"],
+ "missing_installed":false,"time":1765703600}
+\end{terminal}
+

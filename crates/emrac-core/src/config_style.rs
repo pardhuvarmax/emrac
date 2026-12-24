@@ -349,7 +349,7 @@ pub fn render(config: &Config) -> String {
     out.push('\n');
     out.push_str(&line(
         '║',
-        "   configuration  ·  a hybrid package manager for Arch Linux",
+        "   configuration  ·  an auditable package manager for Arch Linux",
         '║',
     ));
     out.push('\n');
@@ -571,7 +571,7 @@ mod tests {
     fn the_file_is_framed_documented_and_not_wider_than_it_should_be() {
         let text = render(&Config::default());
         assert!(text.starts_with("# ╔"));
-        assert!(text.contains("configuration  ·  a hybrid package manager"));
+        assert!(text.contains("configuration  ·  an auditable package manager"));
         assert!(text.contains("Sic Mundus Creatus Est"));
         for s in [
             "[flags]",

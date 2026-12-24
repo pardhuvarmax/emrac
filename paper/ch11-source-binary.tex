@@ -1,0 +1,143 @@
+\chapter{Source or Binary}
+\label{sec:source}
+
+Emrac began from a ``source-first'' idea: on a rolling-release system with a fast machine, building some
+packages locally can pay off. The mature design is more careful. For each package it asks whether a local
+build \emph{pays off on this machine}, answers with stated rules, and then treats a source build as a
+\emph{policy} that survives upgrades rather than an accident that the next system upgrade silently undoes.
+
+\section{The recommendation}
+
+\cmd{recommend <pkg>} answers one question---build from source here, or install the binary?---changes nothing
+and needs no root. ``There is no learning and no hidden weight: every number comes from a named input, every
+point from a rule, and the output says which.'' Its inputs are the makepkg flags (\code{CFLAGS},
+\code{MAKEFLAGS} from \file{/etc/makepkg.conf} and the user's files, last assignment winning), whether a
+tuned repository is configured (a \file{pacman.conf} section whose name contains \code{-v3}, \code{-v4} or
+\code{x86-64-v}), the CPU's x86-64 level from \file{/proc/cpuinfo}, the package's size, architecture and
+toolchain (from AUR \code{MakeDepends} or official dependencies), measured build times, how often the
+package was updated in the last 90 days, and the machine's cores, memory and free space.
+
+\begin{definition}[Source Suitability Score]
+Let $G$ be the gain points, $C(t)$ the build-cost points for estimated time $t$, $U(u)$ the churn points for
+$u$ updates in 90 days, $T$ the trust points and $F$ the fit points (Table~\ref{tab:ssscore}). Then
+\[
+  s = \operatorname{clamp}_{[0,\,\kappa]}\bigl(50 + G + C(t) + U(u) + T + F\bigr),
+  \qquad
+  \text{verdict} = \begin{cases} \text{source} & s \ge 65\\ \text{binary} & s \le 35\\ \text{either} & \text{otherwise,}\end{cases}
+\]
+where the cap $\kappa = 30$ when no gain is possible (\code{gain-none}, \code{gain-unsupported}) and
+$\kappa = 100$ otherwise. A package with nothing to compile (\code{any}, or a \code{-bin} package) is
+\textbf{binary} with $s=0$.
+\end{definition}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Rules of the Source Suitability Score.}
+\label{tab:ssscore}
+\zebra
+\begin{tabularx}{\linewidth}{@{}>{\leavevmode\ttfamily\color{archdeep}\footnotesize}p{2.9cm} L p{3.6cm}@{}}
+\toprule
+\tablehead \thead{Rule} & \thead{Condition} & \thead{Points}\\
+\midrule
+nothing-to-compile & architecture \code{any}, or a \code{-bin} package & verdict binary, $s=0$\\
+gain-tuned & \code{-march=} is \code{native} or a CPU name, or an x86-64 level above v1 that the CPU supports and no configured repository already ships & $+25$\\
+gain-none & otherwise: the flags are the repository's & $0$, cap 30\\
+gain-unsupported & \code{-march=} asks for a level the CPU does not run & $0$, cap 30\\
+gain-opt & \code{-O3} (the repository uses \code{-O2}) & $+5$\\
+cost & estimated build time $<$2\,min; $\le$10; $\le$30; $\le$60; $>$60\,min & $0;\ -10;\ -20;\ -30;\ -40$\\
+churn & updates in 90 days: 0--2; 3--5; 6 or more & $0;\ -8;\ -15$\\
+trust & an official signed binary exists & $-5$\\
+fit & memory below the toolchain's peak (4\,GiB for C\texttt{++} and Rust, 2 for Java and unknown, 1 otherwise), or under 2\,GiB of free disk & $-20$\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Estimated build time} Without a measured build, the estimate is
+\[
+  t = \max\!\Bigl(t_{\min},\ \frac{\text{installed size (MiB)} \times \sigma}{c_{\mathit{eff}}}\Bigr),
+  \qquad c_{\mathit{eff}} = 1 + 0.5\,\bigl(\min(n, j) - 1\bigr),
+\]
+for $n$ cores and \code{-j}$\,j$ in \code{MAKEFLAGS}, shown as a range from $t/2$ to $2t$, with $\sigma$ and
+$t_{\min}$ per toolchain (Table~\ref{tab:buildtime}). The constants are rough, so confidence starts low; one
+measured build makes it medium and three make it high.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Build-time constants by toolchain (one core).}
+\label{tab:buildtime}
+\begin{tabular}{@{}l r r@{\hspace{10mm}}l r r@{}}
+\toprule
+\tablehead \thead{Toolchain} & \thead{$\sigma$ (s/MiB)} & \thead{$t_{\min}$} & \thead{Toolchain} & \thead{$\sigma$ (s/MiB)} & \thead{$t_{\min}$}\\
+\midrule
+nothing to compile & 0.05 & 1\,s & Go & 6 & 40\,s\\
+C & 5 & 20\,s & Java & 8 & 60\,s\\
+C\texttt{++} & 60 & 60\,s & unknown & 12 & 45\,s\\
+Rust & 25 & 90\,s & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\cmd{explain} shows every rule with its points, its cap, the source of its input, the total before and after
+the cap, and \emph{what would change the verdict}.
+
+\shot[0.9]{recommend.png}{\cmd{recommend} (real output): both sides of the question, the verdict and the
+rules that produced it.}
+
+\section{Measuring instead of assuming}
+
+The \code{gain-tuned} rule names a possibility, not a measurement. \cmd{benchmark PKG --cmd '\ldots'
+--against-official} measures it: the user's installed build and the repository's binary are run
+\emph{alternately} on a command the user gives, with a noise margin, and \cmd{recommend} then uses the
+measured result in place of the assumption. The project records that the first version of this called an
+identical binary 19\% faster, which is why alternation and a noise margin were added.
+
+\section{A source build is a policy}
+
+When a user installs a package with \code{--source} (or with \code{install.prefer = recommend}), the
+intent is recorded in \file{source-built.json}. On every later upgrade the repository's binary is installed in
+the single \code{-Syu} transaction (invariant~4), and then the package is rebuilt from source as a separate,
+recorded step (Figure~\ref{fig:policyfsm}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=6mm and 13mm,
+  st/.style={draw=archblue,fill=archmist,rounded corners=6pt,minimum width=25mm,minimum height=9mm,font=\sffamily\scriptsize,align=center}]
+  \node[st] (bin) {binary\\(no policy)};
+  \node[st,right=of bin,draw=okgreen,fill=okpale] (src) {source\\verified};
+  \node[st,right=of src,draw=amber,fill=amberpale] (pend) {pending\\(repo binary installed)};
+  \node[st,below=of src,draw=badred,fill=badpale] (mis) {mismatch /\\origin unverified};
+  \draw[arr] (bin) -- node[above,lbl] {\texttt{install --source}} (src);
+  \draw[arr] (src) -- node[above,lbl] {\texttt{upgrade} (-Syu)} (pend);
+  \draw[arrg] (pend.north) to[bend right=30] node[above,lbl] {rebuild succeeds} (src.north);
+  \draw[arrm] (pend) to[loop right] node[right,lbl,text width=18mm] {rebuild fails:\\exit non-zero} (pend);
+  \draw[arrr] (src) -- node[left,lbl] {pacman used directly} (mis);
+  \draw[arrm] (src.south west) to[bend left=20] node[below left,lbl] {\texttt{drop}, \texttt{install --binary}} (bin.south);
+\end{tikzpicture}
+\caption{The life of a source-build policy. Origin is checked against the package database (build date,
+packager), so intended policy and actual origin are never conflated.}
+\label{fig:policyfsm}
+\end{figure}
+
+Four invariants govern this lifecycle. A failed rebuild after a successful upgrade leaves the repository
+binary installed and the preference pending (invariant~2), and \cmd{upgrade} exits with a distinct non-zero
+code to say so; \code{--skip-source-builds}, a request, exits 0. A source preference never silently
+becomes a pin or a repository policy; only \code{drop} and \code{install --binary} end it (invariant~3).
+Intended policy and installed origin are different facts (invariant~6), reported as \emph{source
+verified}, \emph{repository file detected}, \emph{origin unverified}, \emph{pending} or \emph{mismatch}. A
+pending rebuild never blocks unrelated upgrades or causes a downgrade (invariant~9), and every upgrade plan
+and \cmd{doctor} list pending rebuilds.
+
+\section{The package report card}
+
+\cmd{score <pkg>} gives a report card of eleven dimensions, each a number from 0 to 100 computed by a
+stated rule on a stated input, or \emph{unknown}: performance (stored benchmark results), build time,
+maintenance, security (signatures, the Arch Security Tracker), reproducibility (the Arch rebuilders),
+provenance, compatibility, packaging quality, upstream health, popularity and source suitability. Weights
+run from 0 to 10; by default the dimensions that rest on facts count 1 and the heuristic ones---maintenance,
+packaging, upstream and popularity, proxies such as age or votes---count 0, still shown but counted only on
+request. An overall number is shown only as a weighted mean of the \emph{known} dimensions,
+\[
+  \bar s = \frac{\sum_{d \in K} w_d\, s_d}{\sum_{d \in K} w_d}, \qquad K = \{d : s_d \text{ known},\ w_d > 0\},
+\]
+always with what it is made of (``from 4 of 6 dimensions, 67\% of the weight''); an unknown dimension is
+never counted as zero.

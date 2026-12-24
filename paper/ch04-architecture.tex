@@ -1,178 +1,217 @@
-\chapter{Architecture}
-\label{ch:architecture}
+\chapter{System Architecture}
+\label{sec:architecture}
 
 \section{Overview}
 
-Emrac is a Cargo workspace with two crates. \code{emrac-core} is the library: it owns every
-interaction with \code{libalpm}, \code{pacman}, \code{makepkg}, the AUR and the filesystem state.
-\code{emrac-cli} is the \code{emrac} binary: argument parsing, dispatch to a command module, and
-output. Neither the CLI nor a future TUI talks to \code{libalpm} directly; a planned \code{emrac-tui}
-crate is meant to sit beside the CLI and depend on the core the same way.
+Emrac is a Cargo workspace with two crates. \code{emrac-core} is the library: it owns every interaction with
+\code{libalpm}, \code{pacman}, \code{makepkg}, the AUR and the persistent state. \code{emrac-cli} is the
+\code{emrac} binary: argument parsing, dispatch to a command module, prompts and rendering. Neither the CLI
+nor any other front end talks to \code{libalpm} directly; everything outside the core sees only the
+\code{Sources} facade and the plain data types it returns (Figure~\ref{fig:layers}).
 
 \begin{figure}[htbp]
 \centering
-\begin{tikzpicture}[node distance=5mm and 6mm]
-  % user side
-  \node[hot, minimum width=125mm] (cli) {emrac-cli \quad {\normalfont\color{muted}parse \textperiodcentered{} dispatch \textperiodcentered{} views \textperiodcentered{} prompts \textperiodcentered{} \texttt{--json}}};
-  \node[ext, minimum width=125mm, above=of cli] (user) {user \textperiodcentered{} terminal \textperiodcentered{} scripts using \texttt{--json}};
-  % core
-  \node[blk, below=7mm of cli, minimum width=38mm, text width=34mm] (sources) {\textbf{Sources}\\[-1pt]{\scriptsize one interface over repos, AUR, local}};
-  \node[blk, left=of sources, minimum width=38mm, text width=34mm] (plan) {\textbf{Plan}\\[-1pt]{\scriptsize preview, digest, preflight, hooks}};
-  \node[blk, right=of sources, minimum width=38mm, text width=34mm] (safety) {\textbf{AUR safety}\\[-1pt]{\scriptsize audit, trust, sandbox, manifest}};
-  \node[blk, below=of plan, minimum width=38mm, text width=34mm] (record) {\textbf{Record}\\[-1pt]{\scriptsize journal, history, ledger, rollback}};
-  \node[blk, below=of sources, minimum width=38mm, text width=34mm] (advice) {\textbf{Advice}\\[-1pt]{\scriptsize recommend, score, ETA, news}};
-  \node[blk, below=of safety, minimum width=38mm, text width=34mm] (house) {\textbf{Housekeeping}\\[-1pt]{\scriptsize pacnew, cache, policy, doctor}};
+\begin{tikzpicture}[node distance=3.5mm and 3mm]
+  \node[boxext,minimum width=128mm] (user) {user \textperiodcentered{} terminal \textperiodcentered{} scripts using \texttt{--json}};
+  \node[boxhot,minimum width=128mm,below=of user] (cli) {emrac-cli\quad{\normalfont parse \textperiodcentered{} dispatch to 60 command modules \textperiodcentered{} views \textperiodcentered{} prompts \textperiodcentered{} the twelve verbs}};
+  \node[box,below=7mm of cli,xshift=-44mm,text width=36mm] (plan) {\textbf{Plan}\\[-1pt]{\tiny plan, digest, preview, pre-flight, hooks}};
+  \node[box,right=of plan,text width=36mm] (src) {\textbf{Sources} facade\\[-1pt]{\tiny one interface over repos, AUR, files}};
+  \node[box,right=of src,text width=36mm,draw=archdeep] (safe) {\textbf{AUR safety}\\[-1pt]{\tiny audit, trust, sandbox, manifest, digest}};
+  \node[boxvio,below=of plan,text width=36mm] (rec) {\textbf{Record}\\[-1pt]{\tiny journal, history, ledger, rollback, bisect}};
+  \node[boxok,below=of src,text width=36mm] (adv) {\textbf{Advice}\\[-1pt]{\tiny recommend, score, ETA, news, mirrors}};
+  \node[boxwarn,below=of safe,text width=36mm] (hyg) {\textbf{Hygiene}\\[-1pt]{\tiny pacnew, confevolve, policy, linkcheck}};
   \begin{scope}[on background layer]
-    \node[draw=archblue,rounded corners=4pt,fill=navbg,fit=(plan)(safety)(record)(house),inner sep=4mm,
-      label={[lbl,anchor=north east]south east:emrac-core}] (core) {};
+    \node[draw=archblue,fill=archmist!60,rounded corners=4pt,fit=(plan)(safe)(rec)(hyg),inner sep=3mm] (core) {};
   \end{scope}
-  % backends
-  \node[ext, below=11mm of advice, text width=125mm] (be) {backends: \texttt{AlpmBackend} \textperiodcentered{} \texttt{PacmanBackend} \textperiodcentered{} \texttt{AurBackend} \textperiodcentered{} \texttt{AurBuildBackend} \textperiodcentered{} \texttt{ArchiveBackend} \textperiodcentered{} \texttt{FreshDb} \textperiodcentered{} \texttt{PackageFile}};
-  \node[ext, below=5mm of be, text width=125mm] (tools) {libalpm \textperiodcentered{} pacman \textperiodcentered{} makepkg \textperiodcentered{} git \textperiodcentered{} bwrap \textperiodcentered{} sudo \textperiodcentered{} AUR RPC v5 \textperiodcentered{} Arch Linux Archive \textperiodcentered{} security tracker};
-  \draw[arr] (user) -- (cli);
-  \draw[arr] (cli) -- (core.north -| cli);
-  \draw[arr] (core.south -| be) -- (be);
-  \draw[arr] (be) -- (tools);
+  \node[lbl,anchor=north east,font=\sffamily\scriptsize\bfseries,text=archdeep] at (core.north east) {emrac-core};
+  \node[boxext,below=8mm of adv,minimum width=128mm,text width=124mm] (be) {backends: \texttt{AlpmBackend} \textperiodcentered{} \texttt{FreshDb} \textperiodcentered{} \texttt{PacmanBackend} \textperiodcentered{} \texttt{AurBackend} \textperiodcentered{} \texttt{AurBuildBackend} \textperiodcentered{} \texttt{ArchiveBackend} \textperiodcentered{} \texttt{PackageFile}};
+  \node[boxext,below=3.5mm of be,minimum width=128mm,text width=124mm] (tools) {libalpm 16 \textperiodcentered{} pacman 7 \textperiodcentered{} makepkg \textperiodcentered{} git \textperiodcentered{} bwrap \textperiodcentered{} sudo \textperiodcentered{} gpg \textperiodcentered{} AUR RPC v5 \textperiodcentered{} Arch Linux Archive \textperiodcentered{} Arch Security Tracker};
+  \draw[arr] (user) -- (cli); \draw[arr] (cli) -- (core.north -| cli); \draw[arr] (core.south -| be) -- (be); \draw[arr] (be) -- (tools);
 \end{tikzpicture}
-\caption{The layers of Emrac}
+\caption{The layers of Emrac. Only the core touches the system, and within the core only the backends
+touch external tools.}
 \label{fig:layers}
 \end{figure}
 
 \section{The core library}
 
-\code{lib.rs} only declares modules and re-exports the public API. The intended entry point is
-\code{Sources} in \file{sources.rs} (about 5\,600 lines), which merges the official repositories and
-the AUR behind one \code{search} and \code{info} surface and plans and runs install, remove, upgrade,
-rollback, downgrade, reinstall, purge, restore and builds. The backends in \file{backend/} are not
-re-exported; everything outside the core sees only \code{Sources} and the plain data types it returns.
+\file{lib.rs} only declares modules and re-exports the public API. The entry point is \code{Sources}
+(\file{sources.rs}, the largest module), which merges the official repositories and the AUR behind one
+search and information surface and plans and runs install, remove, upgrade, rollback, downgrade,
+reinstall, purge, restore and builds. The backends in \file{backend/} are not re-exported.
+Figure~\ref{fig:loc} shows how the 70\,790 lines of the core divide among its concerns, and
+Table~\ref{tab:modules} lists the modules of each.
 
-Table~\ref{tab:modules} groups the core's modules by concern, following the crate's own module map.
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[xbar,width=0.82\linewidth,height=62mm,bar width=6.2pt,
+  xmin=0,xmax=11000,xlabel={\sffamily\scriptsize lines of Rust},
+  symbolic y coords={Backends,Emrac itself,Presentation and usability,Other,Before and after a transaction,AUR safety,Record and recovery,Beyond packages,Core model,Advice},
+  ytick=data,yticklabel style={font=\sffamily\scriptsize},xticklabel style={font=\sffamily\tiny},
+  nodes near coords,nodes near coords style={font=\sffamily\tiny,color=inkgray},
+  axis lines*=left,xmajorgrids,grid style={rulegray!60},enlarge y limits=0.06]
+\addplot[fill=archblue,draw=archdeep] coordinates {
+ (4032,Backends) (5307,Emrac itself) (5947,Presentation and usability) (5354,Other)
+ (6787,Before and after a transaction) (7125,AUR safety) (8384,Record and recovery)
+ (8967,Beyond packages) (9107,Core model) (9780,Advice)};
+\end{axis}
+\end{tikzpicture}
+\caption{Lines of Rust in \code{emrac-core} by concern at commit \code{fe941ac} (70\,790 lines; the CLI
+adds 22\,940). ``Other'' is status, timeline, dependency queries, the bug report and similar.}
+\label{fig:loc}
+\end{figure}
 
 \begin{table}[htbp]
-\centering
-\caption{Modules of \code{emrac-core}, by concern}
+\centering\small
+\caption{Modules of \code{emrac-core}, grouped by concern.}
 \label{tab:modules}
-\small
-\begin{tabularx}{\linewidth}{@{}p{3.1cm} L@{}}
+\zebra
+\begin{tabularx}{\linewidth}{@{}p{3.3cm} L@{}}
 \toprule
 \tablehead \thead{Concern} & \thead{Modules}\\
 \midrule
 Core model & \code{sources}, \code{plan}, \code{package}, \code{error}, \code{config}, \code{config\_style}, \code{voice}\\
 AUR safety & \code{audit}, \code{manifest}, \code{sandbox}, \code{aur\_trust}, \code{recipe\_digest}, \code{stale\_builds}\\
-Recovery and history & \code{history}, \code{history\_log}, \code{journal}, \code{ledger}, \code{ledger\_watch}, \code{rollback}, \code{downgrade}, \code{reinstall}, \code{purge}, \code{snapshot}, \code{pins}, \code{verify}, \code{reconcile}, \code{bisect}\\
+Record and recovery & \code{history}, \code{history\_log}, \code{journal}, \code{ledger}, \code{ledger\_watch}, \code{rollback}, \code{downgrade}, \code{reinstall}, \code{purge}, \code{snapshot}, \code{pins}, \code{verify}, \code{reconcile}, \code{bisect}\\
 Before and after a transaction & \code{preflight}, \code{plan\_preview}, \code{hooks}, \code{config\_preview}, \code{policy}, \code{policy\_ops}, \code{policy\_preview}, \code{pacman\_db}, \code{repo\_trust}, \code{arch\_news}, \code{upgrade\_report}, \code{build\_tools}\\
 Advice & \code{recommend}, \code{score}, \code{score\_sources}, \code{score\_more}, \code{eta}, \code{benchmark}, \code{build\_stats}, \code{security\_tracker}, \code{mirrors}, \code{advisor}, \code{latency}\\
 Beyond packages & \code{pacnew}, \code{pacnew\_ops}, \code{pacnew\_log}, \code{confevolve}, \code{confeed}, \code{linkcheck}, \code{abi}, \code{ghost}, \code{capsule}, \code{bundle}, \code{exchange}, \code{cache}, \code{doctor}\\
 Emrac itself & \code{self\_check}, \code{self\_meta}, \code{self\_ops}, \code{self\_upgrade}, \code{release\_key}, \code{perfmark}\\
-Presentation & \code{style}, \code{pacman\_ui}, \code{build\_ui}, \code{graph\_render}\\
-Testing & \code{fault} (compiled only with \code{--cfg emrac\_fault})\\
+Presentation, usability & \code{style}, \code{pacman\_ui}, \code{build\_ui}, \code{graph\_render}, \code{fuzzy}, \code{suggest}, \code{oops}\\
+Testing & \code{fault} (compiled only with \code{--cfg emrac\_fault}; Section~\ref{sec:fault})\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
+\section{The data model}
+
+Three types carry a transaction from plan to record. A \code{Plan} holds an action and the packages it
+touches; a \code{journal::Entry} is written while it runs; a \code{TransactionRecord} is appended to the
+history when it ends. The \code{plan\_digest} field links all three: the digest that the user saw is the
+digest that the journal and the ledger keep.
+
+\begin{rustcode}[crates/emrac-core/src/plan.rs and history.rs (fields, abridged)]
+pub enum PlanAction { Install, Remove, Upgrade, Downgrade, Reinstall, Purge }
+
+pub struct PlannedPackage {
+    pub name: String,
+    pub version: String,
+    pub repo: String,                      // "core", "extra", "aur", "file"
+    pub explicit: bool,                    // asked for, not pulled in
+    pub previous_version: Option<String>,  // what an upgrade replaces
+}
+
+pub struct PlannedRemoval { pub name: String, pub version: String, pub reason: String }
+
+pub struct TransactionRecord {
+    pub id: String,                        // "tx-44"
+    pub timestamp: u64,                    // Unix seconds, UTC
+    pub action: PlanAction,
+    pub packages: Vec<PlannedPackage>,
+    pub removed: Vec<PlannedRemoval>,      // conflicts and replacements
+    pub status: TxStatus,
+    pub error: Option<String>,
+    pub rollback_of: Option<String>,       // set by rollback and undo
+    pub plan_digest: Option<String>,       // SHA-256 of the plan that ran
+}
+\end{rustcode}
+
 \section{Backends}
 
-Each external system is behind a backend type in \file{crates/emrac-core/src/backend/}:
+Each external system is reached through one backend type:
 
-\begin{description}[leftmargin=3.6cm,style=sameline,font=\ttfamily\color{archbluelight}]
-\item[AlpmBackend] Reads the local and sync databases through the \code{alpm} crate (\code{libalpm}
-  version 5 bindings): searches, package details, dependency resolution, and \emph{simulations}, in
-  which \code{libalpm} prepares a transaction without committing it so the plan lists exactly the
-  removals and replacements \code{pacman} will do.
-\item[FreshDb] Syncs a private copy of the repository databases so that a plan is computed against
-  what the mirrors serve \emph{now}, without touching the system's own sync databases (which would be
-  a partial-upgrade risk).
-\item[PacmanBackend] Runs \code{pacman} through \code{sudo} for every change, with the exact
-  arguments of the plan; captures its output, which Emrac re-renders in its own style.
-\item[AurBackend] Talks to the AUR RPC (v5) with retries; reads \file{.SRCINFO}.
-\item[AurBuildBackend] Clones and updates AUR repositories, runs the audit, builds with
-  \code{makepkg} in the sandbox, inspects the result, and hands the package file to \code{pacman -U}.
-\item[ArchiveBackend] Fetches old package versions from the Arch Linux Archive for rollback and
-  downgrade when they are no longer in the cache.
-\item[PackageFile] Reads a package archive (\file{.pkg.tar.zst}) without installing it: its
-  \file{.PKGINFO}, \file{.BUILDINFO}, file list, modes and scriptlet.
+\begin{description}[leftmargin=3.4cm,style=sameline,font=\ttfamily\small\color{archdeep}]
+\item[AlpmBackend] reads the local and sync databases through the \code{alpm} crate (\code{libalpm} 16
+  bindings): searches, package details, the names of pending upgrades, and \emph{simulations}, in which
+  \code{libalpm} prepares a transaction without committing it. Since r4-u12/u13 the plan takes its
+  package list from the simulation itself, honouring \code{IgnorePkg} and \code{IgnoreGroup}
+  (Section~\ref{sec:speed}).
+\item[FreshDb] syncs a private copy of the repository databases so a plan reflects what the mirrors serve
+  now, without touching the system's own sync databases.
+\item[PacmanBackend] runs \code{pacman} through \code{sudo} for every change, with the exact arguments of
+  the plan, and captures its output for re-rendering.
+\item[AurBackend] talks to the AUR RPC (v5) with retries and reads \file{.SRCINFO}.
+\item[AurBuildBackend] clones and updates AUR repositories, audits them, builds with \code{makepkg} in the
+  sandbox, inspects the result and hands it to \code{pacman -U}.
+\item[ArchiveBackend] fetches old package versions from the Arch Linux Archive for rollback and downgrade.
+\item[PackageFile] reads a package archive without installing it: \file{.PKGINFO}, \file{.BUILDINFO},
+  file list, modes and scriptlet.
 \end{description}
 
-\section{The CLI}
+\section{The command-line front end and its voice}
 
-\code{emrac-cli} is a thin layer: \file{cli.rs} defines the arguments, \file{main.rs} dispatches to one
-of 58 command modules in \file{commands/}, and \file{output.rs}, \file{view.rs} and
-\file{review\_view.rs} render results. Every command has a \code{--json} form for scripts, so the human
-output can change without breaking them. Global flags are \code{--dry-run}, \code{--yes},
-\code{--offline}, \code{--json} and \code{--quiet}, and defaults can be set with \cmd{config}.
+\code{emrac-cli} is a thin layer: \file{cli.rs} declares 73 visible commands in seven groups (Appendix~\ref{app:commands}),
+\file{main.rs} dispatches to 60 command modules, and \file{output.rs}, \file{view.rs} and
+\file{review\_view.rs} render results. Every command has a \code{--json} form so the human output can change
+without breaking scripts. Global flags are \code{--dry-run}, \code{--yes}, \code{--offline}, \code{--json}
+and \code{--quiet}.
 
-\subsection{The twelve verbs}
-
-Emrac speaks in a fixed vocabulary. Every line that is not data starts with \code{emrac} and one of
-twelve verbs, defined in one place (\file{voice.rs}), which is also the only place that prints their
-prefix. The verb tells the reader how much weight to give the line.
+Emrac speaks in a fixed vocabulary. Every line that is not data begins with \code{emrac} and one of twelve
+verbs, defined in one module (\file{voice.rs}) that is also the only place that prints their prefix
+(Table~\ref{tab:verbs}). The verb tells the reader how much weight a line carries; the distinction between
+\code{suspects} and \code{thinks}, and between \code{found} and \code{says}, makes the principle ``say
+what is known, and what is not'' visible in every line.
 
 \begin{table}[htbp]
-\centering
-\caption{The twelve verbs of Emrac's output}
+\centering\small
+\caption{The twelve verbs of Emrac's output (\file{voice.rs}).}
 \label{tab:verbs}
-\small
-\begin{tabularx}{\linewidth}{@{}>{\leavevmode\ttfamily\color{archbluelight}}l L >{\leavevmode\ttfamily\color{archbluelight}}l L@{}}
+\begin{tabularx}{\linewidth}{@{}>{\leavevmode\ttfamily\color{archdeep}}l L >{\leavevmode\ttfamily\color{archdeep}}l L@{}}
 \toprule
 \tablehead \thead{Verb} & \thead{Meaning} & \thead{Verb} & \thead{Meaning}\\
 \midrule
 found & a fact the user can act on & says & something underneath failed; not the user's doing\\
 notes & plain information & plans & what it is about to do\\
 asks & a question whose answer decides & warns & a real risk\\
-suspects & a conclusion from weak evidence; may be wrong & thinks & a judgement with reasons, not proof\\
+suspects & a conclusion from weak evidence & thinks & a judgement with reasons, not proof\\
 suggests & the next step, usually a command & refuses & a deliberate refusal, no override\\
 confirms & checked, or done, and holds & remembers & recalled from what the user did before\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-The distinction between \code{suspects} and \code{thinks}, and between \code{found} and \code{says},
-is the principle of Section~\ref{sec:stages} made visible: the user can always tell evidence from
-inference and their own problem from Emrac's.
+\section{Persistent state}
 
-\section{State on disk}
-
-Emrac keeps its state in the XDG directories of the invoking user, plus a small root-owned area for
-what must survive a non-root attacker.
+Emrac keeps its state in the XDG directories of the invoking user, plus a root-owned area for what must
+survive a non-root attacker (Table~\ref{tab:state}). Every JSON file is written atomically---a temporary
+file in the same directory, \code{fsync}, rename. After a code audit against the invariants
+(Section~\ref{sec:invariants}) the rule was tightened: a state file that cannot be read or parsed is an
+\emph{error}, never an empty list. The source-build record additionally has a \emph{seal} naming the
+packages it holds, so a deleted record is reported as ``policies missing'' rather than read as ``no
+policy''.
 
 \begin{table}[htbp]
-\centering
-\caption{Emrac's persistent state}
+\centering\small
+\caption{Emrac's persistent state (\file{\textasciitilde} abbreviates the invoking user's home; formats in Appendix~\ref{app:formats}).}
 \label{tab:state}
-\small
-\begin{tabularx}{\linewidth}{@{}>{\leavevmode\ttfamily\color{violet}}p{6.6cm} L@{}}
+\zebra
+\begin{tabularx}{\linewidth}{@{}>{\leavevmode\brkon\ttfamily\color{violet}\footnotesize}p{6.5cm} L@{}}
 \toprule
 \tablehead \thead{File} & \thead{Purpose}\\
 \midrule
-\textasciitilde/.config/emrac/config.toml & settings, written framed and documented\\
+\textasciitilde/.config/emrac/config.toml & settings, written framed and commented\\
 \textasciitilde/.local/share/emrac/history.jsonl & hash-chained transaction history\\
-\textasciitilde/.local/share/emrac/journal.json & the running transaction; removed when recorded\\
+\textasciitilde/.local/share/emrac/journal.json & the running transaction; removed once recorded\\
 /var/lib/emrac/ledger.jsonl & root-owned, append-only copy of the history\\
-\textasciitilde/.local/share/emrac/aur-trust.json & per-package maintainer, source hosts, signing keys\\
+\textasciitilde/.local/share/emrac/aur-trust.json & per package: maintainer, source hosts, signing keys\\
 \textasciitilde/.local/share/emrac/source-built.json & source-build policy, with a seal file\\
 \textasciitilde/.local/share/emrac/pins.json & holds with reason and expiry\\
-\textasciitilde/.local/share/emrac/build-times.jsonl & measured build times, for ETA and advice\\
+\textasciitilde/.local/share/emrac/build-times.jsonl & measured build times, for estimates\\
 \textasciitilde/.local/share/emrac/pacman-db/ & the newest three backups of pacman's local database\\
-\textasciitilde/.local/share/emrac/repo-marks.json & newest database time per repository\\
-\textasciitilde/.local/share/emrac/pacnew-log.jsonl & changes made to config files, revertible\\
+\textasciitilde/.local/share/emrac/pacnew-log.jsonl & changes to config files, revertible\\
+\textasciitilde/.local/share/emrac/last-failure.json & the last failed command, for \cmd{oops}\\
 \textasciitilde/.local/share/emrac/self/ & release index, signature, self-upgrade log, backups\\
-/etc/emrac/policy.toml & override and divert policy (root, 0644)\\
+/etc/emrac/policy.toml & override and divert policy (root, mode 0644)\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Every JSON file is written atomically: a temporary file in the same directory, \code{fsync}, and a
-rename. After an audit of the code against the invariants (Section~\ref{sec:invariants}) the rule was
-tightened: a state file that cannot be read or parsed is an \emph{error}, never an empty list. The
-source-build record additionally has a \emph{seal} beside it naming the packages it holds, so a
-deleted record is detected as ``policies missing'' rather than read as ``no policy''.
+\section{Dependencies and licence}
 
-\section{Dependencies}
-
-The core depends on a deliberately small set of crates: \code{alpm} (libalpm bindings, GPL-3.0),
-\code{serde} and \code{serde\_json}, \code{toml}, \code{ureq} (HTTP with JSON), \code{sha2},
-\code{flate2}, \code{libc} and \code{thiserror}. There is no async runtime, no regex engine and no
-terminal UI framework: the audit's bash reader, the ELF reader used by \cmd{linkcheck}, the release
-index validation and the terminal rendering are written in-tree. The licence, GPL-3.0-or-later,
-follows from the dependencies: the \code{alpm} crates are GPL-3.0 and \code{libalpm} is
-GPL-2.0-or-later.
+The core depends on a deliberately small set of crates: \code{alpm} (\code{libalpm} bindings),
+\code{serde} and \code{serde\_json}, \code{toml}, \code{ureq} (HTTP), \code{sha2}, \code{flate2},
+\code{libc} and \code{thiserror}. There is no asynchronous runtime, no regular-expression engine and no
+terminal UI framework (the CLI adds only \code{clap} and its completion and manual-page generators): the audit's bash reader, the ELF reader of \cmd{linkcheck}, the release-index
+validator, the fuzzy matcher and the terminal rendering are written in-tree. The licence,
+GPL-3.0-or-later, follows from the \code{alpm} crates (GPL-3.0) and \code{libalpm} (GPL-2.0-or-later).

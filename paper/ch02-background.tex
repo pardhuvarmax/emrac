@@ -1,57 +1,54 @@
-\chapter{Background}
-\label{ch:background}
+\chapter{Background and Related Work}
+\label{sec:background}
 
-This chapter introduces the parts of Arch Linux's packaging that Emrac sits on top of. Where a
-statement comes from Emrac's own studies of the tools (Chapter~\ref{ch:research}), it is marked.
+This chapter introduces the parts of Arch Linux's packaging that Emrac builds on and the related systems
+and research. Where a statement rests on Emrac's own measurements of the tools, it is marked and
+Chapter~\ref{sec:studies} gives the method.
 
 \section{pacman and libalpm}
 
-\code{pacman} is Arch Linux's package manager. Its logic lives in a library, \code{libalpm}
-(\emph{Arch Linux Package Management}), and the \code{pacman} binary is a front end to it. The
-library keeps two kinds of database:
+\code{pacman} is Arch Linux's package manager; its logic lives in the library \code{libalpm} (\emph{Arch
+Linux Package Management}), of which the \code{pacman} binary is a front end. The library keeps two kinds
+of database. \term{Sync databases}, one per repository (\code{core}, \code{extra}, \code{multilib}, \ldots),
+are downloaded from a mirror by \code{pacman -Sy}. The \term{local database} under
+\file{/var/lib/pacman/local/} holds one directory per installed package with \file{desc} (metadata),
+\file{files} (the file list) and \file{mtree} (file attributes and digests).
 
-\begin{itemize}
-\item \term{sync databases}, one per repository (\code{core}, \code{extra}, \code{multilib}, \ldots),
-  downloaded from a mirror by \code{pacman -Sy}; and
-\item the \term{local database} under \file{/var/lib/pacman/local/}, one directory per installed
-  package holding \file{desc} (metadata), \file{files} (the file list) and \file{mtree} (file
-  attributes and digests).
-\end{itemize}
+A transaction is \emph{prepared} (dependencies resolved, conflicts and replacements found),
+\emph{committed} (packages downloaded, signatures and integrity checked, files extracted, scriptlets run)
+and finished by \emph{hooks}. \code{pacman} serialises transactions with a lock file,
+\file{/var/lib/pacman/db.lck}. Packages are signed; each repository's \code{SigLevel} in
+\file{/etc/pacman.conf} decides how strictly signatures are required, and Arch's default
+\code{Required DatabaseOptional} trusts keys through the \code{archlinux-keyring} package.
 
-A transaction is prepared (dependencies resolved, conflicts found), committed (packages downloaded,
-signatures and integrity checked, files extracted, scriptlets run), and finished by hooks.
-\code{pacman} locks the database with \file{/var/lib/pacman/db.lck} for the duration. Packages are
-signed; the repositories' \code{SigLevel} in \file{/etc/pacman.conf} decides how strictly signatures
-are required, and Arch's default is \code{Required DatabaseOptional} with keys trusted through the
-\code{archlinux-keyring}.
+Arch is a rolling release, so \term{partial upgrades}---syncing the databases and then installing one package
+without upgrading the rest---are unsupported: the new package may require library versions that the rest
+of the system does not yet have. Emrac treats this as a hard rule (Section~\ref{sec:preflight}).
 
-Arch is a rolling release, so \term{partial upgrades}, syncing the databases and installing one
-package without upgrading the rest, are unsupported: the new package may need library versions the
-rest of the system does not yet have. Emrac treats this as a hard rule (Section~\ref{sec:preflight}).
+\paragraph{Hooks} \code{libalpm} runs \emph{hooks}: INI files in \file{/usr/share/libalpm/hooks/} and the
+\code{HookDir}s of \file{pacman.conf} that declare triggers (a \code{Package} or \code{Path} target for
+\code{Install}, \code{Upgrade} or \code{Remove}) and an action run as root before or after a transaction.
+Hooks update the dynamic-linker cache, rebuild the initramfs, compile schemas and much else. A hook marked
+\code{AbortOnFail}, or one whose \code{Depends} is missing, can cancel a transaction \emph{after} the user
+confirmed it, and nothing tells the user in advance which hooks will run.
 
-\subsection{Hooks}
+\paragraph{Configuration files} A package lists the configuration files it ships in \code{backup=()}. When an
+upgrade brings a new version of such a file and the installed one was edited, \code{pacman} keeps the
+user's file and writes the new one beside it as \file{.pacnew}; on removal it saves an edited file as
+\file{.pacsave}. The decision is a three-way comparison of the original, current and new MD5 sums.
+Merging is left to the user, and an unmerged \file{.pacnew} is a common cause of breakage after an upgrade.
 
-\code{libalpm} runs \term{hooks}: small INI files in \file{/usr/share/libalpm/hooks/} and the
-\code{HookDir}s of \file{pacman.conf} that name triggers (package or path, by operation) and an action
-to run as root before or after a transaction. Hooks update the dynamic linker cache, rebuild the
-initramfs, compile schemas and much else. A hook marked \code{AbortOnFail}, or one whose
-\code{Depends} is missing, can cancel a transaction \emph{after} the user confirmed it, and nothing
-tells the user in advance which hooks will run. Emrac's study of hook semantics is in
-Section~\ref{sec:research-hooks}; its hook preview in Section~\ref{sec:hook-preview}.
+\section{makepkg, PKGBUILD and the install scriptlet}
 
-\subsection{Configuration files and .pacnew}
+A PKGBUILD is a bash script with declarative variables and functions (Listing in
+Figure~\ref{fig:pkgbuild}). \code{makepkg} \emph{sources} the file, executing any top-level code;
+downloads the sources and verifies them against checksums and PGP keys (\code{validpgpkeys}); runs
+\code{prepare()}, \code{build()}, \code{check()} and \code{package()}; and writes an archive containing the
+files, a \file{.PKGINFO} and a \file{.BUILDINFO}. An optional \file{.install} scriptlet with functions such as
+\code{post\_install} and \code{post\_upgrade} is executed by \code{pacman} as root \cite{pacman}.
 
-A package lists the configuration files it ships in \code{backup=()}. When an upgrade brings a new
-version of such a file and the user has edited the installed one, \code{pacman} keeps the user's file
-and writes the new one beside it as \file{.pacnew}; on removal it saves an edited file as
-\file{.pacsave}. Merging them is left to the user, and an unmerged \file{.pacnew} is a common source
-of breakage after an upgrade.
-
-\section{makepkg and PKGBUILD}
-
-A PKGBUILD is a bash script with declarative variables and functions:
-
-\begin{shcode}[A minimal PKGBUILD]
+\begin{figure}[htbp]
+\begin{shcode}[PKGBUILD (a minimal example)]
 pkgname=handy-tool
 pkgver=1.2.0
 pkgrel=1
@@ -64,80 +61,112 @@ sha256sums=('9f2c...e41a')
 build()   { cd "$pkgname-$pkgver"; cargo build --release --locked; }
 package() { install -Dm755 "$pkgname-$pkgver/target/release/handy" "$pkgdir/usr/bin/handy"; }
 \end{shcode}
+\caption{A PKGBUILD. Everything outside the functions runs whenever the file is sourced, including by
+\code{makepkg --printsrcinfo}, which only prints metadata.}
+\label{fig:pkgbuild}
+\end{figure}
 
-\code{makepkg} sources the file (executing any top-level code), downloads and verifies the sources
-against their checksums and PGP keys, runs \code{prepare()}, \code{build()}, \code{check()} and
-\code{package()}, and writes a package archive containing the files, a \file{.PKGINFO} and a
-\file{.BUILDINFO}. Optionally an \file{.install} scriptlet with \code{pre\_install},
-\code{post\_install}, \code{post\_upgrade} and similar functions is included; \code{pacman} runs it as
-root.
-
-\begin{warnbox}[Why reading metadata is already execution]
-Even \code{makepkg --printsrcinfo}, which only prints metadata, sources the PKGBUILD and therefore runs
-its top-level code. A tool that wants to inspect an untrusted recipe without running it cannot use
-\code{makepkg} to do so. Emrac's analyser parses the file itself (Section~\ref{sec:audit}).
-\end{warnbox}
+\begin{limitbox}[Reading metadata is already execution]
+Because \code{makepkg} sources the PKGBUILD to obtain its metadata, a tool that wants to inspect an
+untrusted recipe without running it cannot use \code{makepkg} to do so. Emrac's analyser therefore parses
+the file itself (Chapter~\ref{sec:audit}).
+\end{limitbox}
 
 \section{The Arch User Repository}
 
 The AUR is a collection of Git repositories, one per package base, each holding a PKGBUILD, a
-\file{.SRCINFO} (the metadata, generated by the maintainer) and any patches or scriptlets. Users find
-packages through a web interface and an RPC API (version 5), clone the repository and build it. Any
-registered user may submit a new package, comment, vote, flag a package out of date and \emph{adopt} a
-package that has no maintainer. Package maintainers push directly; there is no review before a change
-is visible.
+\file{.SRCINFO} (the metadata, generated by the maintainer) and any patches, helper scripts or scriptlets.
+Users find packages through a web interface and the RPC API (version~5) \cite{aurrpc}, clone the repository and build
+it. Any registered user may submit a package, comment, vote, flag a package out of date and \emph{adopt} a
+package that has no maintainer. Maintainers push directly; no review precedes visibility. Arch's position is
+that AUR packages are unsupported and users are responsible for what they build.
 
-AUR packages are unsupported by Arch: the project's position is that users are responsible for what
-they build. \term{AUR helpers} such as \code{yay} and \code{paru} automate the clone, review and build
-cycle. They show the PKGBUILD and the diff since the last build and leave the judgement to the user;
-\code{paru} 2.2.1 (November 2026) tightened its review after it was found that terminal control
-characters in package metadata and comments, and Git attributes in a repository, could change what a
-review screen showed. Some third-party tools scan PKGBUILDs with pattern rules before an AUR helper
-runs, and at least one helper (RUA) builds inside bubblewrap.
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=2.2mm]
+  \node[boxext,text width=17mm] (aur) {AUR Git\\[-1pt]{\tiny maintainer pushes}};
+  \node[box,right=of aur,text width=17mm] (clone) {clone, read\\[-1pt]{\tiny user}};
+  \node[box,right=of clone,text width=17mm] (src) {source\\PKGBUILD\\[-1pt]{\tiny user}};
+  \node[boxwarn,right=of src,text width=17mm] (fetch) {fetch,\\prepare()\\[-1pt]{\tiny user, network}};
+  \node[boxwarn,right=of fetch,text width=17mm] (build) {build()\\package()\\[-1pt]{\tiny user, network}};
+  \node[boxbad,right=of build,text width=17mm] (inst) {pacman -U\\.install\\[-1pt]{\tiny \textbf{root}}};
+  \node[boxbad,right=of inst,text width=15mm] (run) {program\\runs\\[-1pt]{\tiny user/root}};
+  \foreach \a/\b in {aur/clone,clone/src,src/fetch,fetch/build,build/inst,inst/run} \draw[arr] (\a)--(\b);
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror},inkgray] ([yshift=-1mm]src.south west) -- ([yshift=-1mm]build.south east) node[midway,below=2mm,lbl] {runs as the user, with \$HOME and the network};
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror},badred] ([yshift=-1mm]inst.south west) -- ([yshift=-1mm]run.south east) node[midway,below=2mm,lbl,text=badred] {root};
+\end{tikzpicture}
+\caption{The unprotected AUR install path. Colour marks exposure: amber stages run untrusted code as the
+user with the network and the home directory; red stages run with root privileges.}
+\label{fig:aurpath}
+\end{figure}
+
+\paragraph{AUR helpers} Helpers such as \code{yay} and \code{paru} automate the clone, review and build cycle.
+They show the PKGBUILD and the diff since the last build and leave judgement to the user. \code{paru}~2.2.1
+(November 2026) tightened its review after it was found that terminal control characters in package
+metadata and comments, and Git attributes in a repository, could change what a review screen showed \cite{paru}.
+Third-party scanners apply pattern rules to PKGBUILDs before a helper runs, and at least one helper (RUA)
+builds inside bubblewrap.
 
 \section{Version comparison}
 
 \code{pacman} orders versions with \code{alpm\_pkg\_vercmp}: a version is split into
-\code{epoch:version-release}, and segments are compared run by run, numbers against numbers and
-letters against letters. The rules differ in important details from Debian's \code{dpkg} and from
-RPM; for example \code{1.0\textasciitilde rc1} is \emph{older} than \code{1.0} in dpkg and RPM but
-\emph{newer} in \code{pacman}, where \code{\textasciitilde} is an ordinary separator. Emrac's
-cross-distribution features depend on getting this right, which is why the rules were measured from
-the binaries (Section~\ref{sec:research-versions}).
+\code{epoch:version-release} and segments are compared run by run, numbers numerically and letters
+bytewise. The rules differ from Debian's \code{dpkg} and from RPM in ways that matter for any
+cross-distribution tool; for instance \code{1.0\textasciitilde rc1} is older than \code{1.0} in
+\code{dpkg} and RPM but newer in \code{pacman}, where \code{\textasciitilde} is an ordinary separator
+(measured; Section~\ref{sec:studies-versions}).
 
 \section{bubblewrap}
 
-\code{bubblewrap} (\code{bwrap}) is an unprivileged sandboxing tool built on Linux namespaces. A
-caller describes the sandbox's filesystem as a sequence of mounts (\code{--ro-bind}, \code{--bind},
-\code{--tmpfs}, \code{--dev}, \code{--proc}) and chooses which namespaces to unshare
-(\code{--unshare-all}, \code{--unshare-net}). It needs no daemon and no root when user namespaces are
-available, which makes it suitable for confining a build as the invoking user. It is the tool Flatpak
-uses for its sandbox.
+\code{bubblewrap} (\code{bwrap}) is an unprivileged sandboxing tool built on Linux namespaces. The caller
+describes the sandbox's filesystem as a sequence of mounts (\code{--ro-bind}, \code{--bind},
+\code{--tmpfs}, \code{--dev}, \code{--proc}) and chooses which namespaces to unshare. It needs no daemon
+and no root where unprivileged user namespaces are enabled, and it is the sandbox underneath Flatpak \cite{bwrap}.
 
 \section{Related systems}
 
+Table~\ref{tab:related} positions Emrac among systems that address one or more of its concerns.
+
 \begin{table}[htbp]
-\centering
-\caption{How related systems address the problems Emrac targets}
+\centering\small
+\caption{How related systems address untrusted recipes, build isolation and recovery.}
 \label{tab:related}
+\zebra
 \begin{tabularx}{\linewidth}{@{}l L L L@{}}
 \toprule
-\tablehead \thead{System} & \thead{Review of untrusted recipes} & \thead{Build isolation} & \thead{Undo and record}\\
+\tablehead \thead{System} & \thead{Untrusted recipes} & \thead{Build isolation} & \thead{Record and undo}\\
 \midrule
-pacman & --- (official packages only) & --- & text log; downgrade from cache by hand\\
+pacman & --- (official packages only) & --- & text log; manual downgrade from cache\\
 yay, paru & shows PKGBUILD and diff; user judges & none & none\\
 RUA & review & bubblewrap jail & none\\
 PKGBUILD scanners & pattern rules before build & none & none\\
-Nix, Guix & reproducible derivations & build sandbox & atomic generations, rollback\\
+Nix, Guix & reproducible derivations & build sandbox & atomic generations\\
 Snapper, Timeshift & --- & --- & filesystem snapshots\\
-\textbf{Emrac} & \textbf{stage-aware static analysis, trust signals, defanged review} & \textbf{bubblewrap, no network, empty home} & \textbf{journal, hash-chained history, ledger, rollback}\\
+\textbf{Emrac} & \textbf{stage-aware analysis, trust signals, defanged review, manifest} & \textbf{bwrap: no net, empty home, cgroups} & \textbf{journal, hash chain, ledger, rollback, bisect}\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Nix and Guix solve rollback by construction: every package lives in its own store path and a system is
-a generation that can be switched atomically. They are different distributions with a different
-packaging model. Emrac instead adds safety to the tools an Arch user already has, without changing how
-packages are built or where files go. The research lineage on package upgrades (the EDOS and Mancoosi
-projects) observed that rollback support in mainstream installers was essentially absent; Emrac's
-journal and rollback are a pragmatic answer for a non-transactional package manager.
+Nix and Guix solve rollback by construction: every package lives in its own store path and a system is a
+generation that can be switched atomically \cite{nix,guix}. They are different distributions with a
+different packaging model. Emrac instead adds safety to the tools an Arch user already has, without
+changing how packages are built or where files go.
+
+\section{Related research}
+
+\paragraph{Supply-chain attacks} Ohm et al.\ catalogued malicious packages in language ecosystems
+\cite{ohm}, and Ladisa et al.\ systematised attacks on open-source supply chains into a taxonomy of
+attack vectors \cite{ladisa}. The two campaigns of Chapter~\ref{sec:intro} fall under that taxonomy's
+\emph{take over a legitimate package} and \emph{typosquatting} branches. Defenses studied there include
+signing frameworks (TUF, in-toto, Sigstore), reproducible builds \cite{repro} and install-time sandboxing;
+Emrac draws on the last two and on review tooling.
+
+\paragraph{Package upgrades and rollback} The EDOS and Mancoosi projects studied upgrade failures in FOSS
+distributions and observed that mainstream installers lacked rollback \cite{dicosmo08,mancoosi};
+dependency solving remains difficult in practice \cite{abate20}. Emrac does not solve dependencies itself;
+it records, journals and reverses what \code{pacman} solved.
+
+\paragraph{Analysis of maintainer scripts} The CoLiS project analysed the shell scripts of Debian packages
+formally, symbolically executing installation scenarios \cite{colis}. Emrac's analyser is far more modest
+---a conservative reader with named rules, no symbolic execution---but shares the observation that
+packaging scripts are a large, under-reviewed body of root-time code.

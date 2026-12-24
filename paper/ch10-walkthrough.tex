@@ -1,0 +1,84 @@
+\chapter{Putting It Together: An AUR Install, End to End}
+\label{sec:walkthrough}
+
+The preceding chapters describe each mechanism on its own. Figure~\ref{fig:sequence} follows one command,
+\cmd{install snav-bin} for a package from the AUR, through all of them in the order in which they act; the screenshot
+in Figure~\ref{fig:aur-install-crop.png} is the visible part of steps 1--6.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1mm,y=1mm,
+   life/.style={draw=inkgray!50,dashed,line width=0.4pt},
+   actor/.style={draw=#1,fill=#1!12,rounded corners=2pt,minimum width=17mm,minimum height=7mm,font=\sffamily\scriptsize\bfseries,align=center},
+   msg/.style={-{Stealth[length=1.6mm]},line width=0.6pt,draw=#1},
+   stp/.style={circle,fill=archdeep,text=white,font=\sffamily\tiny\bfseries,inner sep=0.6pt,minimum size=3.4mm}]
+  \def\xa{0} \def\xb{24} \def\xc{48} \def\xd{72} \def\xe{96} \def\xf{120} \def\xg{144}
+  \node[actor=inkgray] at (\xa,0) {user};
+  \node[actor=archdeep] at (\xb,0) {emrac\\plan};
+  \node[actor=archblue] at (\xc,0) {AUR\\RPC + git};
+  \node[actor=archdeep] at (\xd,0) {audit +\\signals};
+  \node[actor=okgreen] at (\xe,0) {sandbox\\makepkg};
+  \node[actor=badred] at (\xf,0) {pacman\\(root)};
+  \node[actor=violet] at (\xg,0) {journal\\history};
+  \foreach \x in {\xa,\xb,\xc,\xd,\xe,\xf,\xg} \draw[life] (\x,-4) -- (\x,-150);
+  % messages
+  \draw[msg=inkgray] (\xa,-9) -- node[above,font=\sffamily\tiny] {\texttt{install snav-bin}} (\xb,-9); \node[stp] at (\xa-5,-9) {1};
+  \draw[msg=archdeep] (\xb,-16) -- node[above,font=\sffamily\tiny] {info, clone} (\xc,-16); \node[stp] at (\xa-5,-16) {2};
+  \draw[msg=archblue] (\xc,-21) -- node[below,font=\sffamily\tiny] {.SRCINFO, recipe} (\xb,-21);
+  \draw[msg=archdeep] (\xb,-28) -- ++(6,0) |- (\xb,-33); \node[right,font=\sffamily\tiny] at (\xb+6,-30.5) {plan, digest, pre-flight}; \node[stp] at (\xa-5,-30) {3};
+  \draw[msg=archdeep] (\xb,-40) -- node[above,font=\sffamily\tiny] {recipe + history} (\xd,-40); \node[stp] at (\xa-5,-40) {4};
+  \draw[msg=archdeep] (\xd,-46) -- node[below,font=\sffamily\tiny] {findings, signals, digest $R$} (\xb,-46);
+  \draw[msg=archdeep] (\xb,-53) -- node[above,font=\sffamily\tiny] {plan, defanged review, verdict} (\xa,-53); \node[stp] at (\xa-5,-53) {5};
+  \draw[msg=inkgray] (\xa,-60) -- node[above,font=\sffamily\tiny] {yes (or refuse / \texttt{--accept-risks})} (\xb,-60); \node[stp] at (\xa-5,-60) {6};
+  \draw[msg=violet] (\xb,-67) -- node[above,pos=0.8,font=\sffamily\tiny] {journal begin (lock)} (\xg,-67); \node[stp] at (\xa-5,-67) {7};
+  \draw[msg=archdeep] (\xb,-74) -- node[above,pos=0.75,font=\sffamily\tiny] {re-read $R'$ $=R$? build} (\xe,-74); \node[stp] at (\xa-5,-74) {8};
+  \draw[msg=okgreen] (\xe,-80) -- ++(6,0) |- (\xe,-86); \node[right,font=\sffamily\tiny,fill=paperbg,inner sep=1pt] at (\xe+6,-83) {no net, no home, scope};
+  \draw[msg=okgreen] (\xe,-92) -- node[above,font=\sffamily\tiny] {package file} (\xd,-92); \node[stp] at (\xa-5,-92) {9};
+  \draw[msg=archdeep] (\xd,-98) -- node[above,font=\sffamily\tiny] {manifest verdict} (\xb,-98);
+  \draw[msg=archdeep] (\xb,-105) -- node[above,pos=0.75,font=\sffamily\tiny] {\texttt{sudo pacman -U}} (\xf,-105); \node[stp] at (\xa-5,-105) {10};
+  \draw[msg=badred] (\xf,-111) -- node[below,pos=0.25,font=\sffamily\tiny] {exit status} (\xb,-111);
+  \draw[msg=violet] (\xb,-118) -- node[above,pos=0.55,font=\sffamily\tiny] {record + ledger, trust commit} (\xg,-118); \node[stp] at (\xa-5,-118) {11};
+  \draw[msg=archdeep] (\xb,-126) -- ++(6,0) |- (\xb,-131); \node[right,font=\sffamily\tiny] at (\xb+6,-128.5) {reconcile if failed}; \node[stp] at (\xa-5,-128) {12};
+  \draw[msg=archdeep] (\xb,-140) -- node[above,font=\sffamily\tiny] {report, last line} (\xa,-140); \node[stp] at (\xa-5,-140) {13};
+  % shading for root
+  \begin{scope}[on background layer]
+    \fill[badpale] (\xf-8,-101) rectangle (\xf+8,-114);
+    \fill[okpale] (\xe-8,-71) rectangle (\xe+9,-95);
+  \end{scope}
+\end{tikzpicture}
+\caption{An AUR install as a sequence of messages between Emrac's parts and the tools it orchestrates. Green
+shading: confined; red shading: root.}
+\label{fig:sequence}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\caption{The steps of Figure~\ref{fig:sequence}, the mechanism behind each, and where it is described.}
+\label{tab:walk}
+\zebra
+\begin{tabularx}{\linewidth}{@{}c p{3.2cm} L c@{}}
+\toprule
+\tablehead \thead{\#} & \thead{Step} & \thead{What happens and what can stop it} & \thead{Section}\\
+\midrule
+1 & request & the name is checked; a near miss is offered back but never approved (``did you mean'') & \ref{sec:usability}\\
+2 & fetch & AUR RPC metadata and the Git repository; the official databases are synced privately & \ref{sec:planning}\\
+3 & plan & packages, sizes, plan digest, hooks (\code{unchecked} for AUR until built), pre-flight; a problem stops here & \ref{sec:planning}\\
+4 & read & trust signals against the remembered baseline; the static analyser over every file; recipe digest $R$ & \ref{sec:audit}, \ref{sec:trust}\\
+5 & review & the plan, the PKGBUILD and diff, defanged; findings and signals; a critical finding is a refusal & \ref{sec:defang}\\
+6 & consent & a default-no question for high findings and signals; \code{--yes} does not answer it & \ref{sec:principles}\\
+7 & journal & the entry and its lock are written before anything changes & \ref{sec:journal}\\
+8 & build & $R'$ must equal $R$; \code{makepkg} in bubblewrap inside a \code{systemd} scope & \ref{sec:sandbox}\\
+9 & inspect & the built package's manifest: setuid, cron, sudoers, units, hooks, shipped scripts & \ref{sec:manifest}\\
+10 & install & \code{sudo pacman -U} with exactly the planned file; the scriptlet runs as root & \ref{sec:stages}\\
+11 & record & history line with plan digest; ledger copy; the trust baseline is committed only now & \ref{sec:record}\\
+12 & reconcile & after an error, files of the named packages are compared with the disk & \ref{sec:record}\\
+13 & report & what was done, what is left (restarts, \file{.pacnew}), and Emrac's own time & \ref{sec:usability}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Two properties are visible only when the steps are seen together. First, every point at which untrusted content
+could change what will run---the recipe between review and build, the mirrors between plan and commit, the package
+between build and install---is either re-checked (steps 8 and, for official packages, the plan re-check) or inspected
+(step 9). Second, the record is written around the only root step (10): the journal before it and the history after,
+so that a power failure at any point leaves either an orphaned journal that the next run will assess, or a record.

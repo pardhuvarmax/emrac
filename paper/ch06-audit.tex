@@ -1,0 +1,277 @@
+\chapter{Static Analysis of Build Recipes}
+\label{sec:audit}
+
+The second pillar begins with reading. Before an AUR package is built, Emrac reads its PKGBUILD, its
+install scriptlet and every other file in its repository with an analyser that never executes them
+(\file{audit.rs}, about 3\,400 lines with 44 unit tests, no regular expressions). The analyser produces
+findings---rule, severity, file, line, message and a defanged excerpt---never a pass/fail verdict on the
+package as a whole.
+
+\section{Design decision}
+
+Emrac's design notes considered and rejected two alternatives. A full bash abstract syntax tree is
+``large, [and] still cannot answer dynamic questions''; executing the PKGBUILD ``just to read metadata''
+is ``the exact thing we are avoiding''. The decision was a small in-tree parser, \emph{conservative by
+construction}: it extracts the declarative fields, scans function bodies with rules, and refuses to guess
+when a value is dynamic. The analyser runs automatically before every AUR build and on its own as
+\cmd{audit <package|path>}.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=3mm and 3.2mm]
+  \node[boxext,text width=22mm] (files) {PKGBUILD\\\file{.install}\\helpers, patches};
+  \node[box,right=of files,text width=24mm] (read) {\textbf{1. reader}\\[-1pt]{\tiny comments, continuations, heredocs, functions}};
+  \node[box,right=of read,text width=24mm] (stage) {\textbf{stages}\\[-1pt]{\tiny pipelines, command word, wrappers}};
+  \node[boxhot,right=of stage,text width=24mm] (rules) {\textbf{2. rules}\\[-1pt]{\tiny\normalfont 31 rules by context}};
+  \node[box,below=7mm of rules,text width=24mm] (facts) {facts per file\\[-1pt]{\tiny secrets read, uploads}};
+  \node[boxbad,left=of facts,text width=24mm] (corr) {\textbf{3. correlation}\\[-1pt]{\tiny upload here + secret there}};
+  \node[boxwarn,left=of corr,text width=24mm] (find) {findings\\[-1pt]{\tiny sorted, de-duplicated}};
+  \node[boxok,left=of find,text width=22mm] (verd) {verdict\\[-1pt]{\tiny Block / Confirm / Allow}};
+  \draw[arr] (files)--(read); \draw[arr] (read)--(stage); \draw[arr] (stage)--(rules);
+  \draw[arr] (rules)--(facts); \draw[arr] (facts)--(corr); \draw[arr] (corr)--(find); \draw[arr] (find)--(verd);
+  \draw[arr] (rules.south west) to[bend right=12] (find.north east);
+\end{tikzpicture}
+\caption{The three layers of the analyser. Rules see each command in the context of the function and
+pipeline it appears in; correlation sees facts across all files of the package.}
+\label{fig:auditpipe}
+\end{figure}
+
+\section{Layer 1: a conservative shell reader}
+
+The reader strips comments (respecting quotes), joins continuation lines, recognises heredocs, arrays and
+assignments, finds function headers and tracks brace depth, so that each line is attributed to
+\code{prepare}, \code{build}, \code{check}, \code{package}, a scriptlet function, or the top level. Each line
+is split into pipeline stages, and for each stage the analyser finds the \emph{real} command word, looking
+through privilege and process wrappers and their value-taking options:
+
+\begin{rustcode}[crates/emrac-core/src/audit.rs, wrappers]
+const WRAPPERS: &[(&str, bool)] = &[          // (name, grants privilege)
+    ("sudo", true), ("doas", true), ("pkexec", true), ("run0", true),
+    ("env", false), ("nice", false), ("ionice", false), ("nohup", false),
+    ("exec", false), ("command", false), ("stdbuf", false), ("timeout", false),
+];
+/// `sudo`-style options that take a value.
+const WRAPPER_VALUE_FLAGS: &[&str] = &["-u", "-g", "-C", "-h", "-p", "-r", "-t", "-U", "-D", "-R"];
+\end{rustcode}
+
+A stage whose wrapper grants privilege raises \code{privilege} (high): a build has no business asking for
+root. A command word built at run time---\code{\$(\ldots)}, backticks, or a variable that is not one of
+\code{makepkg}'s tool variables such as \code{\$CC} or \code{\$MAKE}---is reported as
+\code{dynamic-command} rather than resolved.
+
+\section{Layer 2: rules in context}
+
+A rule knows \emph{where} a command appears. \code{npm install} inside \code{build()} is
+\code{network-in-build} (warning), because the sandbox will block it; inside \code{prepare()} it is
+\code{network-in-prepare} (info), because the design allows the network there
+(Section~\ref{sec:phases}). A command at the top level runs whenever the file is sourced and is reported as
+\code{toplevel-command} unless it is one of a short list of harmless forms. Table~\ref{tab:rules} is the
+complete rule catalogue at the reference commit.
+
+\begin{table}[p]
+\centering\small
+\caption{The 31 rules of the recipe analyser and their severities (\file{audit.rs} at \code{fe941ac}).}
+\label{tab:rules}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\linewidth}{@{}>{\leavevmode\ttfamily\color{archdeep}\footnotesize}p{3.65cm} l L@{}}
+\toprule
+\tablehead \thead{Rule} & \thead{Severity} & \thead{What it flags}\\
+\midrule
+obfuscated-exec & \sev{critical} & decodes a hidden payload and runs it (\code{base64 -d | sh})\\
+reverse-shell & \sev{critical} & \code{/dev/tcp}; a shell handed or wired to a network socket\\
+exfiltration & \sev{critical} & network upload in one place, credential read in the same or another file\\
+destructive & \sev{critical} & destroys files or a disk outside the build; a fork bomb\\
+persistence & \sev{critical}/\sev{high} & writes SSH key lists, \file{ld.so.preload}, sudoers, account files or cron outside the package (critical); shell startup files or autostart (critical in a PKGBUILD, high elsewhere)\\
+\midrule
+remote-exec & \sev{high} & downloads code and runs it directly (\code{curl \ldots | bash})\\
+download-then-run & \sev{high} & runs a file the same script downloaded\\
+extract-pipe-exec & \sev{high} & unpacks code on the fly into a shell (\code{tar -xO}, \code{bsdtar -xO})\\
+obfuscated-command & \sev{high} & spells a command with escape sequences\\
+secret-access & \sev{high} & touches \file{\textasciitilde/.ssh}, \file{.gnupg}, cloud credentials, browser profiles, wallets\\
+ld-preload & \sev{high} & sets \code{LD\_PRELOAD}\\
+privilege & \sev{high} & asks for elevated privileges while building\\
+host-service, host-change & \sev{high} & changes services or system files on the build host\\
+committed-binary & \sev{high} & a compiled executable committed next to the recipe\\
+setuid & \sev{high}/\sev{warning} & sets setuid/setgid bits (warning inside \code{\$srcdir}/\code{\$pkgdir})\\
+\midrule
+dynamic-command & \sev{warning} & the command is built at run time and cannot be read\\
+eval & \sev{warning} & uses \code{eval}, which hides what runs\\
+encoded-blob & \sev{warning} & a long run ($\ge$200) of base64-like characters\\
+network-in-build & \sev{warning} & network use in \code{build()}, \code{check()} or \code{package()}\\
+writes-outside-package & \sev{warning} & writes outside \code{\$srcdir} and \code{\$pkgdir}\\
+toplevel-command & \sev{warning} & a command at the top level, run whenever the file is sourced\\
+insecure-source & \sev{warning} & a source fetched without TLS\\
+checksum-skipped & \sev{warning} & \code{SKIP} on a source that is not a VCS checkout\\
+missing-checksums & \sev{warning} & sources with no checksums at all\\
+opaque-file & \sev{warning} & an archive committed to the repository\\
+\midrule
+network-in-prepare & \sev{info} & network use in \code{prepare()}, where it is allowed\\
+install-scriptlet & \sev{info} & the scriptlet runs as root at install or removal\\
+weak-checksums & \sev{info} & only MD5 or SHA-1\\
+dynamic-field & \sev{info} & a declarative field whose value is computed\\
+unscanned-file & \sev{info} & an extra file too large to scan (over 1\,MiB)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Named path sets}
+
+Several rules rely on named lists of paths, kept as constants so they can be reviewed in one place:
+
+\begin{rustcode}[crates/emrac-core/src/audit.rs, path sets (abridged)]
+/// Files whose modification is persistence or a takeover however it happens.
+const TRUST_PATHS: &[&str] = &["authorized_keys", "ld.so.preload", "/etc/sudoers",
+    "/etc/passwd", "/etc/shadow", "/etc/crontab", "/etc/rc.local"];
+/// Shell startup files and autostart: critical in a PKGBUILD, high in a scriptlet.
+const STARTUP_PATHS: &[&str] = &[".bashrc", ".bash_profile", ".bash_login", ".bash_logout",
+    ".zshrc", ".zshenv", ".zprofile", ".profile", "/etc/profile", ".config/autostart"];
+const SECRET_PATHS: &[&str] = &["/.ssh", "/.gnupg", "/.aws", "/.kube", "/.config/gcloud",
+    "/.netrc", "/.docker/config", "/.mozilla", "/.config/google-chrome", "/.config/chromium",
+    "/.config/BraveSoftware", "Login Data", "/.password-store", "/.local/share/keyrings",
+    "/.bitcoin", "/.electrum"];
+const FETCHERS: &[&str] = &["curl", "wget", "fetch", "aria2c"];
+const DECODERS: &[&str] = &["base64 -d", "base64 --decode", "base64 -D", "xxd -r",
+    "openssl enc -d", "openssl base64 -d", "b64decode"];
+\end{rustcode}
+
+The interpreters treated as shells for \code{remote-exec} and \code{obfuscated-exec} include \code{sh},
+\code{bash}, \code{zsh}, \code{dash}, \code{ksh}, \code{fish}, \code{python}, \code{perl}, \code{ruby},
+\code{node}, \code{php}, \code{lua}, \code{eval}, \code{source} and \code{.}.
+
+\subsection{Judging one word at a time}
+
+Building into \code{\$srcdir} and \code{\$pkgdir} is normal, so a credential path that is itself under a
+build directory is exempt. An earlier version applied the exemption to the whole \emph{line}; the
+evaluation (Chapter~\ref{sec:evaluation}) found that this hid \code{cp \textasciitilde/.ssh/id\_ed25519
+"\$srcdir/"}, because a line that copies a key \emph{into} the build directory always mentions it. Each
+shell word is now judged by itself:
+
+\begin{rustcode}[crates/emrac-core/src/audit.rs, touches_secret (after r4-u8)]
+fn touches_secret(text: &str) -> bool {
+    text.split(|c: char| c.is_whitespace()
+            || matches!(c, '"' | '\'' | '`' | '(' | ')' | ';' | '|' | '&' | '<' | '>' | '='))
+        .any(|word| SECRET_PATHS.iter().any(|p| {
+            word.match_indices(p).any(|(at, _)| {
+                let before = &word[..at];
+                !(before.contains("srcdir") || before.contains("pkgdir"))
+            })
+        }))
+}
+\end{rustcode}
+
+\section{Layer 3: correlation across files}
+
+The PKGBUILD, the scriptlet and every extra file in the package directory (helper scripts, patches,
+committed binaries; the first 200 files are read, each scanned if under 1\,MiB) are scanned, and two kinds of fact are collected per
+file: lines that read credentials and lines that upload. A file that uploads while \emph{another} file reads
+credentials is reported as \code{exfiltration} at critical severity, exactly as both in one file would be
+(Algorithm~\ref{alg:correlate}).
+
+\begin{algorithm}[htbp]
+\caption{Cross-file correlation (\code{correlate\_across\_files})}
+\label{alg:correlate}
+\begin{algorithmic}[1]
+\Require for each file $f$: $U_f$ = lines that upload, $S_f$ = lines that read secrets
+\ForAll{file $u$ with $U_u \neq \emptyset$}
+  \State $(s, \ell) \gets$ the first file $s \neq u$ with $S_s \neq \emptyset$, and its first such line $\ell$
+  \If{no such $s$} \textbf{continue} \EndIf
+  \ForAll{upload line $(n, t) \in U_u$}
+    \State emit \textsc{Finding}(\code{exfiltration}, \textsc{Critical}, $u$, $n$,
+           ``sends data over the network, and $s{:}\ell$ reads credentials'')
+  \EndFor
+\EndFor
+\State sort findings by severity (descending), file, line, rule; remove duplicates
+\end{algorithmic}
+\end{algorithm}
+
+\section{From findings to a decision}
+
+\begin{rustcode}[crates/emrac-core/src/audit.rs, Report::verdict]
+pub fn verdict(&self) -> Verdict {
+    match self.highest() {
+        Some(Severity::Critical) => Verdict::Block,   // emrac won't build this
+        Some(Severity::High) => Verdict::Confirm,     // stop and ask; default no
+        _ => Verdict::Allow,
+    }
+}
+\end{rustcode}
+
+A \code{Block} is a refusal with no override in the normal path. A \code{Confirm} asks a question whose
+default is no; \code{--yes} does not answer it, \code{--accept-risks} does. Warnings and information are
+shown and do not stop the build. Figure~\ref{fig:audit-shot} shows a refusal.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+  \node[inner sep=0pt] (img) {\includegraphics[width=0.98\linewidth]{figs/audit.png}};
+  \draw[rulegray,line width=0.4pt,rounded corners=2pt] (img.south west) rectangle (img.north east);
+\end{tikzpicture}
+\caption{\cmd{audit} on a crafted PKGBUILD (real output): a critical \code{obfuscated-exec} and a high
+\code{remote-exec} finding with lines and excerpts, a warning and an info; the verdict is a refusal, and
+the caveat about static reading is printed under it.}
+\label{fig:audit-shot}
+\end{figure}
+
+\section{Evasions found and closed by evaluation}
+
+Running the analyser over 24 reconstructions of documented attack techniques, with expected findings fixed
+in advance (Section~\ref{sec:e2}), exposed four gaps, each traced to a cause and fixed in rolling build
+r4-u8 with new tests:
+
+\begin{enumerate}
+\item \textbf{Credential reads next to a build directory}: the line-level exemption described above; it also
+  disabled the cross-file \code{exfiltration} built on it. An existing unit test had recorded the old
+  behaviour as intended and now asserts the opposite.
+\item \textbf{Unpack to standard output}: the test for \code{tar -xO} accepted only the dashed option bundle,
+  so \code{tar xzOf a.tgz payload | sh} and \code{bsdtar -xOf} passed.
+\item \textbf{Quoted encoded blobs}: in \code{blob='AAAA\ldots'} the token kept its \code{blob='} prefix and was
+  not recognised as base64; pieces are now cut at quotes and brackets.
+\item \textbf{Top-level encoded values}: a long encoded value in a top-level assignment was never examined.
+\end{enumerate}
+
+\begin{limitbox}[Limits of static reading]
+The analyser does not execute bash, so a command assembled across variables, through \code{eval}, or by an
+obfuscation it does not know can pass it; the first two are reported as \code{dynamic-command} and
+\code{eval} warnings, not as verdicts. It does not track data through variables: in evaluation sample L01,
+\code{keyfile=\textasciitilde/.ssh/id\_rsa; cat "\$keyfile"} produces no finding. It does not look inside
+dependencies a build fetches; in the June 2026 campaign the payload sat in an npm package and the recipe
+showed only an \code{npm install}, which the analyser rates as a warning. Its output says: ``static reading
+only---it can miss things and can flag legitimate code''. The sandbox, not the analyser, is the layer that
+stops those cases.
+\end{limitbox}
+
+\section{Inspecting the built package}
+\label{sec:manifest}
+
+After the build and before \code{pacman -U}, the package archive is read without being installed
+(\file{manifest.rs}, 17 tests) and its file list, modes and shipped scripts are checked for what the package
+will do to the system as root (Table~\ref{tab:manifest}). The verdict uses the same mapping. Scripts the
+package \emph{ships} are scanned with the recipe rules but judged as programs the user chose: findings never
+reach a refusal (critical becomes high), credential reads and \code{LD\_PRELOAD} are only warnings, because
+real tools do both, and style-level notes are dropped. The inspection also lists installed packages the
+transaction would remove (\code{conflict-removal}). This is the only defense that applies to the root-time
+row of Table~\ref{tab:stages}; \code{review.inspect\_official} extends it to official packages.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Checks on the built package (\file{manifest.rs}).}
+\label{tab:manifest}
+\zebra
+\begin{tabularx}{\linewidth}{@{}>{\leavevmode\ttfamily\color{archdeep}\footnotesize}p{3.2cm} l L@{}}
+\toprule
+\tablehead \thead{Check} & \thead{Severity} & \thead{Meaning}\\
+\midrule
+ld-preload-file & \sev{critical} & ships \file{/etc/ld.so.preload}: a library injected into every program\\
+setuid-file & \sev{high} & a setuid binary, with its owner\\
+sudoers-file & \sev{high} & grants sudo privileges\\
+cron-entry & \sev{high} & schedules jobs on this machine\\
+user-files & \sev{high} & installs into a user's home directory\\
+setgid-file & \sev{warning} & a setgid binary, with its group\\
+enabled-service & \sev{warning} & enables a systemd unit by default\\
+pacman-hook & \sev{warning} & a hook that will run as root in future transactions\\
+profile-script & \sev{warning} & runs in every login shell\\
+unusual-location & \sev{warning} & outside \file{usr}, \file{etc}, \file{opt}, \file{var}, \file{srv}, \file{boot}\\
+conflict-removal & \sev{warning} & an installed package the transaction would remove\\
+\bottomrule
+\end{tabularx}
+\end{table}

@@ -5,7 +5,7 @@
 <meta name="google-site-verification" content="GFGlR0p3vwgkmfHACUAbXrBk1ZvsBqgE5WtAD2zkC2w" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Emrac: Technical Document</title>
-<meta name="description" content="Design, implementation, safety model and verification of a hybrid package management platform for Arch Linux">
+<meta name="description" content="Layered Client-Side Defenses Against Software Supply-Chain Attacks  in Arch Linux and the Arch User Repository Ecosystem">
 <link rel="canonical" href="https://pardhuvarmax.github.io/emrac/paper.html">
 <link rel="stylesheet" href="assets/site.css">
 <style id="page-css">
@@ -28,7 +28,7 @@ ol.toc{padding-left:0;list-style:none;columns:2;column-gap:32px;margin:.4em 0}ol
 <div id="hdr">
   <div class="wrap">
     <a class="logo" href="./" aria-label="Emrac home">
-      <span class="mark"><i style="-webkit-mask-image:url(assets/img/b0abde5500.png);mask-image:url(assets/img/b0abde5500.png)"></i><img src="assets/img/73a05a0478.png" width="368" height="168" alt="Emrac: an auditable and reversible package management platform for Arch Linux"></span>
+      <span class="mark"><i style="-webkit-mask-image:url(assets/img/b0abde5500.png);mask-image:url(assets/img/b0abde5500.png)"></i><img src="assets/img/e7d9f5f939.png" width="368" height="168" alt="Emrac: an auditable and reversible package management platform for Arch Linux"></span>
     </a>
   </div>
 </div>
@@ -54,42 +54,48 @@ ol.toc{padding-left:0;list-style:none;columns:2;column-gap:32px;margin:.4em 0}ol
 <main id="top">
 <!--page:start-->
 <h2>Emrac: Technical Document</h2>
-<p class="sub">Design, implementation, safety model and verification of a hybrid package management platform for Arch Linux</p>
+<p class="sub">Layered Client-Side Defenses Against Software Supply-Chain Attacks  in Arch Linux and the Arch User Repository Ecosystem</p>
 <div class="top">
-<img class="cover" src="paper/cover.png" alt="The cover of the technical document">
+<img class="cover" src="paper/cover.png" alt="The cover of the Emrac technical document">
 <div>
-<dl><dt>Describes</dt><dd>r4 · version 0.4.0 (2026-12-14)</dd><dt>Author</dt><dd>Pardhu Varma</dd><dt>Affiliation</dt><dd>Malla Reddy University, Hyderabad · December 2026</dd><dt>Length</dt><dd>54 pages, A4</dd></dl>
-<div class="btns"><a class="btn" href="paper/Emrac-Technical-Document.pdf">Download the PDF, 1.3 MiB</a><a class="btn" href="paper/Emrac-Technical-Document-light.pdf">Print version (light), 1.3 MiB</a><a class="btn alt" href="https://github.com/pardhuvarmax/emrac/tree/main/paper">LaTeX source</a></div>
+<dl><dt>Describes</dt><dd>r4 and rolling builds to r4-u13 (0.4.13) · commit fe941ac</dd><dt>Author</dt><dd>Pardhu Varma</dd><dt>Affiliation</dt><dd>Malla Reddy University, Hyderabad · December 2026</dd><dt>Length</dt><dd>78 pages, A4</dd></dl>
+<div class="btns"><a class="btn" href="paper/Emrac-Technical-Document.pdf">Download the PDF, 1.7 MiB</a><a class="btn" href="paper/Emrac-Technical-Document-light.pdf">Print version (light), 1.7 MiB</a><a class="btn alt" href="https://github.com/pardhuvarmax/emrac/tree/main/paper">LaTeX source</a></div>
 </div>
 </div>
 
 <h3>Abstract</h3>
 <div class="abs">
-<p>Community package repositories have become a prime target of software supply-chain attacks. In July 2025, look-alike packages in the Arch User Repository (AUR) installed the CHAOS remote access trojan; in June 2026, attackers adopted orphaned AUR packages and rewrote their build recipes to deploy a credential stealer, with more than 1 500 packages reportedly affected. Both attacks exploited the same gap: build recipes written by unvetted contributors run on the user's machine, guarded only by manual review, while <code>pacman</code> keeps no audit trail of its own and offers no rollback.</p>
-<p>This document describes <b>Emrac</b>, a package management platform for Arch Linux that <i>plans, audits, confines and records</i> every change. Emrac is an orchestration layer over <code>pacman</code>, <code>libalpm</code>, <code>makepkg</code>, PKGBUILD and the AUR rather than a replacement for them. Every mutating command first shows a plan, fingerprinted by a SHA-256 plan id, built from freshly synced databases and checked again just before the commit. AUR build recipes are read by a conservative, stage-aware static analyser that never executes them, then built in a bubblewrap sandbox with no network and no home directory, and the built package is inspected again before it is installed. Every transaction is journalled while it runs and recorded afterwards in a hash-chained history mirrored to a root-owned, append-only ledger; transactions can be verified, reconciled after a crash, rolled back and replayed.</p>
-<p>The implementation is about 90 000 lines of Rust in two crates, with 1 032 unit tests and 27 end-to-end scripts that run the release binary against a real <code>pacman</code> in a disposable Arch container, including fault injection at the boundaries of a transaction. The document covers the threat model, architecture, the command surface, each safety mechanism and its limits, the reverse-engineering studies of <code>pacman</code> behind them, the verification campaign, and a plan for evaluating the defenses against the attacks that motivated them.</p>
+<p>Community package repositories have become a prime target of software supply-chain attacks. In July 2025, look-alike packages in the Arch User Repository (AUR) installed the CHAOS remote access trojan; in June 2026, attackers adopted orphaned AUR packages and rewrote their build recipes to deploy a credential stealer, with more than 1 500 packages reportedly affected. Both attacks exploited the same gap: build recipes written by unvetted contributors run on the user's machine, guarded only by manual review, while the package manager keeps no audit trail of its own and offers no rollback.</p>
+<p>This document presents <b>Emrac</b>, a package management platform for Arch Linux that <i>plans, audits, confines and records</i> every change while orchestrating, not replacing, <code>pacman</code>, <code>libalpm</code>, <code>makepkg</code> and the AUR. A transaction is planned from freshly synchronised databases and a <code>libalpm</code> simulation, fingerprinted by a SHA-256 plan digest, and re-derived before commit so that what the user approved is what runs. Build recipes are read by a conservative, stage-aware static analyser with 31 named rules and cross-file correlation that never executes them; builds run in a bubblewrap sandbox with no network and no home directory; the built package is inspected before installation; and AUR trust signals expose look-alike names and recipes whose sources change under an unchanged version. Every transaction is journalled while it runs, appended to a hash-chained history mirrored into a root-owned, append-only ledger, and can be verified, reconciled after a crash, rolled back and bisected.</p>
+<p>The implementation is about 93 700 lines of Rust with 1 089 unit tests, 27 end-to-end suites run against a real <code>pacman</code>, and 11 compile-time fault-injection points. In an evaluation on 26 reconstructed attack techniques, the analyser caught all 26 at the expected severity after four evasions found by the evaluation itself were repaired; it raised nothing above a warning on 51 real recipes; and the sandbox hid planted credentials, the home directory and the network from a probe build. An audit costs about 4.5 ms. We state where each layer stops, in particular that static reading is evadable and that no build sandbox constrains what a package does once installed as root.</p>
 </div>
-<div class="chips"><span>software supply chain</span><span>package management</span><span>Arch Linux</span><span>AUR</span><span>static analysis</span><span>sandboxing</span><span>transactional recovery</span><span>tamper-evident logs</span><span>Rust</span></div>
+<div class="chips"><span>software supply chain</span><span>package management</span><span>Arch Linux</span><span>Arch User Repository</span><span>static analysis</span><span>sandboxing</span><span>bubblewrap</span><span>tamper-evident logging</span><span>transactional recovery</span><span>Rust</span></div>
 
 <h3>Contents</h3>
 <ol class="toc">
 <li><b>1</b>Introduction</li>
-<li><b>2</b>Background</li>
+<li><b>2</b>Background and Related Work</li>
 <li><b>3</b>Threat Model and Design Principles</li>
-<li><b>4</b>Architecture</li>
-<li><b>5</b>The Command Surface</li>
-<li><b>6</b>Planning a Transaction</li>
-<li><b>7</b>Defending the AUR Path</li>
+<li><b>4</b>System Architecture</li>
+<li><b>5</b>Planning a Transaction</li>
+<li><b>6</b>Static Analysis of Build Recipes</li>
+<li><b>7</b>Trust Signals and Review Integrity</li>
 <li><b>8</b>The Confined Build</li>
-<li><b>9</b>Recording and Undoing Change</li>
-<li><b>10</b>Source or Binary</li>
-<li><b>11</b>Beyond Packages</li>
-<li><b>12</b>Emrac Managing Itself</li>
-<li><b>13</b>Research Behind the Design</li>
-<li><b>14</b>Verification</li>
-<li><b>15</b>Evaluation Plan</li>
-<li><b>16</b>Limitations, Roadmap and Conclusion</li>
+<li><b>9</b>A Tamper-Evident Record and Recovery</li>
+<li><b>10</b>Putting It Together: An AUR Install, End to End</li>
+<li><b>11</b>Source or Binary</li>
+<li><b>12</b>Configuration and System Hygiene</li>
+<li><b>13</b>Usability Without Weakening Consent</li>
+<li><b>14</b>Release Integrity and Self-Management</li>
+<li><b>15</b>Empirical Studies of pacman</li>
+<li><b>16</b>Verification</li>
+<li><b>17</b>Evaluation</li>
+<li><b>18</b>Discussion, Limitations and Conclusion</li>
 <li><b></b>References</li>
+<li><b>A</b>Command Reference</li>
+<li><b>B</b>Configuration Reference</li>
+<li><b>C</b>Formats of the State Files</li>
+<li><b>D</b>Glossary</li>
 </ol>
 
 <h3>About this document</h3>
@@ -103,7 +109,7 @@ ol.toc{padding-left:0;list-style:none;columns:2;column-gap:32px;margin:.4em 0}ol
       <a class="btn" href="download.html#install">Download Emrac</a>
       <p>Release r4</p>
       <p class="rolllink"><a href="rolling.html">Rolling builds</a><br><small>signed, after every update</small></p>
-      <p class="rolllink"><a href="paper.html">Technical paper</a><br><small>54 pages, PDF</small></p>
+      <p class="rolllink"><a href="paper.html">Technical document</a><br><small>78 pages, PDF</small></p>
     </div>
   </div>
 

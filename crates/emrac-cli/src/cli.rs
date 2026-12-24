@@ -289,7 +289,7 @@ pub fn command_styled(st: &emrac_core::style::Style) -> clap::Command {
         "\nSic Mundus Creatus Est.\n",
         env!("CARGO_PKG_HOMEPAGE")
     ),
-    about = "A hybrid package management platform for Arch Linux",
+    about = "An auditable, reversible package management platform for Arch Linux",
     after_help = concat!("Built by ", env!("CARGO_PKG_AUTHORS"), " — ", env!("CARGO_PKG_HOMEPAGE"), "\nSic Mundus Creatus Est.")
 )]
 pub struct Cli {

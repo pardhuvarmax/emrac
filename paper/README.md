@@ -1,5 +1,7 @@
 # Emrac Technical Document (LaTeX)
 
+*Layered Client-Side Defenses Against Software Supply-Chain Attacks in Arch Linux and the Arch User Repository Ecosystem*: the threat model, design, implementation, verification and evaluation of Emrac, about 78 pages.
+
 The source of the technical paper, published as a page at <https://pardhuvarmax.github.io/emrac/paper.html>, with the PDF at
 <https://pardhuvarmax.github.io/emrac/paper/Emrac-Technical-Document.pdf>.
 
@@ -12,10 +14,10 @@ title-page details in the `.tex` files) and the cover image, and commits what ch
     python3 dev/paper-page.py         # the page, paper.html, written from the .tex files and the PDF
 
 It needs XeLaTeX (TeX Live: `texlive-xetex`, `texlive-latexextra`, `texlive-pictures`,
-`texlive-binextra`) and the fonts Inter and Inter Display (`inter-font` on Arch) and DejaVu Sans Mono.
+`texlive-binextra`, `texlive-mathscience` for the algorithms) and the fonts Inter and Inter Display (`inter-font` on Arch) and DejaVu Sans Mono.
 
-- `emrac.tex` is the main file; `ch01` to `ch16` and `references.tex` are the chapters.
-- `emrac-style.sty` holds the colours from the website's Arch-blue theme, the headings, boxes, code and terminal blocks.
+- `emrac.tex` is the main file; `ch01` to `ch18` and `references.tex` are the chapters, `appA` to `appD` the appendices (commands, configuration, state-file formats, glossary).
+- `emrac-style.sty` holds the colours from the website's Arch-blue theme (dark, or light with `\emraclight`), the headings, boxes, code and terminal blocks, the figure palette, pgfplots and algorithm styles.
 - `figs/` holds the logo and links to the screenshots in `assets/screenshots/parts/`, so they are stored once.
 
 The build is reproducible: it uses the date of the last commit that touched the sources, so the same

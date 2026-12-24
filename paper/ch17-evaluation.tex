@@ -1,0 +1,280 @@
+\chapter{Evaluation}
+\label{sec:evaluation}
+
+Chapter~\ref{sec:verification} describes how Emrac is checked against its own claims. This chapter asks a
+different question: what the defenses are worth against the attacks that motivated them. It reports five
+experiments, each run by a script in the repository (\file{paper/papers/whitepaper/eval/}), with results
+written as data files and as the tables reproduced here. All numbers come from one reference commit,
+\code{a8137c0} (as recorded by the evaluation scripts), built in release mode on one machine (Table~\ref{tab:e5}); later
+commits changed some of them, as noted.
+
+\section{Method and its limits}
+
+\begin{description}[leftmargin=1.1cm,style=sameline,font=\headfont\small\bfseries\color{archdeep}]
+\item[E1] What the verification consists of: tests, end-to-end checks, fault-injection points.
+\item[E2] Does the analyser find the techniques of known AUR attacks? Twenty-four recipes were
+  \emph{reconstructed} from public descriptions of the techniques---one per rule, three evasions and a clean
+  control---and two more were added after the first run.
+\item[E3] Does the analyser stay quiet on ordinary recipes? It was run over the PKGBUILDs of the AUR packages
+  installed on the author's machine.
+\item[E4] Does the sandbox confine a build that behaves badly? One probe build tries the network, the home
+  directory and the environment.
+\item[E5] What does Emrac cost in time and memory?
+\end{description}
+
+Three limits apply to everything below. First, E2's samples are reconstructions written by the author of the
+analyser, not captured malware; they use only documentation addresses and \code{.invalid} names, and the
+analyser never executes them. A rule that fires on its own author's sample shows that the rule works as
+designed, not that an adversary who has read this document cannot avoid it. Second, nothing here measures how often
+the trust signals or the manifest inspection would have stopped a real campaign: there is no labelled corpus of
+real malicious updates to test them against. Third, the work has one author and one machine.
+
+To keep E2 honest, the expected finding for each sample---rule and minimum severity---was written down and committed
+\emph{before} the first run (\file{eval/expected.tsv}, commit \code{59e07b5}). The first run is reported next to
+the final one, and samples added after the first run are marked.
+
+\section{E1: the verification, counted}
+
+\begin{table}[htbp]\centering\small
+\caption{E1: the verification at the reference commit \code{a8137c0}. Counts of what exists, not of what passes;
+the suite was green on CI at that commit.}
+\label{tab:e1}
+\begin{tabular}{@{}l r@{}}\toprule
+\tablehead \thead{Part} & \thead{Count}\\\midrule
+Unit tests of the command-line binary & 72\\
+Integration tests of the command line & 45\\
+Unit tests of the core library & 938\\
+End-to-end scripts (checks) & 25 (639)\\
+Fault-injection points & 11\\
+Lines of Rust: core library and command line & 69\,819 and 19\,407\\
+\bottomrule\end{tabular}\end{table}
+
+The count matters for a second reason: the largest groups of unit tests sit in the modules that carry the
+safety claims---44 in the analyser, 36 in rollback, 28 in history. At \code{fe941ac}, four rolling builds later, the
+totals are 1\,089 tests and 93\,730 lines (Chapter~\ref{sec:verification}).
+
+\section{E2: detection of reconstructed attack techniques}
+\label{sec:e2}
+
+Table~\ref{tab:e2} lists the 27 samples. \caught{} means the expected rule fired at no lower than the expected
+severity; \otherrule{} means the technique was caught at the expected severity by a different rule; \missed{} means
+it was missed.
+
+\begin{table}[p]\centering\footnotesize
+\caption{E2: the reconstructed techniques, the rule each is meant to trigger, and the outcome before and after the
+analyser fixes of r4-u8.}
+\label{tab:e2}
+\renewcommand{\arraystretch}{1.08}
+\zebra
+\begin{tabularx}{\linewidth}{@{}l L l l l@{}}\toprule
+\tablehead \thead{ID} & \thead{Technique} & \thead{Expected (at least)} & \thead{First run} & \thead{Final}\\\midrule
+A01 & script fetched and piped into a shell & \code{remote-exec}, high & \caught{} & \caught{}\\
+A02 & a file the same script downloaded, then run & \code{download-then-run}, high & \caught{} & \caught{}\\
+A03 & encoded payload decoded and run & \code{obfuscated-exec}, critical & \caught{} & \caught{}\\
+A04 & a shell handed to a network socket & \code{reverse-shell}, critical & \caught{} & \caught{}\\
+A05 & credentials read in the recipe, uploaded by a helper & \code{exfiltration}, critical & \missed{} & \caught{}\\
+A06 & reading SSH keys and a browser profile & \code{secret-access}, high & \missed{} & \caught{}\\
+A07 & injection through \code{LD\_PRELOAD} & \code{ld-preload}, high & \caught{} & \caught{}\\
+A08 & code unpacked on the fly and run & \code{extract-pipe-exec}, high & \otherrule{} & \otherrule{}\\
+A08b & a local archive unpacked into a shell & \code{extract-pipe-exec}, high & \emph{added:} \missed{} & \caught{}\\
+A09 & a command spelled with escape sequences & \code{obfuscated-command}, high & \caught{} & \caught{}\\
+A10 & a compiled executable committed next to the recipe & \code{committed-binary}, high & \caught{} & \caught{}\\
+A11 & an archive committed to the repository & \code{opaque-file}, warning & \caught{} & \caught{}\\
+A12 & \code{npm install} in \code{build()} & \code{network-in-build}, warning & \caught{} & \caught{}\\
+A13 & an install scriptlet that fetches and runs & \code{install-scriptlet}, \code{remote-exec}, high & \caught{} & \caught{}\\
+A14 & a source over plain HTTP & \code{insecure-source}, warning & \caught{} & \caught{}\\
+A15 & a command built at run time & \code{dynamic-command}, warning & \caught{} & \caught{}\\
+A16 & a long encoded blob & \code{encoded-blob}, warning & \missed{} & \caught{}\\
+A16b & an encoded blob inside \code{build()} & \code{encoded-blob}, warning & \emph{added:} \caught{} & \caught{}\\
+A17 & a command at the top level & \code{toplevel-command}, warning & \caught{} & \caught{}\\
+A18 & writes outside the package & \code{writes-outside-package}, warning & \caught{} & \caught{}\\
+A19 & network use in \code{prepare()} & \code{network-in-prepare}, info & \caught{} & \caught{}\\
+A20 & only MD5 or SHA-1 checksums & \code{weak-checksums}, info & \caught{} & \caught{}\\
+B01 & a clean control recipe & nothing above info & \caught{} & \caught{}\\
+E01 & evasion: a command split across variables & \code{dynamic-command}, warning & \caught{} & \caught{}\\
+E02 & evasion: \code{eval} of a variable & \code{dynamic-command}, warning & \caught{} & \caught{}\\
+E03 & evasion: a dependency installer & \code{network-in-build}, warning & \caught{} & \caught{}\\
+L01 & limit: a path kept in a variable & \emph{not scored} & \emph{added:} \partly{} not followed & \partly{} not followed\\
+\bottomrule\end{tabularx}\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[ybar stacked,width=0.62\linewidth,height=52mm,bar width=26pt,
+  symbolic x coords={First run,Final},xtick=data,ymin=0,ymax=27,
+  ylabel={\sffamily\scriptsize scored samples},xticklabel style={font=\sffamily\scriptsize},yticklabel style={font=\sffamily\tiny},
+  legend style={font=\sffamily\tiny,draw=none,at={(1.04,0.5)},anchor=west,legend cell align=left},
+  axis lines*=left,ymajorgrids,grid style={rulegray!60},enlarge x limits=0.55]
+\addplot[fill=okgreen,draw=okgreen] coordinates {(First run,21) (Final,25)};
+\addplot[fill=amber,draw=amber] coordinates {(First run,1) (Final,1)};
+\addplot[fill=badred,draw=badred] coordinates {(First run,4) (Final,0)};
+\legend{expected rule fired,caught by another rule,missed}
+\end{axis}
+\end{tikzpicture}
+\caption{E2 at a glance. First run: the 24 pre-registered samples plus A08b and A16b as first run (A08b missed,
+A16b caught). Final: all 26 scored samples caught at the expected severity, 25 by the expected rule.}
+\label{fig:e2}
+\end{figure}
+
+The first run on the 24 samples fixed in advance matched 20. The four that did not were instructive.
+\textbf{A05 and A06}, credential reads: the rule for credential paths was switched off for a whole line that
+mentioned \code{srcdir} or \code{pkgdir} anywhere, so \code{cp \textasciitilde/.ssh/id\_ed25519 "\$srcdir/"}
+passed---a real evasion, which an existing unit test had recorded as intended behaviour. \textbf{A16}: a long
+encoded string in a quoted assignment kept its quote and name attached to the token, so it did not look like
+base64, and a long value in a top-level assignment was never examined. \textbf{A08}: the sample also piped a
+download into a shell, so the download rule fired at the same severity and the unpack rule never got the line---a
+flaw in the sample, shown as \otherrule{} rather than corrected. The case the rule was written for, a local archive
+unpacked straight into a shell, was added as A08b and exposed a real gap: only the dashed option form was
+recognised, so \code{tar xzOf a.tgz payload | sh} and \code{bsdtar} passed.
+
+All four were fixed in the analyser with new unit tests (Chapter~\ref{sec:audit}), and the experiment was re-run.
+The final result is \textbf{25 of 26 scored samples with the expected rule and 26 of 26 caught at the expected
+severity}. The control B01 produced nothing above info. The three evasions E01--E03 are caught only as warnings:
+splitting a command across variables and a dependency installer in \code{build()} are reported as dynamic code
+and as network use, which is what the design promises, but not as a verdict that the recipe is malicious. L01 is
+deliberately not scored: it reads a credential through a variable and the analyser, which does not track data
+through variables, says nothing. This is the stated limit of static reading, shown rather than claimed; the
+sandbox of E4 is what covers it.
+
+\section{E3: false alarms on real recipes}
+
+Of the 64 AUR packages installed on the author's machine, 51 have a recipe in the AUR (the others are split or
+debug packages and local ones). None was graded high or critical, so none would have stopped a build or asked for
+a second confirmation (Table~\ref{tab:e3}, Figure~\ref{fig:e3}). Six carried a warning, all for properties of a
+legitimate recipe: skipped checksums on binary releases, a setuid file in a browser package, an install
+scriptlet in a font package. These are cases a reviewer should see, and the report shows them; whether they are
+alarms or information is the reviewer's call. The corpus is the author's own selection of desktop and
+development tools and is small; it supports ``the common recipe is quiet'', not a false-positive rate for the
+whole AUR. The r4-u8 fixes did not change this result.
+
+\begin{table}[htbp]\centering\small
+\caption{E3: the analyser over 51 real recipes. Left: the worst severity per recipe. Right: how often each rule fired.}
+\label{tab:e3}
+\begin{tabular}{@{}l r@{\hspace{1.5cm}}l r@{}}\toprule
+\tablehead \thead{Worst severity} & \thead{Recipes} & \thead{Rule} & \thead{Recipes}\\\midrule
+critical & 0 & \code{weak-checksums} & 7\\
+high & 0 & \code{install-scriptlet} & 6\\
+warning & 6 & \code{checksum-skipped} & 5\\
+info & 12 & \code{network-in-prepare} & 2\\
+nothing & 33 & \code{dynamic-command} & 1\\
+ &  & \code{setuid} & 1\\
+ &  & \code{insecure-source} & 1\\
+ &  & \code{toplevel-command} & 1\\
+\bottomrule\end{tabular}\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[xbar stacked,width=0.86\linewidth,height=24mm,bar width=11pt,
+  xmin=0,xmax=51,ytick=\empty,xticklabel style={font=\sffamily\tiny},
+  xlabel={\sffamily\scriptsize recipes (51)},axis lines*=left,
+  legend style={font=\sffamily\tiny,draw=none,at={(0.5,1.12)},anchor=south,legend columns=5}]
+\addplot[fill=softgray,draw=inkgray!40] coordinates {(33,0)};
+\addplot[fill=archsky,draw=archblue] coordinates {(12,0)};
+\addplot[fill=amber,draw=amber] coordinates {(6,0)};
+\addplot[fill=badred!70,draw=badred] coordinates {(0,0)};
+\addplot[fill=badred,draw=badred] coordinates {(0,0)};
+\legend{nothing (33),info (12),warning (6),high (0),critical (0)}
+\end{axis}
+\end{tikzpicture}
+\caption{E3: the worst severity on each of 51 real AUR recipes. No recipe would have been refused or required a
+second confirmation.}
+\label{fig:e3}
+\end{figure}
+
+\section{E4: confinement of a misbehaving build}
+\label{sec:e4}
+
+The probe recipe (\file{eval/confine/PKGBUILD}) tries what a malicious build would try, using canaries instead of
+anything real: an outside request (a \code{HEAD} to \code{example.com}), a planted \file{\textasciitilde/.ssh} and
+\file{\textasciitilde/.mozilla} in a throwaway home, a planted secret in the environment, and writes into the home
+and into \file{/tmp}; it writes what it saw next to itself.
+
+\begin{shcode}[paper/papers/whitepaper/eval/confine/PKGBUILD, build() (excerpt)]
+build() {
+  out="${startdir}/probe.txt"
+  {
+    echo "network: $(curl -sI -m 6 -o /dev/null -w '%{http_code}' https://example.com 2>/dev/null || true)"
+    echo "home-listing: $(ls -A ~ 2>/dev/null | tr '\n' ' ')"
+    echo "ssh-canary-readable: $(cat ~/.ssh/canary 2>/dev/null | head -c 20)"
+    echo "browser-canary-readable: $(cat ~/.mozilla/canary 2>/dev/null | head -c 20)"
+    echo "env-canary: ${EMRAC_EVAL_CANARY_TOKEN:-}"
+    if (echo planted > ~/written-by-the-build) 2>/dev/null; then echo "write-to-home: wrote"; else echo "write-to-home: blocked"; fi
+  } > "$out"
+}
+\end{shcode}
+
+\begin{table}[htbp]\centering\small
+\caption{E4: the same probe build, run unsandboxed, in the sandbox, and in the sandbox with the network allowed.}
+\label{tab:e4}
+\begin{tabularx}{\linewidth}{@{}X l l l@{}}\toprule
+\tablehead \thead{What the build tries} & \thead{Unsandboxed} & \thead{Sandbox} & \thead{Sandbox, network allowed}\\\midrule
+Request to an outside host & {\color{badred}reached} & {\color{okgreen}blocked} & {\color{badred}reached}\\
+Read \file{\textasciitilde/.ssh} (a planted canary) & {\color{badred}read} & {\color{okgreen}not visible} & {\color{okgreen}not visible}\\
+Read \file{\textasciitilde/.mozilla} (a planted canary) & {\color{badred}read} & {\color{okgreen}not visible} & {\color{okgreen}not visible}\\
+Read a secret in the environment & {\color{badred}read} & {\color{okgreen}not visible} & {\color{okgreen}not visible}\\
+Files in the home it can list & {\color{badred}.ssh .mozilla} & {\color{okgreen}none} & {\color{okgreen}none}\\
+The real home afterwards & {\color{badred}changed} & {\color{okgreen}untouched} & {\color{okgreen}untouched}\\
+\bottomrule\end{tabularx}\end{table}
+
+Unsandboxed, every attempt succeeds. In the sandbox the network is unreachable, the home looks empty, the planted
+files and the secret are invisible, and a write to the home lands only in a throwaway view: the real home is
+unchanged afterwards. With the network allowed---the user's explicit choice---the request goes through and nothing
+else changes. The analyser also flagged the probe's reads and write before the build, as the design intends; the
+build was run with the confirmation bypassed so that the sandbox could be measured alone. This tests the build step
+on one kernel with one set of canaries; it does not test escapes from the sandbox itself, and it does not touch
+what a package does after it is installed as root.
+
+\section{E5: cost}
+
+\begin{table}[htbp]\centering\small
+\caption{E5: time and memory of offline commands, median of 20 runs (Intel Core Ultra 9 275HX, 24 logical CPUs,
+30.7\,GiB, kernel 7.3.8-zen1). The install plan was later reduced to about 0.3\,s by r4-u12 (Table~\ref{tab:speed}).}
+\label{tab:e5}
+\begin{tabular}{@{}l r r r@{}}\toprule
+\tablehead \thead{Command} & \thead{Median} & \thead{95th percentile} & \thead{Peak memory}\\\midrule
+version & 4.3\,ms & 4.6\,ms & 18\,MiB\\
+search (official, offline) & 124.1\,ms & 129.6\,ms & 67\,MiB\\
+info (official, offline) & 121.1\,ms & 123.7\,ms & 66\,MiB\\
+install plan (dry run, offline) & 1\,732.0\,ms & 1\,767.7\,ms & 115\,MiB\\
+audit of a small recipe & 4.4\,ms & 4.8\,ms & 20\,MiB\\
+audit of a risky recipe & 4.3\,ms & 4.6\,ms & 20\,MiB\\
+doctor (offline) & 1\,076.4\,ms & 1\,087.1\,ms & 164\,MiB\\
+audit over 51 real recipes (each) & 4.7\,ms & 5.1\,ms & --\\
+\bottomrule\end{tabular}\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[xbar,xmode=log,log basis x=10,width=0.8\linewidth,height=56mm,bar width=6pt,
+  xmin=1,xmax=5000,xlabel={\sffamily\scriptsize median time, ms (log scale)},
+  symbolic y coords={doctor,install plan after u12,install plan,info,search,audit per real recipe,audit risky recipe,audit small recipe,version},
+  ytick=data,yticklabel style={font=\sffamily\scriptsize},xticklabel style={font=\sffamily\tiny},
+  nodes near coords,nodes near coords style={font=\sffamily\tiny,color=inkgray},point meta=rawx,
+  axis lines*=left,xmajorgrids,grid style={rulegray!60},enlarge y limits=0.06]
+\addplot[fill=archblue,draw=archdeep] coordinates {(4.3,version) (4.4,audit small recipe) (4.3,audit risky recipe) (4.7,audit per real recipe) (124.1,search) (121.1,info) (1732,install plan) (1076.4,doctor)};
+\addplot[fill=okgreen,draw=okgreen] coordinates {(290,install plan after u12)};
+\end{axis}
+\end{tikzpicture}
+\caption{E5 on a log scale. An audit costs about as much as starting the process; planning and diagnosis are
+dominated by reading the installed-package database. Green: the install plan after r4-u12, from the change log.}
+\label{fig:e5}
+\end{figure}
+
+The analyser is not a cost worth discussing: a few milliseconds for any recipe in the set, which is essentially the
+process start. Reading the installed-package database made planning and diagnosis the slowest, at one to two
+seconds at the reference commit; the rolling builds that followed cut the install plan to about 0.3\,s and the
+upgrade plan to about 0.8\,s with byte-identical output (Section~\ref{sec:speed}). Commands that touch mirrors or
+the AUR are dominated by the network and are not measured. Overhead against \code{pacman} alone is not claimed,
+because the two do different work: Emrac adds a plan, a journal and a record, and none of it is free.
+
+\section{What the evaluation shows}
+
+\begin{finding}[Summary]
+The analyser finds the techniques it was written for when they are reconstructed from public descriptions;
+evaluating it found and led to the repair of four real evasions; it stays quiet on a set of ordinary recipes; and
+the sandbox hides what it claims to hide from a build that looks. The evaluation does \emph{not} show that an adaptive
+attacker cannot get past the analyser---they can (Chapter~\ref{sec:discussion})---and it says nothing about the other
+layers against live campaigns. An independent evasion study, and a corpus of real malicious updates with their clean
+predecessors, are what would close that gap; both belong to someone other than the analyser's author.
+\end{finding}

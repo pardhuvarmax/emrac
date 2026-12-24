@@ -1,0 +1,119 @@
+\chapter{Usability Without Weakening Consent}
+\label{sec:usability}
+
+A safety layer that is tedious is bypassed. The rolling builds after r4 added conveniences borrowed from
+popular command-line tools---\code{thefuck} and \code{fzf}---under one rule that the code enforces in each
+case: \emph{a convenience may choose a name, but it approves nothing}. Every corrected or chosen command is run
+again through its normal path, so it shows the same plan, the same audit and the same questions.
+
+\section{``Did you mean''}
+
+\code{emrac isntall ripgrep} asks whether to run \code{emrac install ripgrep}; \code{emrac install ripgrpe}
+says the package was not found and offers \code{ripgrep}. Candidates are every command name and alias, the
+sync databases for a name missing there, and the installed packages for a name that is not installed; the AUR is
+not asked, so no extra network call is made. The distance is the optimal-string-alignment form of
+Damerau--Levenshtein, in which a swap of neighbouring letters counts as one edit:
+
+\[
+d_{i,j} = \min\begin{cases}
+d_{i-1,j}+1,\quad d_{i,j-1}+1,\quad d_{i-1,j-1}+[a_i \neq b_j],\\
+d_{i-2,j-2}+1 & \text{if } i,j>1,\ a_i = b_{j-1},\ a_{i-1} = b_j.
+\end{cases}
+\]
+
+The allowed distance is strict for short words---none for two letters or fewer, one for three or four,
+two up to eight, three beyond---because two letters off a three-letter word is a different word. Only the
+candidates at the best distance are offered; a tie is a short numbered list, not a ranking pretending to know.
+
+\begin{rustcode}[crates/emrac-core/src/suggest.rs, allowed]
+pub fn allowed(len: usize) -> usize {
+    match len { 0..=2 => 0, 3..=4 => 1, 5..=8 => 2, _ => 3 }
+}
+\end{rustcode}
+
+Nothing is asked without a terminal on both ends or with \code{--yes}, \code{--json} or \code{--quiet}:
+a typo combined with an automatic yes would run what was not typed. Then only a plain line names the nearest
+candidate. \code{EMRAC\_NO\_SUGGEST=1} turns the question off.
+
+\section{A fuzzy package finder}
+
+\cmd{find [QUERY]} opens a full-screen finder over every package in the sync databases (or the installed ones),
+narrowing as the user types. Space-separated terms must all match, each with its letters in order, with smart
+case. A matched character scores 16, with bonuses for the first character of the name (+10), a character after
+\code{-}, \code{\_} or \code{/} (+8), a lowercase-to-capital step (+6) and a run (+5), and a penalty of
+$3 + (g-1)$ for a gap of $g$ characters; a term found only in the description still counts, below the names. On a
+terminal at least 100 columns wide a preview pane shows the version, repository, description, size and
+relations. Enter hands the marked packages to the ordinary \cmd{install}, run again in place; \code{--print}
+writes the names to standard output and does nothing else. The screen is drawn on \file{/dev/tty}, so
+\code{--print} can be piped, and the terminal is restored on every way out (tested through a pseudo-terminal).
+No dependency was added: raw mode through \code{libc}, the size through \code{ioctl}, plain ANSI.
+
+\section{Fixing what just failed: oops}
+
+When an Emrac command ends with an error, the arguments as typed, the message (capped at 4\,000 bytes) and any
+package names reported missing are kept in \file{last-failure.json}; nothing is sent anywhere, and the record is
+cleared when the same command later succeeds. \cmd{oops} reads it, says what it thinks went wrong, offers a fix,
+asks, and runs the command again (Table~\ref{tab:oops}).
+
+\begin{table}[htbp]
+\centering\small
+\caption{What \cmd{oops} recognises and what it may do. Only two actions are ever taken for the user.}
+\label{tab:oops}
+\zebra
+\begin{tabularx}{\linewidth}{@{}L L@{}}
+\toprule
+\tablehead \thead{Recognised failure} & \thead{Offered fix}\\
+\midrule
+\code{pacman}'s lock left over, no \code{pacman} running & remove \file{db.lck} (re-checked as stale at that moment), run again\\
+lock held by a running \code{pacman} & wait; nothing is done\\
+lock already gone & run again\\
+package not found, a near name exists & run again with that name\\
+mirror or network not answering (404, unresolved host, timeout) & run again; point to \cmd{mirrors}\\
+bad or unknown signature, keyring trouble & advice only (\cmd{doctor}, an old \code{archlinux-keyring}); keys are never touched\\
+anything else & printed, not guessed at\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Running a command again drops the approvals the failed run carried, so it asks again against the world as it
+is now:
+
+\begin{rustcode}[crates/emrac-core/src/oops.rs, rerun_args]
+/// The arguments to run again: approvals given for the failed run (`--yes`, `--expect-plan`) are
+/// dropped, so the command asks again against the world as it is now.
+pub fn rerun_args(args: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut skip_value = false;
+    for a in args {
+        if skip_value { skip_value = false; continue; }
+        match a.as_str() {
+            "-y" | "--yes" => {}
+            "--expect-plan" => skip_value = true,
+            s if s.starts_with("--expect-plan=") => {}
+            _ => out.push(a.clone()),
+        }
+    }
+    out
+}
+\end{rustcode}
+
+\section{Seeing the tool's own cost}
+
+On a terminal every command ends with one line---for example \code{\ding{51} status in 0.26\,s
+\textperiodcentered{} cpu 0.21\,s \textperiodcentered{} 14\,MiB}---giving Emrac's own time, CPU time and peak
+memory, \emph{excluding} time spent waiting for \code{pacman}, a build, the network or the user. This keeps the
+tool's overhead visible in daily use. \cmd{perfmark} measures it systematically (Figure~\ref{fig:perfmark.png}):
+warm-ups, repeated runs, median and 95th percentile, read-only and offline, with saved runs to compare against.
+Since r4-u13 it may also measure \code{install --dry-run} and \code{upgrade --dry-run}, which are reads, while
+real runs and removals stay refused.
+
+\shot[0.86]{perfmark.png}{\cmd{perfmark} (real output, an earlier version): median, total, fastest, 95th
+percentile, CPU time and peak memory of ten read-only commands, with a sparkline of the runs.}
+
+\section{Machine-readable output and themes}
+
+Every command has a \code{--json} form, with outside text defanged, so a script that prints a field cannot be
+made to write control sequences. The terminal look---colour, Unicode, theme (\code{default}, \code{light},
+\code{mono}, \code{high-contrast}), animations---is configurable under \code{[clui]}, honours
+\code{NO\_COLOR}, and can be inspected with \cmd{ui}; \code{pacman}'s transaction and AUR builds can be shown in
+Emrac's style or as \code{pacman} prints them.

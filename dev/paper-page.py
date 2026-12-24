@@ -56,10 +56,17 @@ def keywords(main):
 
 
 def chapters(main, folder):
-    """(number or None, title) in book order, from the \\input lines of the main file."""
-    out, n = [], 0
-    for name in re.findall(r"^\\input\{([^}]+)\}", main, re.M):
-        f = folder / (name + ".tex")
+    """(number, letter or None, title) in book order, from the \\input lines of the main file; chapters
+    after \\appendix are lettered."""
+    out, n, app = [], 0, None
+    for line in main.splitlines():
+        if line.startswith("\\appendix"):
+            app = 0
+            continue
+        m = re.match(r"\\input\{([^}]+)\}", line)
+        if not m:
+            continue
+        f = folder / (m.group(1) + ".tex")
         if not f.exists():
             continue
         first = next((l for l in f.read_text(encoding="utf-8").splitlines() if l.startswith("\\chapter")), None)
@@ -68,6 +75,9 @@ def chapters(main, folder):
             continue
         if m.group(1):
             out.append((None, tex_inline(m.group(2))))
+        elif app is not None:
+            app += 1
+            out.append((chr(64 + app), tex_inline(m.group(2))))
         else:
             n += 1
             out.append((n, tex_inline(m.group(2))))
@@ -132,7 +142,7 @@ def render(meta, abs_paras, kws, chaps, pages, size, light_size, has_cover):
     if pages:
         rows.append(("Length", f"{pages}\u00a0pages, A4"))
     dl = "".join(f"<dt>{html.escape(k)}</dt><dd>{v}</dd>" for k, v in rows)
-    cover = '<img class="cover" src="paper/cover.png" alt="The cover of the technical document">' if has_cover else ""
+    cover = '<img class="cover" src="paper/cover.png" alt="The cover of the Emrac technical document">' if has_cover else ""
     toc = "\n".join(
         f"<li><b>{n if n else ''}</b>{t}</li>" for n, t in chaps
     )
@@ -205,10 +215,12 @@ def self_test():
         (d / "c2.tex").write_text("\\chapter{Three}\n")
         (d / "refs.tex").write_text("\\chapter*{References}\n")
         assert chapters(main, d) == [(1, "One &amp; Two"), (2, "Three"), (None, "References")]
+        (d / "a1.tex").write_text("\\chapter{Commands}\n")
+        assert chapters(main + "\\appendix\n\\input{a1}\n", d)[-1] == ("A", "Commands")
     # the real paper
     real = (PAPER / "emrac.tex").read_text(encoding="utf-8")
     ch = chapters(real, PAPER)
-    assert len([c for c in ch if c[0]]) >= 10 and ch[0] == (1, "Introduction") and ch[-1][0] is None, ch
+    assert len([c for c in ch if isinstance(c[0], int)]) >= 10 and ch[0] == (1, "Introduction") and (None, "References") in ch, ch
     assert len(abstract(real)) >= 2 and "Emrac" in " ".join(abstract(real))
     meta = title_page(real)
     assert meta["title"] == "Technical Document" and "Pardhu" in (meta["author"] or ""), meta

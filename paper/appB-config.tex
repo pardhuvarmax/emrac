@@ -1,0 +1,57 @@
+
+\chapter{Configuration Reference}
+\label{app:config}
+
+Settings live in \file{\textasciitilde/.config/emrac/config.toml}, are validated by \cmd{config set} before they
+are written, and are written framed and commented so that a person can edit the file by hand. The sections and
+keys at commit \code{fe941ac}, from \file{crates/emrac-core/src/config.rs}:
+
+\begingroup\small
+\renewcommand{\arraystretch}{1.1}
+\begin{longtable}{@{}>{\leavevmode\brkon\ttfamily\color{archdeep}\footnotesize}p{4.6cm} >{\raggedright\arraybackslash}p{11cm}@{}}
+\toprule\tablehead \thead{Key} & \thead{Meaning}\\\midrule\endfirsthead
+\toprule\tablehead \thead{Key} & \thead{Meaning (continued)}\\\midrule\endhead
+\bottomrule\endlastfoot
+\rowcolor{archpale}\multicolumn{2}{@{}l}{\headfont\footnotesize\bfseries\color{archdeep} [safety]}\\
+preflight & \code{block} stops on a problem, \code{warn} shows it and goes on, \code{off} skips the checks\\
+partial\_upgrade & \code{refuse}, \code{warn} or \code{off} when installing or upgrading only some packages would leave upgrades waiting\\
+arch\_news & \code{gate} warns about unread news and stops for a critical item; \code{warn} never stops; \code{off}\\
+db\_backup & \code{on} backs up \code{pacman}'s local database before each transaction and checks it with \code{pacman -Dk} before and after\\
+vulnerabilities & what to do when a plan would install a version with a confirmed open High or Critical Arch Security Tracker entry\\
+signatures & what to do when \code{SigLevel} is weakened (\code{Never}, \code{TrustAll}, \code{Optional}) for a repository\\
+\rowcolor{archpale}\multicolumn{2}{@{}l}{\headfont\footnotesize\bfseries\color{archdeep} [build]}\\
+timeout\_minutes & kill the build after this many minutes (default 120)\\
+memory\_percent & memory ceiling as a percentage of total RAM, swap disallowed (default 75)\\
+max\_tasks & most processes and threads the build may have (default 4\,096)\\
+tmpfs\_gib & size cap for the build's \file{/tmp} and \code{\$HOME}, in GiB (default 8)\\
+remove\_make\_deps & \code{ask}, \code{always} or \code{never} remove packages installed only to build\\
+\rowcolor{archpale}\multicolumn{2}{@{}l}{\headfont\footnotesize\bfseries\color{archdeep} [self]}\\
+source & \code{https://} address or \code{file://} path of \file{releases.json}\\
+channel & \code{stable}, \code{prerelease} (which also sees stable) or \code{rolling} (everything, including signed rolling builds)\\
+require\_signature, signing\_key & refuse an index without a valid signature by this fingerprint\\
+allow\_unsigned & accept an unsigned index and rules feed although a release key is built in\\
+\rowcolor{archpale}\multicolumn{2}{@{}l}{\headfont\footnotesize\bfseries\color{archdeep} [review], [search], [flags]}\\
+review.skip\_pkgbuild, review.skip\_diff & do not show the PKGBUILD or the diff in the AUR review\\
+review.inspect\_official & download official packages first and show their manifests before installing (\code{--inspect})\\
+search.limit, search.official, search.aur & default result limit and scope\\
+flags.offline, yes, dry\_run, json, quiet & defaults for the global flags\\
+\rowcolor{archpale}\multicolumn{2}{@{}l}{\headfont\footnotesize\bfseries\color{archdeep} [snapshot], [cache], [install], [bisect]}\\
+snapshot.before\_upgrade & save a restore point right before \cmd{upgrade} changes anything\\
+cache.policy & \code{standard} keeps the installed and previous version of every package; \code{lean} keeps what undoing the last \code{keep\_days} needs\\
+cache.keep\_days & with \code{lean}: the window that must stay undoable\\
+install.prefer & \code{repository} (default) or \code{recommend}: build from source when the recommendation says so\\
+bisect.mode & \code{protected} (default) changes ordinary packages only; \code{analysis} never changes anything\\
+bisect.protected\_extra & further package names bisect treats as protected\\
+\rowcolor{archpale}\multicolumn{2}{@{}l}{\headfont\footnotesize\bfseries\color{archdeep} [advisor], [score]}\\
+advisor.enabled & \code{false} turns the advice off\\
+advisor.large\_download\_mib, large\_growth\_mib, many\_dependencies & thresholds for advice; 0 turns each off\\
+score.\textit{dimension} & weight 0--10 of each of the eleven report-card dimensions\\
+\rowcolor{archpale}\multicolumn{2}{@{}l}{\headfont\footnotesize\bfseries\color{archdeep} [clui], [emracf], [perf]}\\
+clui.color, unicode, theme & \code{auto}/\code{always}/\code{never}; themes \code{default}, \code{light}, \code{mono}, \code{high-contrast}\\
+clui.animations, timing & spinners and progress bars; the closing line with Emrac's own time, CPU and memory\\
+clui.pacman, clui.builds & show \code{pacman}'s transaction and AUR builds in Emrac's style or as they print\\
+emracf.logo, modules, gap, title, logo\_color & the look of \cmd{emracfetch}\\
+perf.dir & where \cmd{perfmark} keeps saved runs\\
+\end{longtable}
+\endgroup
+

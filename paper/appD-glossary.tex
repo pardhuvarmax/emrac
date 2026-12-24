@@ -1,0 +1,24 @@
+\chapter{Glossary}
+\label{app:glossary}
+
+\begin{description}[leftmargin=2.9cm,style=sameline,font=\headfont\small\bfseries\color{archdeep}]
+\item[AUR] Arch User Repository: user-submitted build recipes, unsupported by Arch.
+\item[anchor] \code{seq:hash} of the history's head, kept off the machine to detect rewrites.
+\item[defang] show control, bidirectional and zero-width characters of outside text as visible escapes.
+\item[digest] the SHA-256 fingerprint of a plan (Section~\ref{sec:digest}); its first 12 digits are the plan id.
+\item[divert] keep the user's own version of a packaged file across upgrades.
+\item[hook] a \code{libalpm} action run as root before or after a transaction.
+\item[journal] the record of a transaction while it runs, used to recover one that was cut off.
+\item[ledger] the root-owned, append-only copy of the history.
+\item[libalpm] the library behind \code{pacman}.
+\item[manifest] the file list and modes of a built package, inspected before installation.
+\item[override] re-apply the mode and owner of a packaged file after transactions.
+\item[partial upgrade] syncing databases and upgrading only some packages; unsupported on Arch.
+\item[PKGBUILD] a bash build recipe read by \code{makepkg}.
+\item[plan] what a transaction will do, shown before it is done.
+\item[reconcile] compare a failed transaction's packages with the disk and name what is missing.
+\item[rolling build] a signed build of an update, made by CI without a human approval.
+\item[scriptlet] the \file{.install} file of a package, run by \code{pacman} as root.
+\item[slice] one planned, tested and recorded unit of development (\code{u1}, \code{u2}, \ldots).
+\item[trust signal] a rule-based observation about who published a package and what changed.
+\end{description}

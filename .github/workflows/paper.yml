@@ -34,7 +34,7 @@ jobs:
       - name: Install LaTeX and the fonts
         run: |
           pacman -Syu --noconfirm
-          pacman -S --noconfirm --needed git texlive-xetex texlive-latexextra texlive-pictures texlive-binextra \
+          pacman -S --noconfirm --needed git texlive-xetex texlive-latexextra texlive-pictures texlive-binextra texlive-mathscience \
             texlive-fontsrecommended inter-font ttf-dejavu poppler python
           fc-cache -f
 

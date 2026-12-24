@@ -1,0 +1,70 @@
+\chapter{Discussion, Limitations and Conclusion}
+\label{sec:discussion}
+
+\section{Limitations}
+
+\begin{enumerate}
+\item \textbf{Static reading is evadable.} The analyser does not execute bash, does not track data through
+  variables and does not look inside fetched dependencies. An adversary who reads its rules can write a recipe that
+  passes it. It is a reading aid layered with the sandbox, not a guarantee, and it says so in its output.
+\item \textbf{The sandbox covers the build only.} What a package does once installed as root is covered only by the
+  scriptlet audit and the manifest inspection, which are review aids; the first run of an installed program is not
+  covered at all. Builds that legitimately need the network in \code{build()} weaken the sandbox when the user
+  allows it.
+\item \textbf{Not a clean room.} The sandbox sees the host's installed packages, build dependencies must be
+  installed on the host, and artifact and source hashes are not yet stored.
+\item \textbf{Root can defeat any local record.} The ledger and the watch make tampering detectable, not
+  impossible; only an anchor kept off the machine survives a determined root attacker, and only up to when it was
+  taken.
+\item \textbf{Snapshots are package-level.} Configuration and user data are not part of a snapshot or a rollback;
+  filesystem snapshots remain complementary.
+\item \textbf{pacman is still the executor.} Emrac inherits \code{pacman}'s non-atomic extraction and the absence
+  of \code{fsync} (Section~\ref{sec:studies-commit}); it detects and reports the consequences rather than
+  preventing them.
+\item \textbf{Trust signals are heuristics on metadata.} A careful adopter who keeps the version, the hosts and the
+  keys unchanged and alters only build logic is visible to the analyser and the sandbox, not to the change signals.
+\item \textbf{The evaluation is small and self-authored.} Reconstructed samples by the analyser's author, 51
+  recipes from one machine, one probe build, one machine for timing. Rolling builds are signed by CI without a
+  human approval, a trade-off stated to users.
+\end{enumerate}
+
+\section{Lessons}
+
+Three observations from building Emrac may transfer to other package ecosystems.
+
+\paragraph{Split the path by privilege before choosing defenses} Most of the design follows from
+Table~\ref{tab:stages}: once the path is split by who runs each step, it is clear that a sandbox solves the
+build-time credential theft of the 2026 campaign completely and the root-time stage not at all, and that review aids
+are the only tool for the latter. Tools that offer a single defense invite users to over-trust it.
+
+\paragraph{Evaluate with expectations fixed in advance} Committing the expected finding for each sample before the
+first run turned the evaluation into a test of the analyser rather than a demonstration. It found four real
+evasions in a component that already had 40 unit tests, one of which had encoded the evasion as intended behaviour.
+
+\paragraph{Make conveniences unable to approve} Typo correction, fuzzy selection and ``fix and retry'' are exactly
+the features that, done carelessly, turn a safety tool into one that runs what the user did not type. Running every
+chosen command again through its normal path, and dropping prior approvals on retry, kept them on the right side of
+that line at little cost.
+
+\section{Conclusion}
+
+The AUR's model of trust rests on a user reading a bash script before running it, and the campaigns of 2025 and
+2026 showed how thin that layer is. Emrac does not replace the user's judgement and does not claim to make untrusted
+code safe. It gives that judgement better material and better odds: a plan that matches what \code{pacman} will do
+and is bound to what runs; signals about who changed a package and what changed; a review that shows what is there; a
+static reading that names risky lines; a build that cannot see the user's secrets or the network; an inspection of
+what the package will do as root; and a record that can be checked, reconciled, undone and bisected.
+
+Its design is consistent in a way that matters for a safety tool. It orchestrates \code{pacman} rather than
+replacing it; it states invariants and tests them under failure, including at eleven injected fault points; it
+separates what it knows from what it suspects, and what it prevents from what it only detects; and it says plainly
+where each layer stops. The measured evaluation supports the narrower claims---the analyser recognises the techniques
+it was built for and is quiet on ordinary recipes, and the sandbox hides what it should---and names what it cannot
+show. Emrac is free software, and its code, tests, research notes and evaluation scripts are public.
+
+\vspace{4mm}
+\begin{insight}[Availability]
+Source: \url{https://github.com/pardhuvarmax/emrac} (GPL-3.0-or-later). Website, releases and rolling builds:
+\url{https://pardhuvarmax.github.io/emrac/}. This document describes commit \code{fe941ac} (17 December 2026); the
+evaluation's scripts and results are in \file{paper/papers/whitepaper/eval/}.
+\end{insight}

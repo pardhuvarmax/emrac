@@ -1,139 +1,146 @@
 \chapter{Threat Model and Design Principles}
-\label{ch:threat}
+\label{sec:threat}
 
 \section{Assets}
 
 Emrac protects four things on a single-user or small multi-user Arch Linux machine:
-
-\begin{enumerate}
-\item \textbf{The user's secrets}: SSH keys, GPG keys, browser profiles and cookies, cloud and
-  registry tokens, password-manager stores, all under the home directory.
-\item \textbf{The integrity of the system}: files owned by packages, the \code{pacman} database, the
-  boot chain (kernel, initramfs, bootloader entry).
-\item \textbf{The ability to recover}: being able to tell what changed, and to go back.
-\item \textbf{The user's informed consent}: that what the user approved is what runs.
-\end{enumerate}
+(i) \textbf{the user's secrets}---SSH and GPG keys, browser profiles and cookies, cloud and registry tokens,
+password stores, all under the home directory; (ii) \textbf{the integrity of the system}---files owned by
+packages, the \code{pacman} database and the boot chain; (iii) \textbf{the ability to recover}---knowing what
+changed and being able to go back; and (iv) \textbf{informed consent}---that what the user approved is what
+runs.
 
 \section{Adversaries}
 
 \begin{table}[htbp]
-\centering
-\caption{Adversaries considered}
+\centering\small
+\caption{Adversaries considered. A1--A3 act through the AUR install path; A4--A6 act on the machine or its
+inputs.}
 \label{tab:adversaries}
+\zebra
 \begin{tabularx}{\linewidth}{@{}l L L@{}}
 \toprule
 \tablehead \thead{Adversary} & \thead{Capabilities} & \thead{Example}\\
 \midrule
-A1 Malicious AUR maintainer & Controls a package's PKGBUILD, \code{.install}, patches and \code{.SRCINFO}; may adopt an orphan; may spoof Git metadata & June 2026 campaign\\
-A2 Look-alike publisher & Submits new packages whose names imitate popular ones & July 2025 CHAOS RAT\\
-A3 Compromised upstream & Controls a source tarball or a dependency registry the build pulls from & npm install hook in the 2026 campaign\\
-A4 Local attacker without root & Can edit files in the user's home, including Emrac's own history & malware running as the user\\
-A5 Hostile terminal text & Text from a package, comment or diff that contains control sequences & review-screen injection\\
-A6 Stale or rolled-back mirror & Serves old databases & freeze or rollback attack\\
+A1 Malicious AUR maintainer & controls a package's PKGBUILD, \file{.install}, patches and \file{.SRCINFO}; may adopt an orphan; may forge Git metadata & June 2026 campaign\\
+A2 Look-alike publisher & submits new packages whose names imitate popular ones & July 2025 CHAOS RAT\\
+A3 Compromised upstream & controls a source archive or a registry the build pulls from & npm install hook, June 2026\\
+A4 Local attacker without root & edits files in the user's home, including Emrac's own history & malware running as the user\\
+A5 Hostile terminal text & text from a package, comment or diff that contains control sequences & review-screen injection\\
+A6 Stale or rolled-back mirror & serves old or rolled-back databases & freeze and rollback attacks\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\paragraph{Out of scope.} A compromise of Arch's official build infrastructure or signing keys; root
-malware already on the machine (it can defeat any local record; Emrac only makes this
-\emph{detectable} through the ledger, the audit watch and off-machine anchors); kernel and hardware
-attacks; and denial of service.
+\paragraph{Out of scope} A compromise of Arch's official build infrastructure or signing keys; root malware
+already on the machine (it can defeat any local record; Emrac only makes tampering \emph{detectable} through
+the ledger, the audit watch and off-machine anchors); kernel and hardware attacks; and denial of service.
 
 \section{The AUR install path, stage by stage}
 \label{sec:stages}
 
-The most important observation in Emrac's design is that the path from an AUR recipe to a running
-program crosses privilege boundaries, and that each defense helps only at some stages. Emrac's design
-document states it as a table, reproduced here with the defense Emrac applies at each stage.
+The central observation of the design is that the path from an AUR recipe to a running program crosses
+privilege boundaries, and each defense helps only at some stages. Table~\ref{tab:stages} states this as
+Emrac's design documents do, with the defense Emrac applies at each stage; Figure~\ref{fig:coverage}
+draws the same information as a coverage matrix.
 
 \begin{table}[htbp]
-\centering
-\caption{Stages of an AUR install, who runs them, and what can help}
+\centering\small
+\caption{Stages of an AUR install, who runs them, whether a sandbox can help, and Emrac's defense.}
 \label{tab:stages}
-\begin{tabularx}{\linewidth}{@{}p{3.2cm} l L L@{}}
+\begin{tabularx}{\linewidth}{@{}p{3.4cm} l p{2.6cm} L@{}}
 \toprule
-\tablehead \thead{Stage} & \thead{Runs as} & \thead{Can a sandbox help?} & \thead{Emrac's defense}\\
+\tablehead \thead{Stage} & \thead{Runs as} & \thead{Sandbox helps?} & \thead{Emrac's defense}\\
 \midrule
 Read the recipe (\code{makepkg} sources it) & user & partly & static analysis without execution; digest of what was reviewed\\
-Fetch sources, \code{prepare()} & user & yes: confine the filesystem & checksums, network allowed here only, recorded\\
-\code{build()}, \code{check()}, \code{package()} & user & \textbf{yes: the main target} & bubblewrap: no network, empty home, read-only root, cleared environment\\
-\code{.install} scriptlets, installed files & \textbf{root}, at \code{pacman -U} & \textbf{no} & audit of the scriptlet; inspection of the built package's manifest (setuid, units, hooks, binaries)\\
-First run of the installed program & user & no (it is the program) & \cmd{ghost} to try first; out of scope beyond that\\
+Fetch sources, \code{prepare()} & user & yes: confine the filesystem & checksums; network allowed here only, and reported\\
+\code{build()}, \code{check()}, \code{package()} & user & \textbf{yes: the main target} & bubblewrap: no network, empty home, read-only root, cleared environment, cgroup limits\\
+\file{.install} scriptlet, installed files & \textbf{root} & \textbf{no} & scriptlet audit; inspection of the built package (setuid, units, hooks, cron, sudoers)\\
+First run of the program & user & no & \cmd{ghost} to try first; otherwise out of scope\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\begin{keybox}[Sandboxed does not mean safe to install]
-A sandbox around the build removes the class of attack that steals secrets \emph{while compiling}.
-Nothing about the build sandbox constrains what the finished package does once installed as root.
-That last stage is covered only by review: static analysis of the scriptlet and an inspection of what
-the package will put on the system. Emrac's documentation says so in these words, and so does its
-output.
-\end{keybox}
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=19mm,y=7.2mm]
+  \def\stages{{"read recipe","fetch / prepare","build / package","install (root)","first run"}}
+  \def\layers{{"trust signals","defanged review","static audit","recipe digest","sandbox","manifest inspect","journal / record"}}
+  % matrix values: 2 = primary, 1 = partial, 0 = none
+  \foreach \r/\row in {0/{2,0,0,0,0},1/{2,0,0,0,0},2/{2,1,1,1,0},3/{2,2,2,0,0},4/{0,2,2,0,0},5/{0,0,0,2,0},6/{0,0,0,2,1}} {
+    \foreach \v [count=\c from 0] in \row {
+      \ifnum\v=2 \fill[archblue] (\c,-\r) rectangle ++(0.94,-0.86);
+      \else\ifnum\v=1 \fill[archsky!45] (\c,-\r) rectangle ++(0.94,-0.86);
+      \else \fill[softgray] (\c,-\r) rectangle ++(0.94,-0.86);\fi\fi
+    }
+    \pgfmathsetmacro{\name}{\layers[\r]}
+    \node[anchor=east,font=\sffamily\scriptsize] at (-0.08,-\r-0.43) {\name};
+  }
+  \foreach \c in {0,...,4} {
+    \pgfmathsetmacro{\st}{\stages[\c]}
+    \node[anchor=south,font=\sffamily\scriptsize,text width=17mm,align=center] at (\c+0.47,0.1) {\st};
+  }
+  \fill[archblue] (5.4,-0.2) rectangle ++(0.28,-0.3); \node[anchor=west,font=\sffamily\tiny] at (5.72,-0.35) {primary defense};
+  \fill[archsky!45] (5.4,-0.8) rectangle ++(0.28,-0.3); \node[anchor=west,font=\sffamily\tiny] at (5.72,-0.95) {partial};
+  \fill[softgray] (5.4,-1.4) rectangle ++(0.28,-0.3); \node[anchor=west,font=\sffamily\tiny] at (5.72,-1.55) {none};
+\end{tikzpicture}
+\caption{Which layer covers which stage. No layer covers the first run of an installed program; only the
+manifest inspection and the scriptlet audit cover what runs as root.}
+\label{fig:coverage}
+\end{figure}
 
-Applied to the two campaigns: in the June 2026 attack the payload ran during the build, fetched by
+\begin{insight}[A sandboxed build is not a safe package]
+A sandbox around the build removes the class of attack that steals secrets \emph{while compiling}. Nothing
+about it constrains what the finished package does once installed as root. That stage is covered only by
+review: the scriptlet audit and the inspection of what the package will put on the system.
+Emrac's documentation and its output say so in these words.
+\end{insight}
+
+\paragraph{The two campaigns, by stage} In the June 2026 attack the payload ran during the build, fetched by
 \code{npm} inside \code{build()}. In Emrac's sandbox the network is off in \code{build()} by default, so
 the fetch fails and the build fails; and \file{\textasciitilde} is an empty tmpfs, so there are no
-credentials to read even if code runs. The audit alone would have rated the \code{npm install} line
-only a warning (\code{network-in-build}), which is why the layers must be evaluated together
-(Chapter~\ref{ch:evaluation}). In the July 2025 attack the script was fetched and run from the
-PKGBUILD; that pattern (\code{download-then-run}, \code{remote-exec}) is rated high or critical by the
-audit, and the look-alike names are flagged by the trust signals.
+credentials to read even if code runs. The audit alone rates an \code{npm install} line only a warning
+(\code{network-in-build}); the layers must be considered together. In the July 2025 attack the script was
+fetched and run from the PKGBUILD; that pattern (\code{remote-exec}, \code{download-then-run}) is rated
+high by the audit, and the look-alike names are flagged by the trust signals.
 
 \section{Design principles}
+\label{sec:principles}
 
-The following principles recur through the code and documentation, and explain most decisions.
+The following principles recur through the code and documentation and explain most decisions.
 
-\subsection{Orchestrate, do not reimplement}
+\paragraph{Orchestrate, do not reimplement} Emrac reads through \code{libalpm} via the \code{alpm} Rust
+crate, changes the system through the \code{pacman} binary, builds with \code{makepkg} and isolates with
+\code{bwrap}. It does not resolve dependencies or extract packages on its own. Its behaviour stays
+identical to \code{pacman}'s where it matters, and Arch's own fixes reach Emrac users unchanged.
 
-Emrac reads through \code{libalpm} (via the \code{alpm} Rust crate) and changes the system through the
-\code{pacman} binary. It builds with \code{makepkg} and isolates with \code{bwrap}. It does not resolve
-dependencies on its own or extract packages itself. This keeps Emrac's behaviour identical to
-\code{pacman}'s where it matters and means that Arch's own fixes reach Emrac users unchanged. Moving
-mutations to \code{libalpm} directly, with a root helper executing only a validated plan, is recorded
-as a far-future idea, not a plan.
+\paragraph{Invariants, not warnings} ``Safety rules are system invariants, not warnings: each one is a
+property the code keeps and a test that shows it under failure.'' Emrac keeps a register of invariants with
+their status and the test that demonstrates each (Section~\ref{sec:invariants}); it promises only what the
+implementation enforces and, for everything else, detects and gives a recovery path.
 
-\subsection{Invariants, not warnings}
+\paragraph{Determinism and no scripting} On 19 October 2026 the project decided that Emrac has no scripting
+engine: no embedded interpreter, no scripting layer for hooks or workflows. Everything is declarative files
+and fixed rules, because a scripting layer would be a new place to run untrusted code. The recommendation
+engine and the audit are likewise fixed rules with named inputs---``no learning and no hidden weight''.
 
-``Safety rules are system invariants, not warnings: each one is a property the code keeps and a test
-that shows it under failure.'' Emrac keeps a register of invariants with their status (kept, partly,
-gap) and the test that demonstrates each (Section~\ref{sec:invariants}). The register promises only what
-the implementation enforces; for everything else it detects and gives a recovery path.
+\paragraph{Say what is known, and what is not} Output separates \emph{planned} from \emph{done},
+\emph{detected} from \emph{prevented}, and \emph{unknown} from \emph{none}. A hook that cannot be checked is
+listed as \code{unchecked}; an unreadable state file is an error, never an empty list; a feed that cannot be
+read is a warning, never silence. ``Static reading only---it can miss things and can flag legitimate
+code'' is printed under every audit.
 
-\subsection{Determinism; no scripting}
+\paragraph{Consent cannot be skipped by accident} \code{--yes} answers \code{pacman}'s questions with their
+defaults; it never answers Emrac's own gates---critical Arch news, a high audit finding or trust signal, a
+failed pre-flight check. Those need flags that name what is accepted (\code{--ack-news},
+\code{--accept-risks}, \code{--allow-partial}). A non-interactive run with no safe default fails rather
+than guesses; conveniences such as ``did you mean'' choose names and never approve anything
+(Chapter~\ref{sec:usability}).
 
-On 19 October 2026 the project decided that Emrac has \textbf{no scripting engine}: no embedded
-interpreter, no Lua, no WebAssembly used for logic, no ``restricted scripting layer'' for hooks or
-workflows. Everything is declarative files and fixed rules. A scripting layer would be a new place to
-run untrusted code as the user or as root. Planned plugins are compiled WebAssembly modules with
-enforcement in the host (deny-by-default host calls, declared capabilities, resource limits, logging),
-never scripts. Likewise the recommendation engine and the audit are fixed rules with named inputs:
-``no learning and no hidden weight''.
+\paragraph{Outside text is shown, not obeyed} Text Emrac did not write---a PKGBUILD, a diff, an AUR field,
+a hook command---is \emph{defanged} where it enters, in every view and in \code{--json}
+(Section~\ref{sec:defang}).
 
-\subsection{Say what is known, and what is not}
-
-Emrac's output separates \emph{planned} from \emph{done}, \emph{detected} from \emph{prevented}, and
-\emph{unknown} from \emph{none}. A hook that cannot be checked is listed as \code{unchecked}, not
-omitted; an unreadable state file is an error, never an empty list; a feed that cannot be read is a
-warning, never silence. The phrase ``static reading only --- it can miss things and can flag
-legitimate code'' is printed under every audit.
-
-\subsection{Consent that cannot be skipped by accident}
-
-\code{--yes} answers \code{pacman}'s questions with their defaults; it never answers Emrac's own gates:
-critical Arch news, a blocking audit finding, a failed pre-flight check. Those require explicit flags
-(\code{--ack-news}, \code{--accept-risks}, \code{--allow-partial}) that name what is being accepted.
-A non-interactive run with no safe default fails rather than guesses.
-
-\subsection{Outside text is shown, not obeyed}
-
-Text Emrac did not write, a PKGBUILD, a diff, an AUR field, a hook command, a package description, is
-\emph{defanged} where it enters Emrac: control and bidirectional characters are shown as visible
-escapes, in every view and in \code{--json}. A reviewer sees what is there and cannot be shown
-something else (Section~\ref{sec:defang}).
-
-\subsection{Atomic, recoverable state}
-
-Every JSON state file is written to a temporary file, flushed with \code{fsync} and renamed over the
-old one. Before a transaction Emrac writes a journal; after it, a record. A run that is cut off is found
-by the next one.
+\paragraph{Atomic, recoverable state} Every JSON state file is written to a temporary file, flushed with
+\code{fsync} and renamed over the old one. Before a transaction Emrac writes a journal; after it, a record.
+A run that is cut off is found by the next one.

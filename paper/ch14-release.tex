@@ -1,0 +1,146 @@
+\chapter{Release Integrity and Self-Management}
+\label{sec:release}
+
+A tool that guards upgrades must be at least as careful with its own. Emrac learns about its releases from a
+signed index, updates itself through \code{pacman} when \code{pacman} owns it, and never overwrites a file
+that a package owns.
+
+\section{The release index}
+
+One JSON file, \file{releases.json}, is published at the root of the project page. Before Emrac keeps a copy it
+checks that the schema version is known; that every field is present and well formed---tag characters,
+\code{x.y.z} versions, dates, 64 hexadecimal digits for SHA-256, a known channel; that no tag is listed twice;
+that tarballs and links are \code{https://} addresses on \code{github.com} or on the index's own host; that no
+text has control characters; and that the file is under 2\,MiB. Any failure rejects the whole index and leaves
+the existing copy alone; a new copy is written beside the old one and renamed over it only when everything has
+passed.
+
+\section{Signatures that survive a key rotation}
+
+Since 14 December 2026 the public half of the project's release key is built into Emrac, releases are always
+signed, and both the index and the \cmd{confevolve} rules feed carry detached signatures. A file may carry
+several signatures---a key rotation signs with the old key and the new one---and some may be by keys the
+verifying keyring has not got. Before r4-u5 the check stopped at the first signature it could not read, so a
+build that knew only the old key refused a file that its own key had signed. The check now judges every
+signature from \code{gpg}'s machine-readable status output:
+
+\begin{rustcode}[crates/emrac-core/src/self_meta.rs, parse_gpg_status (condensed)]
+/// Every signature is looked at: it is accepted when the wanted key has a good one among
+/// them, whatever the others say; otherwise the first problem found is the answer.
+pub fn parse_gpg_status(status: &str, wanted: &str) -> Result<String, String> {
+    let wanted = wanted.to_ascii_uppercase();
+    let (mut good, mut first_problem) = (false, None::<String>);
+    for line in status.lines() {
+        let Some(rest) = line.strip_prefix("[GNUPG:] ") else { continue };
+        let mut f = rest.split_whitespace();
+        match f.next() {
+            Some("NEWSIG") => good = false,
+            Some("GOODSIG") => good = true,
+            Some("BADSIG") => { good = false; first_problem.get_or_insert(
+                "the signature does not match the index".into()); }
+            Some("ERRSIG") => { good = false; first_problem.get_or_insert(
+                "gpg could not check the signature (is the key in your keyring?)".into()); }
+            Some("EXPKEYSIG" | "REVKEYSIG" | "EXPSIG") => { good = false; first_problem
+                .get_or_insert("the signing key is expired or revoked".into()); }
+            Some("VALIDSIG") => {
+                let fields: Vec<&str> = f.collect();
+                let (signing, primary) = (fields.first().copied().unwrap_or(""),
+                                          fields.get(9).copied().unwrap_or(""));
+                let ours = signing.eq_ignore_ascii_case(&wanted)
+                        || primary.eq_ignore_ascii_case(&wanted);
+                if ours && good { return Ok(primary_or(primary, signing)); }
+                // otherwise: "signed by X, not by the key you trust"; keep looking
+                good = false;
+            }
+            _ => {}
+        }
+    }
+    Err(first_problem.unwrap_or_else(|| "no valid signature was reported".into()))
+}
+\end{rustcode}
+
+The rule is asymmetric on purpose: a bad signature by the trusted key is still refused, and another key's
+good signature does not rescue it. This was tested with real keys: a file signed by two keys is accepted by a
+build that knows only the old key and by one that knows only the new; a file signed only by the new key is
+refused by a build that trusts the old; and a changed file is refused whichever key is trusted. Each check
+runs \code{gpg} in a temporary directory of its own, so two checks at once cannot share it.
+
+\section{Rolling builds}
+\label{sec:rolling}
+
+Releases (\code{r}) are the stable cycle. Every update (\code{u}) that lands on the main branch is also a
+signed build users can follow with \code{self.channel = rolling} (Figure~\ref{fig:rolling}). When CI has passed
+and the change log has a newer slice, a workflow builds the source tarball at that commit (version
+\code{0.K.N}: newer than release $K$ and older than the next), keeps the newest ten, adds a \code{rolling}
+entry to the index, signs the index and the rules feed, and commits it as the bot. The tarball contains no
+pictures, documentation or research notes---about 0.9\,MiB---and is byte-identical for the same commit. The
+\code{stable} and \code{prerelease} channels ignore these builds.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=3mm and 3.2mm]
+  \node[box,text width=20mm] (push) {push to main\\[-1pt]{\tiny slice uN}};
+  \node[boxok,right=of push,text width=20mm] (ci) {CI passes\\[-1pt]{\tiny fmt, clippy, tests}};
+  \node[box,right=of ci,text width=20mm] (tar) {tarball\\[-1pt]{\tiny 0.K.N, deterministic}};
+  \node[boxhot,right=of tar,text width=20mm] (sign) {sign\\[-1pt]{\tiny\normalfont index + rules feed}};
+  \node[box,right=of sign,text width=20mm] (idx) {\file{releases.json}\\[-1pt]{\tiny channel: rolling}};
+  \node[boxvio,below=6mm of idx,text width=20mm] (cl) {client\\[-1pt]{\tiny channel = rolling}};
+  \node[boxext,below=6mm of push,text width=20mm] (tag) {tag rK\\[-1pt]{\tiny prepare, review}};
+  \node[boxwarn,right=of tag,text width=20mm] (appr) {\textbf{approval}\\[-1pt]{\tiny a person, in CI}};
+  \node[box,right=of appr,text width=20mm] (pub) {publish\\[-1pt]{\tiny channel: stable}};
+  \draw[arr] (push)--(ci); \draw[arr] (ci)--(tar); \draw[arr] (tar)--(sign); \draw[arr] (sign)--(idx); \draw[arr] (idx)--(cl);
+  \draw[arr] (tag)--(appr); \draw[arr] (appr)--(pub); \draw[arr] (pub.east) -| ([xshift=4mm]sign.south) ;
+  \node[lbl,above=0.5mm of push] {rolling (automatic)};
+  \node[lbl,below=0.5mm of tag] {release (approved)};
+\end{tikzpicture}
+\caption{Two paths into the signed index: rolling builds come out of CI with no person approving them;
+releases pass a human approval step.}
+\label{fig:rolling}
+\end{figure}
+
+\begin{insight}[What a rolling signature means]
+A rolling signature shows that the build came out of the repository's pipeline after CI passed on the main
+branch. No person approves it, which is why \code{rolling} is opt-in and why a single repository variable
+(\code{ROLLING\_PAUSED}) stops the builds. A release---prepared, tagged, reviewed and approved by a required
+reviewer in the CI environment---is still how a new \code{r} is made.
+\end{insight}
+
+\section{Who owns the binary decides the method}
+
+\begin{table}[htbp]
+\centering\small
+\caption{How \cmd{self upgrade} replaces Emrac.}
+\label{tab:selfupgrade}
+\zebra
+\begin{tabularx}{\linewidth}{@{}p{4.4cm} L@{}}
+\toprule
+\tablehead \thead{Who owns the \code{emrac} binary} & \thead{Method}\\
+\midrule
+the \code{emrac} package & build a package from the release with \code{makepkg}; install it with \code{sudo pacman -U}\\
+nobody, folder writable (\code{cargo install}, \file{\textasciitilde/.local/bin}) & build in a cache folder, run the new binary, copy it beside the old, keep the old in \file{self/previous/}, rename over it atomically\\
+anything else (another package's file, a link, an unwritable folder) & refused, with what to do instead; Emrac never asks for root to replace a file\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The packaged path takes a lock and writes a journal phase by phase; backs up the configuration and data;
+downloads the tarball and checks its SHA-256 against the index; checks that the top folder is
+\code{emrac-<tag>} and that its \file{Cargo.toml} declares the promised version; builds from the same recipe
+that \file{install.sh} and the AUR package use (a test keeps the three equal); installs it; and checks that the
+new binary reports the new version and that \cmd{self check} passes. A failure before the install changes
+nothing; in the in-place path, a new file that does not report the target version is put back automatically.
+\cmd{self downgrade} reverses either. \cmd{self check} and \cmd{self diagnose} examine the binary and its owner,
+required tools (\code{pacman}, \code{git}, \code{sudo}, \code{bsdtar}, \code{fakeroot}, \code{bwrap}), optional
+ones (\code{gpg}, \code{audit}), the state files, and what a self-upgrade would need.
+
+\section{Release engineering}
+
+A release is prepared by \file{dev/release.sh prepare}, which refuses unless the tree is clean, the branch is
+main and the version and tag are well formed and new, then runs the formatter, \code{clippy} with warnings
+denied, the tests and the test-list check; bumps the version; writes the notes; and creates an annotated tag. On
+a pushed tag the pipeline re-checks everything in an Arch container, writes a review of what changed into the
+run summary (state schemas, the installer, the build recipe, workflows, licence, new crates, added
+\code{unsafe}), waits for a required reviewer's approval, and only then publishes the index entry, the news
+item and the GitHub release. Continuous integration runs the tests, \code{clippy -D warnings} and
+\code{cargo fmt --check} in an Arch container as an ordinary user on every change, and since r4-u3 also under
+a pseudo-terminal, after a test that measured help-page width failed only when standard output was a terminal.

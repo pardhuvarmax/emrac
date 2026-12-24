@@ -1,0 +1,295 @@
+\chapter{Planning a Transaction}
+\label{sec:planning}
+
+The first pillar is the \emph{plan}: what a transaction will do, shown before it is done, in enough
+detail that the user can make a real decision, and bound to what then runs. Figure~\ref{fig:txflow} shows
+the life of a transaction.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=3mm and 3.4mm]
+  \node[box,text width=21mm] (req) {request\\[-1pt]{\tiny install, remove, upgrade}};
+  \node[box,right=of req,text width=21mm] (sync) {fresh sync\\[-1pt]{\tiny private databases}};
+  \node[box,right=of sync,text width=21mm] (sim) {simulate\\[-1pt]{\tiny libalpm prepare}};
+  \node[boxhot,right=of sim,text width=21mm] (plan) {PLAN\\[-1pt]{\tiny\normalfont packages, removals, digest}};
+  \node[boxwarn,below=7mm of plan,text width=21mm] (pre) {preview\\[-1pt]{\tiny hooks, configs, risk, news}};
+  \node[boxwarn,left=of pre,text width=21mm] (pf) {pre-flight\\[-1pt]{\tiny space, kernel, partial}};
+  \node[box,left=of pf,text width=21mm] (ask) {ask\\[-1pt]{\tiny y/N and named gates}};
+  \node[boxhot,fill=archdeep,left=of ask,text width=21mm] (re) {re-plan\\[-1pt]{\tiny\normalfont compare digest + db state}};
+  \node[boxvio,below=7mm of re,text width=21mm] (jr) {journal\\[-1pt]{\tiny lock, write entry}};
+  \node[box,right=of jr,text width=21mm] (pac) {pacman\\[-1pt]{\tiny the exact plan}};
+  \node[boxvio,right=of pac,text width=21mm] (rec) {record\\[-1pt]{\tiny history, ledger}};
+  \node[boxok,right=of rec,text width=21mm] (rep) {report\\[-1pt]{\tiny reconcile, restarts}};
+  \draw[arr] (req)--(sync); \draw[arr] (sync)--(sim); \draw[arr] (sim)--(plan);
+  \draw[arr] (plan)--(pre); \draw[arr] (pre)--(pf); \draw[arr] (pf)--(ask); \draw[arr] (ask)--(re);
+  \draw[arr] (re)--(jr); \draw[arr] (jr)--(pac); \draw[arr] (pac)--(rec); \draw[arr] (rec)--(rep);
+  \draw[arrr,dashed] (re.north) |- ++(0,3.5mm) -| node[pos=0.25,above,lbl,text=badred] {digest or database changed: refuse} (ask.north);
+\end{tikzpicture}
+\caption{The life of a transaction. Blue: deciding what to do; amber: what the user is shown; violet: what
+is written down; green: what is checked afterwards.}
+\label{fig:txflow}
+\end{figure}
+
+\section{Fresh databases and simulation}
+
+A plan is only useful if it matches what \code{pacman} will actually do, which depends on what the mirrors
+serve now. Emrac therefore syncs a \emph{private} copy of the repository databases (\code{FreshDb}) rather
+than the system's own: syncing the system's databases and then not upgrading is precisely the
+partial-upgrade hazard. A plan made offline from an old list is labelled stale.
+
+\code{libalpm} can prepare a transaction without committing it. Emrac uses this simulation to list exactly
+the dependencies pulled in, the packages removed on the side (conflicts and replacements) and the provider
+choices \code{pacman} would make, rather than predicting them with a resolver of its own.
+
+\section{The plan digest}
+\label{sec:digest}
+
+\begin{definition}[Plan digest]
+Let a plan $P$ have action $a$, packages $\{(n_i,v_i,r_i,p_i)\}$ (name, version, repository, previous
+version, empty if none), removals $\{(n_j,v_j)\}$ and provider choices $\{(d_k,\Pi_k)\}$. Form the lines
+\texttt{P\textbackslash t$n_i$\textbackslash t$v_i$\textbackslash t$r_i$\textbackslash t$p_i$},
+\texttt{R\textbackslash t$n_j$\textbackslash t$v_j$} and
+\texttt{C\textbackslash t$d_k$\textbackslash t$\mathrm{join}(\Pi_k,\texttt{,})$}, sort them bytewise as a
+multiset $S$, and define
+\[
+  \operatorname{digest}(P) \;=\; \operatorname{SHA\text{-}256}\bigl(\texttt{"emrac-plan-v1\textbackslash t"}
+  \,\Vert\, a \,\Vert\, \texttt{"\textbackslash n"} \,\Vert\, \mathop{\textstyle\big\Vert}_{s\in S} \bigl(s \,\Vert\, \texttt{"\textbackslash n"}\bigr)\bigr).
+\]
+The \emph{plan id} shown to the user is the first twelve hexadecimal digits.
+\end{definition}
+
+Sizes are excluded because they are derived, and order is excluded because a plan is a set. Two plans with
+the same digest therefore do the same thing, however they were produced. The implementation is a direct
+transcription:
+
+\begin{rustcode}[crates/emrac-core/src/plan.rs, Plan::digest]
+pub fn digest(&self) -> String {
+    let mut lines: Vec<String> = Vec::new();
+    for p in &self.packages {
+        lines.push(format!("P\t{}\t{}\t{}\t{}", p.name, p.version, p.repo,
+            p.previous_version.as_deref().unwrap_or("")));
+    }
+    for r in &self.removals { lines.push(format!("R\t{}\t{}", r.name, r.version)); }
+    for c in &self.provider_choices {
+        lines.push(format!("C\t{}\t{}", c.dependency, c.providers.join(",")));
+    }
+    lines.sort();
+    let mut text = format!("emrac-plan-v1\t{:?}\n", self.action);
+    for l in lines { text.push_str(&l); text.push('\n'); }
+    hex(Sha256::digest(text.as_bytes()))
+}
+\end{rustcode}
+
+\section{Binding what was approved to what runs}
+
+Two mechanisms bind approval to the commit. \code{--expect-plan <id>} pins a run to one plan: if the plan
+made now does not start with that id, Emrac refuses and changes nothing. A user can therefore review a plan
+with \code{--dry-run}, think, and later run exactly that plan, and an administrator can approve a plan id
+for a script. The second mechanism, \code{verify\_before\_commit} (Algorithm~\ref{alg:recheck}), protects
+an interactive run from a mirror that moved while the user was reading.
+
+\begin{algorithm}[htbp]
+\caption{Re-checking a plan before commit (\file{emrac-cli/src/commands/plan\_check.rs})}
+\label{alg:recheck}
+\begin{algorithmic}[1]
+\Require plan $P$ shown at time $t_0$; database fingerprint $f_0$ taken with it; \textsc{Recheck\_After} $=30$\,s
+\Function{VerifyBeforeCommit}{$P$, $t_0$, $f_0$}
+  \If{$\mathrm{now}-t_0 \le$ \textsc{Recheck\_After}} \Return \textsc{Ok} \AlgComment{a quick yes goes straight on}
+  \EndIf
+  \State $Q \gets$ plan the same request again from a new \code{Sources}
+  \State $f \gets$ fingerprint of \code{pacman}'s database state
+  \If{$\operatorname{digest}(Q) \neq \operatorname{digest}(P)$ \textbf{or} $f \neq f_0$}
+     \State \Return \textsc{Refuse}(``the plan changed while it was on screen'')
+  \EndIf
+  \State \Return \textsc{Ok}
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+The 30-second threshold is a recorded trade-off: a \code{--yes} run goes straight through, and the
+stricter reading---always re-plan immediately before the commit---is listed as open in the code audit
+(A-6, Section~\ref{sec:invariants}). An end-to-end check makes a repository change during a 36-second wait
+and confirms the refusal (Table~\ref{tab:e2esuites}).
+
+\shot[0.98]{install.png}{The plan for \cmd{install ripgrep} (real output): one package, download and disk
+cost against free space, the plan id with its \code{--expect-plan} hint, a time estimate with its own track
+record, the security-tracker check and the pre-flight summary.}
+
+\section{Pre-flight checks}
+\label{sec:preflight}
+
+Before anything changes, read-only checks run; a failed pre-flight does not modify installed package state
+(invariant~1). Each check reports \emph{ok}, \emph{note}, \emph{warning} or \emph{problem}; a problem stops the
+transaction unless the user passes the flag that names it, and \code{safety.preflight} chooses between
+\code{block}, \code{warn} and \code{off}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Pre-flight checks and what each guards against.}
+\label{tab:preflight}
+\zebra
+\begin{tabularx}{\linewidth}{@{}>{\leavevmode\ttfamily\color{archdeep}\footnotesize}p{3.5cm} L@{}}
+\toprule
+\tablehead \thead{Check} & \thead{Guards against}\\
+\midrule
+partial-upgrade & installing while other upgrades wait, leaving an unsupported mix; \code{--allow-partial} overrides; \code{safety.partial\_upgrade} = refuse | warn | off\\
+signature-policy & a \code{SigLevel} weakened to \code{TrustAll}, \code{Optional} or \code{Never}: a warning interactively, a problem that stops an unattended \code{--yes} run\\
+space, space-boot & too little room on \code{/} for download and unpacked size, or on \code{/boot} or the EFI partition for a kernel image\\
+network & mirrors that do not answer\\
+power & running on battery during a long upgrade or build\\
+kernel-fallback & removing or replacing the only installed kernel\\
+kernel-bootloader, kernel-initramfs & a bootloader entry that does not name the kernel image; an initramfs that will not be regenerated\\
+pacman lock & \code{pacman} running, or a stale \file{db.lck}\\
+older version & installing a version older than the installed one without asking for a downgrade\\
+stale repository & a database more than a day older than the newest seen (a mirror serving old or rolled-back data)\\
+known vulnerabilities & a version with open High or Critical entries in the Arch Security Tracker (\code{safety.vulnerabilities})\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Effects beyond the packages}
+
+Two previews show effects that \code{pacman} reports only when they happen. They are shown under the plan
+but deliberately \emph{not} included in the digest, because they depend on the system, not on what the
+plan does.
+
+\subsection{Hook preview}
+\label{sec:hook-preview}
+
+\code{install}, \code{remove} and \code{upgrade} list the \code{libalpm} hooks the plan will trigger,
+before and after the transaction, in \code{pacman}'s order, and warn about any that would stop it:
+
+\begin{terminal}[emrac upgrade --dry-run (excerpt)]
+Hooks pacman will run (9):
+  before 10-upg-pre          Checking something first
+  after  11-glibc-ldconfig   Updating the dynamic linker cache...
+  ...
+emrac warns: hook 05-dkms-check.hook needs dkms, which is not installed: pacman will stop the transaction
+emrac notes: packages in this plan bring hooks of their own, which also run afterwards: x.hook (pkg)
+\end{terminal}
+
+The rules are \code{pacman}'s own, established by reading the binary and by probe hooks
+(Section~\ref{sec:studies-hooks}): hook directories in order, a later file of the same name replacing an
+earlier one, a symlink to \file{/dev/null} disabling a hook, byte-wise ordering by file name, and
+\code{AbortOnFail}, \code{NeedsTargets} and \code{Depends} honoured. Targets are matched as
+\code{fnmatch} with no flags, so \code{*} also matches \code{/}; targets are read in order and the
+\emph{last} match decides, with a leading \code{!} meaning ``no'':
+
+\begin{rustcode}[crates/emrac-core/src/hooks.rs, target_matches]
+/// The targets of `trigger` that match `candidate`: targets are read in order
+/// and the last one that matches decides, `!` meaning "no".
+fn target_matches(targets: &[String], candidate: &str) -> bool {
+    let mut matched = false;
+    for target in targets {
+        match target.strip_prefix('!') {
+            Some(pattern) => if glob_match(pattern, candidate) { matched = false; },
+            None => if glob_match(target, candidate) { matched = true; },
+        }
+    }
+    matched
+}
+\end{rustcode}
+
+What cannot be known is said: hooks that watch files of packages not yet downloaded are
+\code{unchecked} unless the \code{.files} databases are present; hooks a package brings with it are listed
+by name; AUR packages are \code{unchecked} until built. The end-to-end suite \file{preview.sh} places probe
+hooks beside the system's and compares the prediction, per pass and in order, with what \code{pacman}
+prints for a real install, removal and full upgrade: 22 of 22 at the last run.
+
+\subsection{Configuration-file preview}
+
+Which edited configuration files will get a \file{.pacnew} (or a \file{.pacsave} on removal) is decided by
+\code{pacman}'s three-way comparison of each \code{backup=()} file. Emrac's table of outcomes
+(Table~\ref{tab:pacnewrule}) was produced by running \code{pacman} 7.1 in a container, not read from its
+source. Because the \emph{new} sum exists only inside the new package, the answer is certain when that
+package is already in the cache and is otherwise reported as ``may get a \file{.pacnew}'', with the
+reason; Emrac never downloads in order to plan. \file{preview.sh} checks this list against the files
+\code{pacman} then leaves in 12 checks.
+
+\begin{table}[htbp]
+\centering\small
+\caption{When \code{pacman} leaves a \file{.pacnew} or \file{.pacsave} (measured with pacman 7.1).}
+\label{tab:pacnewrule}
+\zebra
+\begin{tabularx}{\linewidth}{@{}L L@{}}
+\toprule
+\tablehead \thead{Situation} & \thead{Result}\\
+\midrule
+current = original (untouched) & replaced; no \file{.pacnew}\\
+edited, new = original (upstream unchanged) & user's file kept, nothing beside it\\
+edited, new = current & nothing\\
+edited, new differs from both & user's file kept; new version as \file{.pacnew}\\
+deleted by the user & new file written\\
+listed in \code{NoUpgrade} and present & always \file{.pacnew}, even if untouched and identical\\
+new package no longer ships it, edited / untouched & kept as \file{.pacsave} / removed\\
+package removed, edited / untouched & kept as \file{.pacsave} / nothing left\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Risk, news and estimates}
+
+\paragraph{Update risk} Every upgrade plan carries a rating of \textbf{LOW}, \textbf{MEDIUM} or
+\textbf{HIGH} with its reasons. High: a new kernel, glibc, \code{pacman}, GRUB, mkinitcpio, OpenSSL or
+filesystem package step, a new major systemd, or critical news. Medium: a kernel patch release, graphics
+drivers, the toolchain, Python, Perl or Qt steps, AUR rebuilds, or more than 150 packages. High suggests a
+snapshot first.
+
+\paragraph{The Arch news gate} Arch announces manual interventions on its news feed. Unread items are shown
+under an upgrade plan and only warn, \emph{except} a critical item, which stops the upgrade until it is
+acknowledged (\cmd{news ack}) or passed once with \code{--ack-news}. ``Critical'' concerns risk, not
+whether the item names a package in this upgrade: an item announcing a breaking change or manual
+intervention, or touching the kernel and initramfs, bootloader, C library and toolchain, systemd,
+\code{pacman} and its keyring, OpenSSL, graphics drivers and firmware, or the filesystem layout. A feed
+that cannot be read is a warning, never a block.
+
+\paragraph{Time estimates} Estimates come from this machine's history: builds from what the same package
+took here, scaled for the cores available now; downloads and installs from what earlier transactions
+achieved. Each estimate carries a range, a confidence and its own track record (``within a quarter of the
+real time in 0 of the last 3''), and an estimate that cannot be made says so.
+
+\paragraph{The Package Advisor} Under a plan that is unusually large, the advisor adds plain-language
+advice---that one package is most of the installed size, or that growth is a quarter of the free space---with
+thresholds in the \code{[advisor]} section. It blocks nothing and is no part of the plan or its digest.
+
+\paragraph{pacman's own database} Before each transaction Emrac saves \file{/var/lib/pacman/local} (the
+newest three copies, without the large \file{mtree} files, about 6\,MiB) and runs \code{pacman -Dk} before
+and after. If the database was already inconsistent it says so; if the transaction left it inconsistent it
+says so and prints the command that restores the backup.
+
+\shot[0.86]{upgrade.png}{\cmd{upgrade --dry-run} (real output, list shortened): a 177-package upgrade with
+download and disk cost, plan id, estimate, a MEDIUM risk rating with reasons, and pre-flight results
+including the kernel fallback note.}
+
+\section{Making plans fast without changing them}
+\label{sec:speed}
+
+A safety layer that is slow is bypassed. Two rolling updates measured and removed the main cost of
+planning, under a constraint that output must stay \emph{byte-identical}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Plan latency before and after r4-u12 and r4-u13 (release build, offline, median; from the change log).}
+\label{tab:speed}
+\begin{tabularx}{\linewidth}{@{}l r r L@{}}
+\toprule
+\tablehead \thead{Command} & \thead{Before} & \thead{After} & \thead{Change}\\
+\midrule
+\code{install --dry-run ripgrep} & 1\,721\,ms & 290\,ms & u12: names of pending upgrades read in-process; list taken from the simulation\\
+\code{upgrade --dry-run} & 2\,063\,ms & 1\,417\,ms & u12: one \code{pacman -Su --print} instead of two\\
+\code{upgrade --dry-run} & 1\,412\,ms & 795\,ms & u13: names taken from the \code{libalpm} simulation\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+A trace of \code{install --dry-run} showed \code{pacman -S --print} (0.46\,s) and the same
+\code{pacman -Su --print} run twice (0.8\,s each) for the partial-upgrade check. The check needs only the
+names of installed packages with a newer version, which \code{AlpmBackend::pending\_upgrade\_names} now
+reads from the databases in-process, honouring \code{IgnorePkg}, \code{IgnoreGroup} and pins as
+\code{-Su} does. The upgrade plan now runs the \code{libalpm} simulation first and takes the names from
+it---the same list, in the same order, that \code{pacman} prints, since \code{pacman} prints
+\code{libalpm}'s own. A side effect was a correctness fix: the \code{libalpm} handle had not known
+\code{IgnorePkg} and \code{IgnoreGroup}, so a package held back there would have been planned for an
+upgrade the real run skips. Tests compare the new lists with \code{pacman -Su --print} name for name and
+in order on a real machine; nine commands for u12 and five for u13 gave byte-identical output against a
+build of the previous commit.

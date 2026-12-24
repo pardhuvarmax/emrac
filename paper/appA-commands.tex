@@ -1,0 +1,93 @@
+\chapter{Command Reference}
+\label{app:commands}
+
+The 73 visible commands of \code{emrac} at commit \code{fe941ac}, in the groups and with the first sentence of the doc comments of \file{crates/emrac-cli/src/cli.rs} (the same source the project website reads). Aliases are given in parentheses. Every command accepts the global flags \code{--dry-run}, \code{--yes}, \code{--offline}, \code{--json} and \code{--quiet} where they apply.
+
+\begingroup\small
+\renewcommand{\arraystretch}{1.1}
+\begin{longtable}{@{}>{\leavevmode\ttfamily\color{archdeep}\footnotesize}p{3.3cm} >{\raggedright\arraybackslash}p{12.3cm}@{}}
+\toprule\tablehead \thead{Command} & \thead{What it does}\\\midrule\endfirsthead
+\toprule\tablehead \thead{Command} & \thead{What it does (continued)}\\\midrule\endhead
+\bottomrule\endlastfoot
+\rowcolor{archpale}\multicolumn{2}{@{}l}{\headfont\footnotesize\bfseries\color{archdeep} Everyday}\\
+status & What needs your attention, in a few lines\\
+search & Search official repositories and the AUR by package name or description\\
+find {\normalfont\color{inkgray}(fz)} & Find a package as you type, in the manner of fzf\\
+oops & Say what went wrong with the last command that failed, offer the fix (a stale lock, a misspelt package) and run it again\\
+info & Show detailed metadata for a package, official repos or the AUR\\
+install & Install packages from the official repositories or the AUR, or package files on this machine, with the same plan, audit and history\\
+remove & Remove one or more installed packages\\
+purge & Remove packages and delete their config files instead of keeping modified ones as .pacsave\\
+upgrade & Upgrade installed packages, official repos and the AUR alike\\
+reinstall & Put the installed version of one or more packages back (repair)\\
+downgrade & Go back to an older version of an installed package\\
+build & Build AUR packages or a local PKGBUILD directory in the sandbox and show what the result would change, without installing anything\\
+ghost & Try packages without installing them\\
+\rowcolor{archpale}\multicolumn{2}{@{}l}{\headfont\footnotesize\bfseries\color{archdeep} Dependencies}\\
+deps {\normalfont\color{inkgray}(depends)} & Show a package's dependencies\\
+rdeps {\normalfont\color{inkgray}(required-by)} & Show which installed packages need a package\\
+why & Explain why an installed package is on this system\\
+orphans & List dependencies nothing needs any more\\
+tree & Show a package's dependencies as a tree (installed packages)\\
+graph & The dependency graph of a package, as text, Graphviz \code{dot} or JSON\\
+impact & What a change to a package would affect\\
+cycles & Find installed packages that require each other in a ring\\
+\rowcolor{archpale}\multicolumn{2}{@{}l}{\headfont\footnotesize\bfseries\color{archdeep} Source and policy}\\
+recommend & Source or binary? A recommendation from stated rules, with the reasons\\
+explain & How the recommendation for a package was reached, rule by rule, and what would change it\\
+score & A report card for a package\\
+eta & How long installing these packages (or the upgrade that is waiting) would take, and what the estimate is based on\\
+from-source {\normalfont\color{inkgray}(fs)} & The packages you build from source (\code{install --source})\\
+rebuild & Build installed AUR packages again from source (after a library, Python or Qt update broke them)\\
+pin & Hold installed packages back from \code{upgrade}\\
+unpin & Let held packages upgrade again\\
+override & Keep the mode and owner of a packaged file across upgrades\\
+divert & Keep your own version of a packaged file across upgrades\\
+policy & The local file policy (overrides and diversions)\\
+stats & What emrac has built and installed here, and how long builds took\\
+benchmark & Measure what an installed package costs to start (runs its programs with \code{--version}, after asking)\\
+\rowcolor{archpale}\multicolumn{2}{@{}l}{\headfont\footnotesize\bfseries\color{archdeep} Safety and recovery}\\
+audit & Read a PKGBUILD for risky code without running it (AUR package or path)\\
+news & The Arch Linux news\\
+vulns & Installed packages against the Arch Security Tracker\\
+verify {\normalfont\color{inkgray}(check)} & Check that installed packages' files still match pacman's record\\
+history {\normalfont\color{inkgray}(transactions)} & Show past install/remove/upgrade transactions, newest first\\
+rollback & Reverse a recorded transaction\\
+undo & Reverse the most recent transaction that can still be rolled back\\
+redo & Re-apply the most recent rollback\\
+snapshot & Save, list, show or delete named restore points of the installed package set\\
+restore & Make the installed packages match a snapshot\\
+bisect & Find the transaction that broke something\\
+ledger & Look at the ledger\\
+report & What the last upgrade left to do\\
+pacnew & Find, explain and resolve .pacnew / .pacsave files\\
+\rowcolor{archpale}\multicolumn{2}{@{}l}{\headfont\footnotesize\bfseries\color{archdeep} Diagnostics}\\
+doctor & Check this system for common problems (read-only)\\
+strays & Files under /usr and /opt that no package owns (left by \code{make install}, \code{pip} as root, a script that copied something in), grouped by what they look like they came from\\
+linkcheck & Programs nobody packaged (/usr/local, \textasciitilde{}/.local, unowned files under /opt) and the libraries they need\\
+timeline & What happened to the system, day by day\\
+perfmark & Measure emrac itself\\
+bug-report & A report to paste into an issue\\
+\rowcolor{archpale}\multicolumn{2}{@{}l}{\headfont\footnotesize\bfseries\color{archdeep} Setup and data}\\
+config & View or change persisted defaults (\textasciitilde{}/.config/emrac/config.toml)\\
+cache & See, clean, trim and purge what emrac and pacman keep on disk\\
+cc & Shortcut for \code{cache clean}\\
+cs & Shortcut for \code{cache stats}\\
+mirrors & Your mirrors, measured and ranked from a history, not a one-time test\\
+bundle & Packages on a drive for a machine without network\\
+capsule & An environment as a recipe of exact packages, rebuilt as a private root without root and entered with no network\\
+confevolve & Settings in your config files that an installed package removed or renamed\\
+export & Describe this machine in one small file\\
+import & Compare an exchange file with this machine, then apply each part you agree to (--dry-run\\
+self & Look after emrac itself\\
+completion & Print a shell completion script to stdout\\
+ui & Every element of the look in this terminal and theme\\
+\rowcolor{archpale}\multicolumn{2}{@{}l}{\headfont\footnotesize\bfseries\color{archdeep} About}\\
+man & The manual page of a command (a subcommand as a second word), or all of them\\
+docs & Where the documentation is\\
+license & The licence (GPL-3.0-or-later)\\
+credits & Who made emrac and what it is built on\\
+support & Where to get help, and what to run first\\
+feedback & Where to send an idea or a complaint\\
+\end{longtable}
+\endgroup

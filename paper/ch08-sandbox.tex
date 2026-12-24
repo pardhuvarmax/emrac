@@ -1,76 +1,112 @@
 \chapter{The Confined Build}
-\label{ch:sandbox}
+\label{sec:sandbox}
 
 The third pillar confines the stage of an AUR install that runs the most untrusted code with the most
-exposure: \code{build()}, \code{check()} and \code{package()}, which \code{makepkg} would otherwise run
-as the user, with the network and with the whole home directory readable.
+exposure: \code{build()}, \code{check()} and \code{package()}, which \code{makepkg} would otherwise run as
+the user, with the network and with the whole home directory readable.
 
 \section{Choosing the mechanism}
 
 \begin{table}[htbp]
-\centering
-\caption{Sandbox options considered in the design}
+\centering\small
+\caption{Sandbox options considered in the design.}
 \label{tab:sandbox-options}
-\small
-\begin{tabularx}{\linewidth}{@{}p{4.2cm} L@{}}
+\zebra
+\begin{tabularx}{\linewidth}{@{}p{4cm} L@{}}
 \toprule
 \tablehead \thead{Option} & \thead{Verdict}\\
 \midrule
-\textbf{bubblewrap (\code{bwrap})} & \textbf{Chosen.} Small, audited, used by Flatpak; handles the namespace, mount, \code{/proc} and \code{/dev} plumbing; works unprivileged where user namespaces are enabled\\
-Hand-rolled \code{unshare} + \code{mount} & Rejected: re-implements bwrap's problems; revisit only if bwrap cannot do something needed\\
-Landlock alone & A good \emph{additional} layer later; no network or PID isolation on its own\\
-\code{devtools} clean chroot, \code{systemd-nspawn} & Strongest dependency isolation but needs root and is heavy; a candidate for a maintainer mode, not the default\\
+\textbf{bubblewrap (\code{bwrap})} & \textbf{chosen}: small, widely audited, the basis of Flatpak; handles namespaces, mounts, \file{/proc} and \file{/dev}; unprivileged where user namespaces are enabled\\
+hand-rolled \code{unshare} + \code{mount} & rejected: re-implements bubblewrap's problems\\
+Landlock alone & a good \emph{additional} layer; no network or PID isolation by itself\\
+clean chroot (\code{devtools}), \code{systemd-nspawn} & strongest dependency isolation, but needs root and is heavy\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \section{The sandbox, argument by argument}
 
-The argument list is built by a pure function, so it can be unit-tested without running anything, and a
-separate probe runs \code{bwrap} once with the same mounts to catch hosts where user namespaces are
-disabled.
+The argument list is produced by a pure function so it can be unit-tested without running anything
+(\file{sandbox.rs}, 14 tests); a separate probe runs \code{bwrap} once with the same mounts to detect hosts
+where user namespaces are disabled.
 
-\begin{rustcode}[crates/emrac-core/src/sandbox.rs, bwrap\_args (abridged)]
-let mut a: Vec<String> = [
-    "--unshare-all",          // new user, pid, ipc, uts, cgroup and net namespaces
-    "--die-with-parent",      // the build dies with emrac
-    "--new-session",          // no TIOCSTI injection into the user's terminal
-    "--ro-bind", "/", "/",    // the whole host, read-only
-    "--dev", "/dev",
-    "--proc", "/proc",
-].map(String::from).to_vec();
-a.extend(["--tmpfs".into(), "/tmp".into(),     // private, size-capped
-          "--tmpfs".into(), "/home".into()]);  // every home directory hidden
-if spec.network { a.push("--share-net".into()); }         // only when allowed
-if !spec.home.as_os_str().is_empty() && spec.home != Path::new("/") {
-    a.extend(["--tmpfs".into(), s(&spec.home)]);          // $HOME is empty
+\begin{rustcode}[crates/emrac-core/src/sandbox.rs, bwrap_args]
+pub fn bwrap_args(spec: &SandboxSpec) -> Vec<String> {
+    let mut a: Vec<String> = [
+        "--unshare-all",          // new user, pid, ipc, uts, cgroup and net namespaces
+        "--die-with-parent",      // the build dies with emrac
+        "--new-session",          // no TIOCSTI injection into the user's terminal
+        "--ro-bind", "/", "/",    // the whole host, read-only
+        "--dev", "/dev",
+        "--proc", "/proc",
+    ].map(String::from).to_vec();
+    if let Some(bytes) = spec.tmpfs_bytes { a.extend(["--size".into(), bytes.to_string()]); }
+    a.extend(["--tmpfs".into(), "/tmp".into(),           // private, size-capped
+              "--tmpfs".into(), "/home".into()]);        // every home directory hidden
+    if spec.network { a.push("--share-net".into()); }     // only when allowed
+    if !spec.home.as_os_str().is_empty() && spec.home != Path::new("/") {
+        if let Some(bytes) = spec.tmpfs_bytes { a.extend(["--size".into(), bytes.to_string()]); }
+        a.extend(["--tmpfs".into(), s(&spec.home)]);      // $HOME is empty
+    }
+    if spec.hide_run_user { a.extend(["--tmpfs".into(), "/run/user".into()]); } // agent sockets
+    // Writable binds come after the tmpfs mounts so they show through them.
+    for dir in std::iter::once(&spec.dir).chain(&spec.extra_rw) {
+        a.extend(["--bind".into(), s(dir), s(dir)]);
+    }
+    a.extend(["--chdir".into(), s(&spec.dir), "--clearenv".into()]);
+    for (k, v) in &spec.env { a.extend(["--setenv".into(), k.clone(), v.clone()]); }
+    a
 }
-if spec.hide_run_user { a.extend(["--tmpfs".into(), "/run/user".into()]); } // agents' sockets
-// Writable binds come after the tmpfs mounts so they show through them.
-for dir in std::iter::once(&spec.dir).chain(&spec.extra_rw) {
-    a.extend(["--bind".into(), s(dir), s(dir)]);
-}
-a.extend(["--chdir".into(), s(&spec.dir), "--clearenv".into()]);
 \end{rustcode}
 
-\begin{table}[htbp]
+\begin{figure}[htbp]
 \centering
-\caption{What the build can and cannot reach}
+\begin{tikzpicture}[x=1mm,y=1mm]
+  % host layer
+  \fill[softgray,rounded corners=2pt] (0,0) rectangle (150,46);
+  \node[anchor=north west,font=\sffamily\scriptsize\bfseries,text=inkgray] at (2,45) {host filesystem};
+  \foreach \x/\t in {4/{/usr},24/{/etc},44/{/opt},64/{/var}} {\fill[paperbg,draw=rulegray,rounded corners=1pt] (\x,32) rectangle ++(17,7); \node[font=\ttfamily\tiny] at (\x+8.5,35.5) {\t};}
+  \fill[badpale,draw=badred,rounded corners=1pt] (84,32) rectangle ++(30,7); \node[font=\ttfamily\tiny] at (99,35.5) {/home/user/.ssh \ldots};
+  \fill[badpale,draw=badred,rounded corners=1pt] (117,32) rectangle ++(30,7); \node[font=\ttfamily\tiny] at (132,35.5) {/run/user/1000};
+  % sandbox layer
+  \fill[archmist,draw=archblue,line width=0.8pt,rounded corners=2pt] (0,-46) rectangle (150,-4);
+  \node[anchor=north west,font=\sffamily\scriptsize\bfseries,text=archdeep] at (2,-5) {inside the sandbox (new namespaces)};
+  \foreach \x/\t in {4/{/usr},24/{/etc},44/{/opt},64/{/var}} {\fill[paperbg,draw=archblue,rounded corners=1pt] (\x,-20) rectangle ++(17,7); \node[font=\ttfamily\tiny] at (\x+8.5,-16.5) {\t};}
+  \node[font=\sffamily\tiny,text=archdeep] at (42.5,-24) {\texttt{--ro-bind / /}: read-only};
+  \fill[okpale,draw=okgreen,rounded corners=1pt] (84,-20) rectangle ++(30,7); \node[font=\ttfamily\tiny] at (99,-16.5) {\$HOME (empty tmpfs)};
+  \fill[okpale,draw=okgreen,rounded corners=1pt] (117,-20) rectangle ++(30,7); \node[font=\ttfamily\tiny] at (132,-16.5) {/run/user (empty)};
+  \fill[amberpale,draw=amber,rounded corners=1pt] (4,-38) rectangle ++(55,8); \node[font=\ttfamily\tiny] at (31.5,-34) {build dir: --bind (writable)};
+  \fill[okpale,draw=okgreen,rounded corners=1pt] (64,-38) rectangle ++(25,8); \node[font=\ttfamily\tiny] at (76.5,-34) {/tmp (tmpfs)};
+  \fill[paperbg,draw=inkgray,rounded corners=1pt] (94,-38) rectangle ++(53,8); \node[font=\ttfamily\tiny,text width=50mm,align=center] at (120.5,-34) {net: empty namespace\\(--share-net only if allowed)};
+  % arrows
+  \foreach \x in {12.5,32.5,52.5,72.5} \draw[arrm] (\x,32) -- (\x,-13);
+  \draw[arrr] (99,32) -- (99,-13) node[pos=0.5,right,font=\sffamily\tiny,text=badred] {hidden};
+  \draw[arrr] (132,32) -- (132,-13) node[pos=0.5,right,font=\sffamily\tiny,text=badred] {hidden};
+\end{tikzpicture}
+\caption{The view of the filesystem from inside the build sandbox. The host is visible read-only; every home
+directory, the user's runtime directory and the network are replaced by empty ones; only the build
+directory is writable.}
+\label{fig:mounts}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\caption{What the build can and cannot reach.}
 \label{tab:sandbox-reach}
-\small
-\begin{tabularx}{\linewidth}{@{}l L@{}}
+\zebra
+\begin{tabularx}{\linewidth}{@{}p{3cm} L@{}}
 \toprule
 \tablehead \thead{Resource} & \thead{Inside the sandbox}\\
 \midrule
-Network & none (a new, empty network namespace) unless \code{--allow-network}\\
-Home directory & an empty tmpfs: no \code{\textasciitilde/.ssh}, no browser profiles, no tokens\\
+Network & none (an empty network namespace) unless \code{--allow-network}\\
+Home directory & an empty, size-capped tmpfs: no \file{\textasciitilde/.ssh}, no browser profiles, no tokens\\
 \file{/run/user} & hidden: no SSH agent, GPG agent or D-Bus session sockets\\
-Environment & cleared, then a whitelist: \code{HOME}, \code{USER}, \code{LOGNAME}, \code{LANG}, \code{LANGUAGE}, \code{TERM}, \code{LC\_*} and a few build variables. \code{SSH\_AUTH\_SOCK}, \code{AWS\_*} and tokens are dropped\\
-\code{PATH} & fixed to \code{/usr/local/sbin:/usr/local/bin:/usr/bin}\\
-Host filesystem & read-only, including the installed packages (so \code{makedepends} must already be installed)\\
-Writable & only the build directory (and the cache directory where configured)\\
+Environment & cleared, then \code{PATH}, \code{SHELL}, \code{FAKEROOTDONTTRYCHOWN} set and a whitelist passed: \code{HOME}, \code{USER}, \code{LOGNAME}, \code{LANG}, \code{LANGUAGE}, \code{TERM}, \code{TZ}, \code{LC\_*}, \code{MAKEFLAGS}, \code{SOURCE\_DATE\_EPOCH}, \code{PKGDEST}, \code{SRCDEST}, \code{SRCPKGDEST}, \code{BUILDDIR}, \code{LOGDEST}, \code{PACKAGER}. \code{SSH\_AUTH\_SOCK}, \code{AWS\_*} and tokens are dropped\\
+\code{PATH} & fixed to \file{/usr/local/sbin:/usr/local/bin:/usr/bin}\\
+Host filesystem & read-only, including installed packages (so \code{makedepends} must be installed first)\\
+Writable & only the build directory and configured extra directories\\
 Processes & a new PID namespace; the build cannot see or signal the user's processes\\
-Terminal & a new session, so the build cannot push characters into the user's terminal\\
+Terminal & a new session: no pushing characters into the user's terminal\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -78,71 +114,76 @@ Terminal & a new session, so the build cannot push characters into the user's te
 \section{Phases and the network}
 \label{sec:phases}
 
-\code{makepkg} separates fetching and verifying sources from building. The design uses that split:
-(1) fetch and verify checksums and PGP signatures with the network; (2) \code{prepare()}; (3)
-\code{build()}, \code{check()} and \code{package()} \textbf{without the network}.
-
-A blanket ban would break many real packages: Go, Rust, npm and pip builds often fetch dependencies in
-\code{prepare()} or even \code{build()}. The design therefore allows the network in steps 1 and 2 (with
-the filesystem still confined) and denies it in step 3, with a per-package override,
-\code{--allow-network}, that the audit reports as a finding. When a sandboxed build fails and its output
-looks like a network failure, Emrac says so and names the override rather than leaving the user to
-guess:
+\code{makepkg} separates fetching and verifying sources from building. The design uses that split: (1)
+fetch and verify checksums and PGP signatures; (2) \code{prepare()}; (3) \code{build()}, \code{check()} and
+\code{package()} \textbf{without the network}. A blanket ban would break many real packages, since Go, Rust,
+npm and pip builds often fetch dependencies in \code{prepare()} or even \code{build()}. The network is
+therefore allowed in steps 1 and 2, with the filesystem still confined, and denied in step 3, with a
+per-package override, \code{--allow-network}, that the audit reports. When a sandboxed build fails in a way
+that looks like a blocked download, Emrac says so and names the override:
 
 \begin{terminal}[a build that needed the network]
 emrac says: build failed in build(). The build tried to use the network, which the sandbox blocks;
 if it needs to download dependencies, run again with `--allow-network`
 \end{terminal}
 
-\begin{keybox}[Why the network rule matters for the 2026 campaign]
-In the adoption campaign the credential stealer arrived as an npm dependency fetched during the build.
-With the network off in \code{build()}, that fetch fails and the build fails. With the network allowed,
-the payload can run, but \code{\$HOME} is still an empty tmpfs and \file{/run/user} is hidden, so the
-SSH keys, browser cookies and agent sockets it was written to steal are not there. What it can still
-reach is the build directory and whatever is world-readable on the host.
-\end{keybox}
+\begin{insight}[The network rule against the 2026 campaign]
+The credential stealer arrived as an npm dependency fetched during the build. With the network off in
+\code{build()} the fetch fails and the build fails. With the network allowed the payload can run, but
+\code{\$HOME} is still an empty tmpfs and \file{/run/user} is hidden, so the keys, cookies and agent sockets
+it was written to steal are not there; what it can reach is the build directory and what is world-readable
+on the host. Experiment E4 (Section~\ref{sec:e4}) measures exactly this.
+\end{insight}
 
 \section{Resource limits}
 
-A build runs in a transient \code{systemd} scope with limits from the \code{[build]} section: memory as
-a percentage of RAM with swap disallowed, a maximum number of tasks, a timeout, and a size cap for the
-sandbox's \file{/tmp} and home. \code{OOMPolicy=continue} is set so that only the offending process is
-killed, the build fails normally, and the scope's counters (\code{memory.events}, \code{pids.events})
-let Emrac explain the failure: ``It hit its memory limit (75\% of RAM, the default) and was killed; raise
-\code{build.memory\_percent}''. Where cgroups cannot be used (cgroup v1, some containers) the limits are
+A build runs in a transient \code{systemd} user scope with limits from the \code{[build]} section. The
+scope arguments are, again, a pure function:
+
+\begin{rustcode}[crates/emrac-core/src/sandbox.rs, scope_args (abridged)]
+if limits.memory_percent > 0 {
+    let max = mem_total / 100 * u64::from(limits.memory_percent);
+    props.push(format!("MemoryMax={max}"));
+    props.push("MemorySwapMax=0".into());
+    // By default systemd answers the first OOM kill by terminating the whole
+    // scope, leaving nothing to report. Only the offender should die.
+    props.push("OOMPolicy=continue".into());
+}
+if limits.max_tasks > 0 { props.push(format!("TasksMax={}", limits.max_tasks)); }
+let mut a: Vec<String> = ["--user", "--scope", "--quiet"].map(String::from).to_vec();
+a.push(format!("--unit={unit}"));
+\end{rustcode}
+
+The defaults are a timeout of 120 minutes, 75\% of RAM with swap disallowed, 4\,096 tasks, and an 8\,GiB
+cap on the sandbox's \file{/tmp} and home. After a failure the scope's \code{memory.events} and
+\code{pids.events} counters let Emrac explain it (``it hit its memory limit and was killed; raise
+\code{build.memory\_percent}''). Where cgroups cannot be used (cgroup v1, some containers) the limits are
 reported as not applied.
 
 \section{Availability and consent}
 
-\code{bwrap} is detected at run time. If it is missing, or user namespaces are disabled, Emrac says so
-and requires explicit consent, \code{--no-sandbox}, to build without it. It never silently falls back.
-The unsandboxed path has no recipe-digest check after the build starts, and the documentation says that
-such builds ``then run with your full access''.
+\code{bwrap} is detected at run time. If it is missing, or user namespaces are disabled, Emrac says so and
+requires explicit consent, \code{--no-sandbox}, to build without it; it never silently falls back. Since
+r4-u6 the overlay-based features explain, before anything is downloaded, why they cannot run---for example
+that the overlay module is missing for the running kernel after a kernel update, or that unprivileged user
+namespaces are switched off.
 
 \section{Known gaps}
 
-The safety register lists these as open:
-
 \begin{itemize}
-\item The sandbox is bubblewrap over the host's installed packages, not a clean chroot: the build sees
-  the host's library versions. For a rebuild after \code{-Syu} that is the intended target, but it is
-  not a clean room.
-\item The hash of the built artifact and of the source archives is not yet stored (provenance).
-\item Escape attempts (writes outside the build tree, \code{/proc} tricks, symlinks in \code{\$srcdir} and
-  \code{\$pkgdir}) are listed in the test campaign as \emph{not yet covered} by dedicated tests.
-\item Landlock as a second layer, and an overlay root in which build dependencies are installed into a
-  throwaway layer, are deferred.
+\item The sandbox is bubblewrap over the host's installed packages, not a clean chroot: the build sees the
+  host's library versions. For a rebuild after a system upgrade this is the intended target, but it is not
+  a clean room.
+\item The hashes of the built artifact and of the source archives are not yet stored (provenance).
+\item Escape attempts (writes outside the build tree through \file{/proc} tricks or symlinks in
+  \code{\$srcdir} and \code{\$pkgdir}) are listed by the project's test campaign as not yet covered by
+  dedicated tests.
 \end{itemize}
 
 \section{The same sandbox elsewhere}
 
-The sandbox builder is reused by three later features, each with its own spec:
-
-\begin{description}[leftmargin=2.5cm,style=sameline,font=\ttfamily\color{archbluelight}]
-\item[ghost] an overlay over \file{/usr}, \file{/etc} and \file{/opt} in which a package and its missing
-  dependencies appear installed, to try it without installing it (Section~\ref{sec:ghost});
-\item[capsule] a private root rebuilt from a recipe of exact package versions, entered with no network,
-  no home and a read-only view of the current directory;
-\item[confevolve] programs' own configuration checks (\code{sshd -t}, \code{nginx -t}, \ldots) run
-  read-only with no network.
-\end{description}
+The sandbox builder is reused by three other features, each with its own specification:
+\cmd{ghost} lays a package over \file{/usr}, \file{/etc} and \file{/opt} with an overlay to try it without
+installing it; \cmd{capsule} rebuilds an environment from exact package versions as a private root entered
+with no network and no home; and \cmd{confevolve} runs programs' own configuration checks
+(\code{sshd -t}, \code{nginx -t}, \ldots) read-only with no network (Chapter~\ref{sec:hygiene}).

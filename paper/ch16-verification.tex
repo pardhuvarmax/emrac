@@ -1,0 +1,178 @@
+\chapter{Verification}
+\label{sec:verification}
+
+A safety tool is only as good as the evidence that its safety properties hold under failure. Emrac's
+verification has four parts: unit tests, end-to-end tests against a real \code{pacman}, compile-time fault
+injection, and a register of invariants that ties each guarantee to a test.
+
+\section{Unit tests}
+
+At commit \code{fe941ac} the workspace has \textbf{1\,089} unit and integration tests (\code{\#[test]}): 957 in
+the core, 84 in the CLI's modules and 48 CLI integration tests; the list is generated into
+\file{docs/tests/emrac-tests.rst} and checked by CI. Pure logic is kept free of I/O so that it can be tested
+directly---the plan digest, rollback planning with installed versions passed in, the \code{bwrap} and
+\code{systemd-run} argument lists, the analyser, the hook-trigger matcher, the \file{.pacnew}
+classification and the recommendation rules. Figure~\ref{fig:tests} shows where the tests are concentrated:
+the largest groups sit in the modules that carry the safety claims.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[xbar,width=0.8\linewidth,height=76mm,bar width=5.2pt,
+  xmin=0,xmax=54,xlabel={\sffamily\scriptsize \#[test] functions},
+  symbolic y coords={verify,ghost,hooks,self\_meta,self\_upgrade,manifest,security\_tracker,policy,benchmark,config,confevolve,score,history,recommend,doctor,rollback,style,audit,cli tests},
+  ytick=data,yticklabel style={font=\ttfamily\scriptsize},xticklabel style={font=\sffamily\tiny},
+  nodes near coords,nodes near coords style={font=\sffamily\tiny,color=inkgray},
+  axis lines*=left,xmajorgrids,grid style={rulegray!60},enlarge y limits=0.04]
+\addplot[fill=archblue,draw=archdeep] coordinates {(14,verify) (15,ghost) (15,hooks) (15,self\_meta) (15,self\_upgrade) (17,manifest) (17,security\_tracker) (19,policy) (20,benchmark) (22,config) (26,confevolve) (27,score) (28,history) (28,recommend) (33,doctor) (36,rollback) (40,style)};
+\addplot[fill=badred,draw=badred] coordinates {(44,audit)};
+\addplot[fill=okgreen,draw=okgreen] coordinates {(48,cli tests)};
+\end{axis}
+\end{tikzpicture}
+\caption{Tests per module, the 19 largest groups at \code{fe941ac}. The analyser (red) and rollback carry the
+most; \code{style} includes the defanging of outside text.}
+\label{fig:tests}
+\end{figure}
+
+Every change also passes \code{clippy -D warnings} and \code{cargo fmt --check}, and CI runs the suite both
+with a pipe and under a pseudo-terminal.
+
+\section{End-to-end tests against a real pacman}
+
+Twenty-seven scripts in \file{dev/e2e/} run the \emph{release} binary in a disposable Arch container
+(\file{dev/container/}) against a real \code{pacman}, mostly as an ordinary user, some as root; one is the runner
+and one tests the installer. Each check is one line, \code{ck "title" "command"}, and several suites build
+small local repositories so that an upgrade is really waiting. At the evaluation's reference commit the suites
+held 639 checks (Table~\ref{tab:e1}). Table~\ref{tab:e2esuites} describes the ones that bear on safety.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Selected end-to-end suites and their number of checks at \code{fe941ac}.}
+\label{tab:e2esuites}
+\zebra
+\begin{tabularx}{\linewidth}{@{}>{\leavevmode\ttfamily\color{violet}\footnotesize}p{2.8cm} r L@{}}
+\toprule
+\tablehead \thead{Suite} & \thead{Checks} & \thead{What it checks}\\
+\midrule
+sourceinstall.sh & 70 & source-build policy across upgrades, plan ids with policy, direct \code{pacman} use reconciled, fault points\\
+final-check.sh & 59 & the whole surface: exit codes, search, install and remove, history, verify, snapshots, pins, undo and redo, audit, an AUR package built in the sandbox, cache, pacnew, doctor, a closed stdin declining\\
+policy.sh & 47 & overrides and diversions through real upgrades and reinstalls\\
+preflight.sh & 28 & partial-upgrade gate, a pin, the only kernel, plan ids and a repository that changes during a 36-second wait, the news gate, database backup and lock, an older version, a rolled-back repository\\
+preview.sh & 22 & predicted hooks and config files against what \code{pacman} actually does\\
+bisect.sh & 23 & bisection over real transactions, protected packages held, the system put back\\
+self-upgrade.sh & 16 & index, a tampered tarball refused, an upgrade killed half-way, real upgrade and downgrade\\
+recovery.sh & 9 & a real \code{pacman -S} failed with injected \code{ENOSPC}: reconcile names the file and the fix\\
+crash.sh & 9 & install and upgrade cut off at each boundary; \code{emrac} and \code{pacman} killed together\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Fault injection without a back door}
+\label{sec:fault}
+
+Crash recovery cannot be tested by hoping for a crash. The obvious mechanism---an environment variable that makes
+Emrac abort at a named point---would be a back door in a safety tool. Emrac's answer is a \emph{test-only build}:
+
+\begin{rustcode}[crates/emrac-core/src/fault.rs (abridged)]
+#[cfg(emrac_fault)]
+pub fn point(name: &str) {
+    if std::env::var("EMRAC_FAULT").as_deref() == Ok(name) {
+        eprintln!("emrac fault: cut off at '{name}'");
+        std::process::abort();               // no cleanup, as in a kill or a power cut
+    }
+    if let Ok(spec) = std::env::var("EMRAC_FAULT_TAMPER") {
+        if let Some(command) = spec.strip_prefix(&format!("{name}:")) {
+            let _ = Command::new("sh").arg("-c").arg(command).status(); // alter files here
+        }
+    }
+}
+
+#[cfg(not(emrac_fault))]
+#[inline(always)]
+pub fn point(_name: &str) {}                 // a normal build: no code, no switch
+\end{rustcode}
+
+Only a binary built with \code{RUSTFLAGS="--cfg emrac\_fault"} contains the check. The tamper hook lets a test
+change files between a review and a build, which is how the recipe digest is tested. The eleven points sit at
+the durable boundaries of a transaction and of a source rebuild (Figure~\ref{fig:faults}). After each cut, four views are compared---the
+installed packages, the policy record, the journal and history, and the ledger---and the next run must finish the
+job. Writing these tests found a real defect: \code{from-source rebuild} ran without the transaction lock, the
+journal or a history entry; it now begins and records a transaction like \code{install} and \code{upgrade}.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \draw[archblue,line width=1.2pt] (0,0) -- (152,0);
+  \foreach \x/\n/\up in {
+     4/before-recheck/1, 17/after-journal-begin/0, 31/before-build/1, 45/after-build/0,
+     59/after-install/1, 73/after-binary-upgrade/0, 87/after-policy-record/1, 101/before-history-record/0,
+     115/after-history-record/1, 129/after-ledger-sync/0, 145/after-journal-finish/1} {
+    \fill[badred] (\x,0) circle (1.5);
+    \ifnum\up=1
+      \draw[badred!60] (\x,1.5) -- (\x,6); \node[anchor=south,font=\ttfamily\tiny,rotate=0] at (\x,6) {\n};
+    \else
+      \draw[badred!60] (\x,-1.5) -- (\x,-6); \node[anchor=north,font=\ttfamily\tiny] at (\x,-6) {\n};
+    \fi
+  }
+\end{tikzpicture}
+\caption{The eleven fault-injection points compiled into the test build, placed at the durable boundaries of a transaction and of a source rebuild (names as in the code).}
+\label{fig:faults}
+\end{figure}
+
+\section{The register of invariants}
+\label{sec:invariants}
+
+\begin{table}[htbp]
+\centering\small
+\caption{The ten invariants of the safety register and their status.}
+\label{tab:invariants}
+\zebra
+\begin{tabularx}{\linewidth}{@{}c L l@{}}
+\toprule
+\tablehead \thead{\#} & \thead{Invariant} & \thead{Status}\\
+\midrule
+1 & A failed pre-flight does not modify installed package state & \kept\\
+2 & A failed source rebuild after a successful upgrade leaves the repository binary installed and the preference pending & \kept\\
+3 & A source preference never silently becomes a pin or a repository policy & \kept\\
+4 & A system upgrade is resolved and committed as one \code{pacman} transaction & \kept\\
+5 & No signature, integrity, dependency or conflict check is silently bypassed, \code{--yes} included & \partlykept\\
+6 & Intended policy and actual installed origin are different facts & \kept{} (fixed)\\
+7 & After an interrupted operation Emrac inspects the real state before retrying or claiming success & \kept{} (transactions)\\
+8 & A failed transaction is never said to have left the system untouched unless verified & \kept\\
+9 & A pending rebuild never blocks unrelated upgrades or causes a downgrade & \kept\\
+10 & Every guarantee has a failure-condition test & \partlykept\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{An audit of the code against the register} On 19 October 2026 the code was read against the register,
+``not assumed'', and six breaches were recorded. Their resolution shows the register working as intended.
+\textbf{A-1}: a source-policy file that could not be parsed was read as an empty list, so the next upgrade
+installed the binary silently and a later write erased every other policy---\emph{fixed}: an unreadable record is
+an error, every write refuses, \cmd{doctor} reports a problem, and a seal file catches deletion.
+\textbf{A-2}: a rebuild ran even when the history could not be started---\emph{fixed}: nothing is built and the
+package is marked pending. \textbf{A-3}: \cmd{upgrade} exited 0 when a rebuild failed---\emph{fixed}: a distinct
+non-zero code. \textbf{A-4}: under \code{--yes}, \code{pacman} imports a fetched key by default---\emph{assessed}:
+an imported key is not a trusted one under Arch's default \code{SigLevel}; the real exposure is a weakened
+\code{SigLevel}, which the \code{signature-policy} check now turns into a problem that stops unattended runs.
+\textbf{A-5}: a pending rebuild was not shown at the next upgrade---\emph{fixed}. \textbf{A-6}: the plan is re-checked
+only after 30 seconds---\emph{kept} as a deliberate trade-off.
+
+\section{What real runs caught}
+
+Every slice was also run on the developer's machine before it was committed, and the change log records what each
+run showed, including what was wrong the first time: a benchmark that called an identical binary 19\% faster;
+\cmd{ghost} running a different \code{rg} found earlier on \code{PATH}; a sandbox that hid files under
+\file{/tmp}, and one that existed but could not start in a container; two signature checks fighting over one
+scratch directory; a help-page width test that failed only on a terminal and stopped \code{makepkg}'s
+\code{check()} during a self-upgrade. A fragile spot was found in the tests themselves: suites that ran
+\cmd{upgrade --yes} read the live Arch news, and when Arch published a critical item on 21 October 2026 the news
+gate correctly stopped them. Those calls now pass \code{--ack-news}, and the test of the gate uses a local feed.
+
+\section{What is not yet covered}
+
+The project's test campaign lists open work by priority: a sweep of every state file for truncation and
+corruption; a package changed by \code{pacman} during a long source build; the crash sweep for \cmd{remove},
+\cmd{restore} and \cmd{downgrade}; building the same source twice and comparing artifacts; sandbox escape
+attempts; and hundreds of upgrade, rebuild, rollback and policy cycles on one machine followed by agreement of
+\cmd{history verify}, the ledger, the source-build record and \cmd{doctor}.

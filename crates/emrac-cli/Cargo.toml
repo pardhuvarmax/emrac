@@ -6,7 +6,7 @@ authors.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-description = "A hybrid package management platform for Arch Linux"
+description = "An auditable, reversible package management platform for Arch Linux"
 
 [[bin]]
 name = "emrac"

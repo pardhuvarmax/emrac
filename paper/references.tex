@@ -1,70 +1,68 @@
 \chapter*{References}
 \addcontentsline{toc}{chapter}{References}
 \markboth{References}{}
-
 \begingroup
 \small
-\renewcommand{\bibname}{}
-\renewcommand{\chapter}[2]{}
+\renewcommand{\bibname}{References}
+\setlength{\itemsep}{2pt}
 \begin{thebibliography}{99}
-\setlength{\itemsep}{3pt}
+\setlength{\itemsep}{2.5pt}
 
-\bibitem{emrac} P.~Varma. \emph{Emrac: a hybrid package management platform for Arch Linux}, release r4
-  (0.4.0), 2026. \url{https://github.com/pardhuvarmax/emrac}. Design documents in \file{docs/design/},
-  research notes in \file{research/}, change log in \file{CHANGELOG.md}.
+\bibitem{emrac} P.~Varma. \emph{Emrac: a hybrid package management platform for Arch Linux}, release r4 (0.4.0)
+  and rolling builds r4-u4 to r4-u13, 2026. \url{https://github.com/pardhuvarmax/emrac}. Design documents in
+  \file{docs/design/}, research notes in \file{research/}, change log in \file{CHANGELOG.md}.
 
-\bibitem{archnews} Arch Linux. \emph{Active AUR malicious packages incident}. Arch Linux news,
-  12 June 2026. \url{https://archlinux.org/news/active-aur-malicious-packages-incident/}.
+\bibitem{archnews} Arch Linux. \emph{Active AUR malicious packages incident}. Arch Linux news, 12 June 2026.
+  \url{https://archlinux.org/news/active-aur-malicious-packages-incident/}.
 
 \bibitem{chaos} Reports on malicious AUR packages installing the CHAOS remote access trojan
-  (\code{librewolf-fix-bin}, \code{firefox-patch-bin}, \code{zen-browser-patched-bin}), uploaded
-  16 July 2025. It's FOSS News, July 2025.
+  (\code{librewolf-fix-bin}, \code{firefox-patch-bin}, \code{zen-browser-patched-bin}), uploaded 16 July 2025.
+  Hackmag and Korben, July 2025.
 
-\bibitem{campaign} SecurityWeek and The Next Web, reports on the AUR package-adoption campaign,
-  16 June 2026; as summarised, with disagreements noted, in \file{research/articles/aur-incident-2026-06.md}.
+\bibitem{campaign} SecurityWeek and The Next Web. Reports on the AUR package-adoption campaign, June 2026; as
+  summarised, with disagreements noted, in the repository's \file{research/articles/aur-incident-2026-06.md}.
 
-\bibitem{dicosmo08} R.~Di~Cosmo, S.~Zacchiroli, P.~Trezentos. Package upgrades in FOSS distributions:
-  details and challenges. In \emph{Proc.\ 1st Workshop on Hot Topics in Software Upgrades (HotSWUp)},
-  ACM, 2008.
+\bibitem{dicosmo08} R.~Di~Cosmo, S.~Zacchiroli, P.~Trezentos. Package upgrades in FOSS distributions: details and
+  challenges. In \emph{Proc.\ 1st Workshop on Hot Topics in Software Upgrades (HotSWUp)}, ACM, 2008.
+  arXiv:0902.1610.
 
-\bibitem{abate20} P.~Abate, R.~Di~Cosmo, G.~Gousios, S.~Zacchiroli. Dependency solving is still hard,
-  but we are getting better at it. In \emph{Proc.\ SANER}, IEEE, 2020. arXiv:2011.07851.
+\bibitem{abate20} P.~Abate, R.~Di~Cosmo, G.~Gousios, S.~Zacchiroli. Dependency solving is still hard, but we are
+  getting better at it. In \emph{Proc.\ IEEE SANER}, 2020. arXiv:2011.07851.
 
-\bibitem{mancoosi} The Mancoosi project (FP7), \emph{Managing the complexity of the open source
-  infrastructure}: deliverables on transactional rollback and upgrade failures, 2008--2011.
+\bibitem{mancoosi} The Mancoosi project (EU FP7). \emph{Managing the complexity of the open source infrastructure}.
+  Deliverables on upgrade failures and transactional rollback, 2008--2011.
 
-\bibitem{colis} B.~Becker, N.~Jeannerod, C.~Marché, Y.~Régis-Gianas, M.~Sighireanu, R.~Treinen.
-  Analysing installation scenarios of Debian packages. In \emph{Proc.\ TACAS}, Springer, 2020.
+\bibitem{colis} B.~Becker, N.~Jeannerod, C.~Marché, Y.~Régis-Gianas, M.~Sighireanu, R.~Treinen. Analysing
+  installation scenarios of Debian packages. In \emph{Proc.\ TACAS}, Springer, 2020.
 
-\bibitem{ladisa} P.~Ladisa, H.~Plate, M.~Martinez, O.~Barais. SoK: Taxonomy of attacks on open-source
-  software supply chains. In \emph{Proc.\ IEEE Symposium on Security and Privacy}, 2023.
+\bibitem{ladisa} P.~Ladisa, H.~Plate, M.~Martinez, O.~Barais. SoK: Taxonomy of attacks on open-source software
+  supply chains. In \emph{Proc.\ IEEE Symposium on Security and Privacy}, 2023.
 
-\bibitem{ohm} M.~Ohm, H.~Plate, A.~Sykosch, M.~Meier. Backstabber's knife collection: a review of open
-  source software supply chain attacks. In \emph{Proc.\ DIMVA}, Springer, 2020.
+\bibitem{ohm} M.~Ohm, H.~Plate, A.~Sykosch, M.~Meier. Backstabber's knife collection: a review of open source
+  software supply chain attacks. In \emph{Proc.\ DIMVA}, Springer, 2020.
 
-\bibitem{nix} E.~Dolstra. \emph{The Purely Functional Software Deployment Model}. PhD thesis, Utrecht
-  University, 2006.
+\bibitem{nix} E.~Dolstra. \emph{The Purely Functional Software Deployment Model}. PhD thesis, Utrecht University,
+  2006.
 
-\bibitem{guix} L.~Courtès. Functional package management with Guix. In \emph{Proc.\ European Lisp
-  Symposium}, 2013.
+\bibitem{guix} L.~Courtès. Functional package management with Guix. In \emph{Proc.\ European Lisp Symposium},
+  2013.
 
-\bibitem{repro} C.~Lamb, S.~Zacchiroli. Reproducible builds: increasing the integrity of software
-  supply chains. \emph{IEEE Software} 39(2), 2022.
+\bibitem{repro} C.~Lamb, S.~Zacchiroli. Reproducible builds: increasing the integrity of software supply chains.
+  \emph{IEEE Software} 39(2), 2022.
 
-\bibitem{pacman} Arch Linux. \code{pacman(8)}, \code{pacman.conf(5)}, \code{alpm-hooks(5)},
-  \code{makepkg(8)}, \code{PKGBUILD(5)} manual pages, pacman 7.1.
+\bibitem{pacman} Arch Linux. \code{pacman(8)}, \code{pacman.conf(5)}, \code{alpm-hooks(5)}, \code{makepkg(8)},
+  \code{PKGBUILD(5)} manual pages, pacman 7.1.
 
-\bibitem{aurrpc} Arch Linux. \emph{Aurweb RPC interface}, version 5.
-  \url{https://aur.archlinux.org/rpc}.
+\bibitem{aurrpc} Arch Linux. \emph{Aurweb RPC interface}, version 5. \url{https://aur.archlinux.org/rpc}.
 
-\bibitem{bwrap} The bubblewrap project. \emph{Unprivileged sandboxing tool}.
+\bibitem{bwrap} The bubblewrap project. \emph{Low-level unprivileged sandboxing tool}.
   \url{https://github.com/containers/bubblewrap}.
+
+\bibitem{paru} The paru project. Release 2.2.1 notes on review hardening, November 2026.
+  \url{https://github.com/Morganamilo/paru}.
 
 \bibitem{rebuilderd} The rebuilderd project. \emph{Independent verification of binary packages}.
   \url{https://github.com/kpcyrd/rebuilderd}.
-
-\bibitem{scored} SCORED '26: Conference on Software Supply Chain Offensive Research and Ecosystem
-  Defenses, Prague, 6 October 2026, call for papers.
 
 \end{thebibliography}
 \endgroup

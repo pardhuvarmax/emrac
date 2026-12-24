@@ -1,0 +1,191 @@
+\chapter{Trust Signals and Review Integrity}
+\label{sec:trust}
+
+Static analysis reads what a recipe does. Two attack classes are better seen in \emph{who} published it and
+\emph{what changed}: a look-alike name (the July 2025 campaign) and a recipe changed after a package was
+adopted (June 2026). This chapter describes the signals that expose them, the protection of the review
+screen itself, and the digest that ties the reviewed recipe to the built one.
+
+\section{Signals}
+
+Signals are computed from the AUR's metadata, the \file{.SRCINFO} of the previous and new revision, and
+what Emrac remembered at the last build the user went ahead with (\file{aur\_trust.rs}). They are
+\emph{rules, not scores}, and are shown in the review and in \cmd{info}. A high signal asks the same
+default-no question as a high audit finding: \code{--accept-risks} passes it and \code{--yes} does not.
+
+\begin{table}[htbp]
+\centering\small
+\caption{AUR trust signals, their levels and their meaning (\file{aur\_trust.rs}).}
+\label{tab:trust}
+\zebra
+\begin{tabularx}{\linewidth}{@{}>{\leavevmode\ttfamily\color{archdeep}\footnotesize}p{3.4cm} l L@{}}
+\toprule
+\tablehead \thead{Signal} & \thead{Level} & \thead{Meaning}\\
+\midrule
+maintainer-changed & \sev{high} & the maintainer differs from the one recorded when the user last built it\\
+source-changed & \sev{high} & sources or checksums changed but \code{pkgver-pkgrel} did not\\
+keys-changed & \sev{high} & \code{validpgpkeys} differs from the keys pinned at the last build\\
+lookalike & \sev{warning} & the name is one edit from, or the same words as, an official or installed package\\
+claims-official & \sev{warning} & provides, conflicts with or replaces an official package other than its own base\\
+source-host & \sev{warning} & a source comes from a host not seen before\\
+orphaned & \sev{warning} & nobody maintains it\\
+new & \sev{warning} & first submitted less than 30 days ago\\
+variant & \sev{info} & a binary repackaging (\code{x-bin}, \code{x-appimage}) of an official \code{x}\\
+few-users, out-of-date & \sev{info} & few votes; flagged out of date\\
+keys-added & \sev{info} & it now names signing keys for its sources\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Look-alike names}
+
+A name is a look-alike of a known name (official or installed, at least four characters) if the two are one
+edit apart---one insertion, deletion, substitution, or the swap of two neighbouring characters---or if they
+consist of the same words in a different order or with different separators:
+
+\begin{rustcode}[crates/emrac-core/src/aur_trust.rs, one_edit_apart and lookalikes]
+pub fn one_edit_apart(a: &str, b: &str) -> bool {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    if a == b || a.len().abs_diff(b.len()) > 1 { return false; }
+    if a.len() == b.len() {
+        let diff: Vec<usize> = (0..a.len()).filter(|&i| a[i] != b[i]).collect();
+        return match diff.as_slice() {
+            [_] => true,                                                  // substitution
+            [i, j] => *j == i + 1 && a[*i] == b[*j] && a[*j] == b[*i],   // swap
+            _ => false,
+        };
+    }
+    let (short, long) = if a.len() < b.len() { (&a, &b) } else { (&b, &a) };
+    let skip = (0..long.len()).find(|&i| i >= short.len() || short[i] != long[i]);
+    skip.is_some_and(|i| long[..i] == short[..i] && long[i + 1..] == short[i..])  // insertion
+}
+
+pub fn lookalikes<'a>(name: &str, known: impl Iterator<Item = &'a str>) -> Vec<String> {
+    let mut sorted_words = words(name); sorted_words.sort_unstable();   // split at '-' and '_'
+    let mut out = Vec::new();
+    for other in known {
+        if other == name || other.len() < 4 || name.len() < 4 { continue; }
+        let mut other_words = words(other); other_words.sort_unstable();
+        let reordered = words(name).len() > 1 && sorted_words == other_words;
+        if one_edit_apart(name, other) || reordered { out.push(other.to_string()); }
+        if out.len() >= 3 { break; }
+    }
+    out
+}
+\end{rustcode}
+
+The CHAOS RAT names \code{firefox-patch-bin} and \code{librewolf-fix-bin} are not within one edit of
+\code{firefox-bin} or \code{librewolf-bin}; they are flagged by other signals: \code{new} (under 30 days old), and \code{claims-official} if they
+provide, conflict with or replace the official package they imitate. The fetched-and-run script is caught by the analyser (\code{remote-exec}). No single signal is meant to
+decide; together they put the right questions in front of the reviewer.
+
+\subsection{Signals of change}
+
+The signals that matter most against adoption are those that compare the new revision with what the user
+reviewed before (Figure~\ref{fig:trustflow}). Emrac remembers, per package, the maintainer, the set of source
+hosts and the signing keys \emph{at the moment a build the user went ahead with was installed}: the review
+\emph{holds} what it saw, and only a successful install \emph{commits} it to \file{aur-trust.json}, so an
+abandoned review never becomes the new baseline.
+
+\begin{rustcode}[crates/emrac-core/src/aur_trust.rs, signals_from_change (abridged)]
+if let Some(old) = old {
+    let same_version = old.pkgver == new.pkgver && old.pkgrel == new.pkgrel;
+    let sources_differ = old.sources != new.sources || old.checksums != new.checksums;
+    if same_version && sources_differ {
+        out.push(signal(Level::High, "source-changed", format!(
+            "the sources or their checksums changed but the version is still {}-{}",
+            new.pkgver, new.pkgrel)));
+    }
+}
+let moved: Vec<String> = hosts_of(new).difference(&known_hosts).cloned().collect();
+if !moved.is_empty() {
+    out.push(signal(Level::Warning, "source-host",
+        format!("a source now comes from {}, which it did not before", moved.join(", "))));
+}
+// keys-changed (High) when validpgpkeys differs from the recorded keys
+\end{rustcode}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=3mm and 4mm]
+  \node[boxext,text width=24mm] (aur) {AUR RPC\\[-1pt]{\tiny maintainer, votes, age}};
+  \node[boxext,below=of aur,text width=24mm] (old) {previous \file{.SRCINFO}\\[-1pt]{\tiny last reviewed revision}};
+  \node[boxext,below=of old,text width=24mm] (store) {\file{aur-trust.json}\\[-1pt]{\tiny maintainer, hosts, keys}};
+  \node[boxhot,right=10mm of old,text width=26mm,minimum height=20mm] (sig) {signals\\[-1pt]{\tiny\normalfont signals\_from\_aur\\signals\_from\_change}};
+  \node[boxwarn,right=10mm of sig,text width=26mm] (rev) {review screen\\[-1pt]{\tiny with audit findings}};
+  \node[box,above=of rev,text width=26mm] (hold) {\textbf{hold}\\[-1pt]{\tiny what was seen}};
+  \node[boxok,below=of rev,text width=26mm] (commit) {\textbf{commit}\\[-1pt]{\tiny only after install}};
+  \draw[arr] (aur) -- (sig); \draw[arr] (old) -- (sig); \draw[arr] (store) -- (sig);
+  \draw[arr] (sig) -- (rev); \draw[arr] (rev) -- (hold); \draw[arr] (rev) -- (commit);
+  \draw[arrg] (commit.west) -- ++(-4mm,0) |- (store.east);
+\end{tikzpicture}
+\caption{How trust signals are formed and how the baseline is updated: only a build the user went ahead
+with and installed becomes the new baseline.}
+\label{fig:trustflow}
+\end{figure}
+
+\section{A review that shows what is there}
+\label{sec:defang}
+
+A review screen is itself an attack surface (adversary A5). A PKGBUILD, an AUR comment or a package
+description can contain terminal control sequences: \code{ESC[2J} clears the screen, a lone carriage return
+or a backspace overwrites what was drawn, and Unicode bidirectional overrides and zero-width characters make
+code read differently from how it runs. A repository can also carry Git attributes or configuration that
+runs a program when a diff is made.
+
+Emrac \emph{defangs} all outside text where it enters, in one function used by every view and by
+\code{--json}; the diff of a rebuild runs no external program.
+
+\begin{rustcode}[crates/emrac-core/src/style.rs, defang]
+pub fn defang(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        let u = c as u32;
+        match c {
+            '\n' | '\t' => out.push(c),
+            '\r' if chars.peek() == Some(&'\n') => out.push(c),          // CRLF stays
+            _ if u < 0x20 || u == 0x7f => out.push_str(&format!("\\x{u:02x}")),
+            _ if (0x80..=0x9f).contains(&u)
+                || matches!(u, 0x200b..=0x200f | 0x202a..=0x202e | 0x2060..=0x2064
+                               | 0x2066..=0x2069 | 0xfeff) =>
+                out.push_str(&format!("\\u{{{u:x}}}")),                  // bidi, zero-width
+            _ => out.push(c),
+        }
+    }
+    out
+}
+\end{rustcode}
+
+The gap was found during the research of 13 December 2026 and closed the same day; the same class of
+problem led to the \code{paru}~2.2.1 changes a month earlier.
+
+\section{What was reviewed is what is built}
+\label{sec:recipedigest}
+
+Between review and build there is a window: the AUR repository can be updated, or a step that sources the
+PKGBUILD can change files. \file{recipe\_digest.rs} closes it (Algorithm~\ref{alg:recipe}). With a Git
+checkout the recipe is the tracked files---source archives that \code{makepkg} downloads are not part of
+it---and without one it is every file except build output. Five end-to-end checks cover it, using the
+tamper hook of the fault-injection build (Section~\ref{sec:fault}). The unsandboxed path
+(\code{--no-sandbox}) has no check after the build starts.
+
+\begin{algorithm}[htbp]
+\caption{Recipe digest: binding review to build}
+\label{alg:recipe}
+\begin{algorithmic}[1]
+\Function{Read}{$D$}\AlgComment{packaging directory}
+  \State $F \gets$ tracked files of $D$ if a Git checkout, else all files except build output
+  \State \Return $\{\, f \mapsto \text{SHA-256}(f) \text{ or } \texttt{link:}\mathit{target} \mid f \in F \,\}$
+\EndFunction
+\State $R \gets \Call{Read}{D}$ when the recipe is reviewed or audited
+\ForAll{checkpoint $c \in \{$before \code{makepkg}, after each host-side step that sources the PKGBUILD$\}$}
+  \State $R' \gets \Call{Read}{D}$
+  \If{$R' \neq R$} \State stop the build, naming every added, removed or changed file \EndIf
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\shot[0.72]{aur-install-crop.png}{The first build of an AUR package (real output, cropped): the plan with
+\code{aur} as repository, unchecked hooks stated as such, the plan id, and the full PKGBUILD shown for
+review before Emrac asks whether to build it.}
