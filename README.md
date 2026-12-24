@@ -2,7 +2,7 @@
 
 <img align="left" width="250" src="/assets/emrac.png" alt="emrac">
 
-A hybrid package management platform for Arch Linux that plans, audits and records every change — an orchestration and UX layer over `pacman`, `makepkg`, `libalpm`, PKGBUILD, and the AUR. Today it serves the people who install and upgrade packages, through one CLI over the official repos and the AUR; the platform is meant to grow to the maintainers who build and publish them, with pipelines for checking and publishing a package (planned).
+An auditable and reversible package management platform for Arch Linux that plans, audits, confines and records every change: a safety and UX layer over pacman, makepkg, libalpm, PKGBUILD and the AUR. Today it serves the people who install and upgrade packages, through one CLI over the official repositories and the AUR. The platform is meant to grow to serve the maintainers who build and publish packages, with pipelines for checking and publishing them (planned).
 
 ---
 
