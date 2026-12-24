@@ -27,8 +27,8 @@ BASE = "https://pardhuvarmax.github.io/emrac/"
 
 # (id of the section's <h2> or None for the first, file, tab label, <title>, description)
 PAGES = [
-    (None, "index.html", "Home", "Emrac: a hybrid package platform for Arch Linux",
-     "Emrac is a package management platform for Arch Linux that works on top of pacman, libalpm, makepkg and PKGBUILD: plans first, builds in a sandbox, every change reversible."),
+    (None, "index.html", "Home", "Emrac: an auditable, reversible package platform for Arch Linux",
+     "Emrac is an auditable and reversible package management platform for Arch Linux: every change planned first, AUR recipes audited and built in a sandbox, every transaction recorded and reversible."),
     ("built", "available.html", "Available now", "Available now: what Emrac does today",
      "Everything Emrac can do today: everyday commands, matching pacman plans, safe AUR builds, undo and restore, health checks, and every command."),
     ("features", "planned.html", "Planned", "Planned features: Emrac",
